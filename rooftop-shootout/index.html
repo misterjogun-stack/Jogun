@@ -1000,73 +1000,97 @@ function claudeTransport(r) {
   return { kind: 'claude', presence: p => r.presence(p), peers: () => r.peers(), onPeers: (cb, err) => r.onPeers(cb, err),
     host: async () => 'ok', join: async () => 'ok', leave() {} };
 }
-function peerTransport() {
-  const PFX = 'rooftop-shootout-v1-';
-  const opts = Object.assign({ debug: 0 }, window.__PEER_OPTS || {});
-  let peer = null, conn = null, theirs = null, label = 'a', cbs = [], lastSeen = 0;
+/* Outside claude.ai: both phones talk through a Supabase Realtime broadcast
+   channel named after the room code, so it works on mobile networks where a
+   direct phone-to-phone link is blocked. The host keeps the room; the joiner
+   says hello until the host answers with its state. */
+const SB_URL = 'https://prcapdswmhnscqkdcyrj.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InByY2FwZHN3bWhuc2Nxa2RjeXJqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NTM1OTcsImV4cCI6MjExMTQyOTU5N30.wodU6r9xC41c-8CRuQi8ZmR0prjiOSAs3SZ7Gkp1yBg';
+function relayTransport() {
+  const client = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const myId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  let ch = null, role = null, partner = null, theirs = null, lastSeen = 0, cbs = [], waiter = null;
   const mine = {};
-  setInterval(() => {
-    if (conn && conn.open) { try { conn.send({ t: 'k' }); } catch (e) {} }
-    if (theirs && Date.now() - lastSeen > 7000) { theirs = null; try { conn && conn.close(); } catch (e) {} conn = null; fire(); }
-  }, 2000);
-  window.addEventListener('pagehide', () => { if (conn && conn.open) { try { conn.send({ t: 'bye' }); } catch (e) {} } });
   const fire = () => cbs.slice().forEach(f => { try { f(); } catch (e) {} });
-  const send = () => { if (conn && conn.open) { try { conn.send({ t: 'p', s: mine }); } catch (e) {} } };
-  function wire(c) {
-    conn = c;
-    c.on('open', () => { lastSeen = Date.now(); send(); fire(); });
-    c.on('data', d => {
-      if (conn !== c || !d) return;
-      lastSeen = Date.now();
-      if (d.t === 'p' && d.s && typeof d.s === 'object') { theirs = d.s; fire(); }
-      else if (d.t === 'bye') { theirs = null; try { c.close(); } catch (e) {} conn = null; fire(); }
-    });
-    c.on('close', () => { if (conn === c) { conn = null; theirs = null; fire(); } });
-    c.on('error', () => {});
+  function send(t, extra) {
+    if (!ch) return;
+    try { const r = ch.send({ type: 'broadcast', event: 'm', payload: Object.assign({ t, from: myId, role }, extra || {}) }); if (r && r.catch) r.catch(() => {}); } catch (e) {}
   }
-  function destroy() {
-    try { conn && conn.close(); } catch (e) {}
-    try { peer && peer.destroy(); } catch (e) {}
-    peer = null; conn = null; theirs = null;
+  function drop() { if (partner || theirs) { partner = null; theirs = null; fire(); } }
+  function onMsg(msg) {
+    const m = msg && msg.payload;
+    if (!m || typeof m !== 'object' || m.from === myId || m.role === role) return;
+    if (m.to && m.to !== myId) return;
+    if (m.t === 'probe') { if (role === 'a') send('here', { to: m.from }); return; }
+    if (m.t === 'here') { if (waiter && waiter.kind === 'probe') waiter.done('taken'); return; }
+    if (m.t === 'full') { if (waiter && waiter.kind === 'join') waiter.done('full'); return; }
+    if (partner && m.from !== partner) { if (m.t === 'hello' && role === 'a') send('full', { to: m.from }); return; }
+    lastSeen = Date.now();
+    if (m.t === 'hello') { if (role === 'a') { partner = m.from; send('p', { s: mine, to: m.from }); fire(); } return; }
+    if (m.t === 'bye') { drop(); return; }
+    if (m.t === 'p' && m.s && typeof m.s === 'object') {
+      const fresh = !partner; partner = m.from; theirs = m.s;
+      if (fresh && role === 'b') send('p', { s: mine });
+      if (waiter && waiter.kind === 'join') waiter.done('ok');
+      fire();
+    }
+  }
+  setInterval(() => {
+    if (!ch) return;
+    if (partner) send('k');
+    if (partner && Date.now() - lastSeen > 8000) drop();
+  }, 2000);
+  window.addEventListener('pagehide', () => send('bye'));
+  function open(code) {
+    return new Promise(res => {
+      const c = client.channel('rooftop-v1-' + code.toLowerCase(), { config: { broadcast: { self: false, ack: false } } });
+      c.on('broadcast', { event: 'm' }, onMsg);
+      let settled = false;
+      c.subscribe(status => {
+        if (settled) return;
+        if (status === 'SUBSCRIBED') { settled = true; ch = c; res(true); }
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { settled = true; res(false); }
+      });
+      setTimeout(() => { if (!settled) { settled = true; res(false); } }, 12000);
+    });
+  }
+  function close() {
+    if (ch) { send('bye'); const c = ch; ch = null; try { client.removeChannel(c); } catch (e) {} }
+    partner = null; theirs = null; role = null; if (waiter) waiter.done('fail');
+  }
+  function wait(kind, ms, tick) {
+    return new Promise(res => {
+      let iv = null;
+      const done = v => { if (!waiter || waiter.res !== res) return; waiter = null; clearTimeout(to); if (iv) clearInterval(iv); res(v); };
+      waiter = { kind, res, done };
+      const to = setTimeout(() => done(kind === 'probe' ? 'ok' : 'nohost'), ms);
+      if (tick) { tick(); iv = setInterval(tick, 1000); }
+    });
   }
   return {
     kind: 'peer',
-    presence(p) { for (const k in p) { if (p[k] === null) delete mine[k]; else mine[k] = p[k]; } send(); return Promise.resolve(); },
+    presence(p) { for (const k in p) { if (p[k] === null) delete mine[k]; else mine[k] = p[k]; } if (partner) send('p', { s: mine }); return Promise.resolve(); },
     peers() {
-      const list = [{ peer: label, sameTab: true, kind: 'viewer', presence: mine }];
-      if (conn && conn.open && theirs) list.push({ peer: label === 'a' ? 'b' : 'a', sameTab: false, kind: 'viewer', presence: theirs });
+      const list = [{ peer: role === 'b' ? 'b' : 'a', sameTab: true, kind: 'viewer', presence: mine }];
+      if (partner && theirs) list.push({ peer: role === 'b' ? 'a' : 'b', sameTab: false, kind: 'viewer', presence: theirs });
       return list;
     },
     onPeers(cb) { cbs.push(cb); return () => { cbs = cbs.filter(f => f !== cb); }; },
-    host(code) {
-      destroy(); label = 'a';
-      return new Promise(res => {
-        let done = false; const fin = v => { if (!done) { done = true; res(v); } };
-        const me = peer = new window.Peer(PFX + code.toLowerCase(), opts);
-        me.on('open', () => fin('ok'));
-        me.on('connection', c => {
-          if (conn && conn.open) { c.on('open', () => { try { c.close(); } catch (e) {} }); return; }
-          wire(c);
-        });
-        me.on('error', e => fin(e && e.type === 'unavailable-id' ? 'taken' : 'fail'));
-        me.on('disconnected', () => { if (peer === me && !me.destroyed) { try { me.reconnect(); } catch (e) {} } });
-        setTimeout(() => fin('fail'), 12000);
-      });
+    async host(code) {
+      close(); role = 'a';
+      if (!(await open(code))) { close(); return 'fail'; }
+      const r = await wait('probe', 900, () => send('probe'));
+      if (r === 'taken') { close(); return 'taken'; }
+      return 'ok';
     },
-    join(code) {
-      destroy(); label = 'b';
-      return new Promise(res => {
-        let done = false; const fin = v => { if (!done) { done = true; res(v); } };
-        const me = peer = new window.Peer(opts);
-        me.on('open', () => {
-          const c = me.connect(PFX + code.toLowerCase(), { reliable: true, serialization: 'json' });
-          wire(c); c.on('open', () => fin('ok'));
-        });
-        me.on('error', e => fin(e && e.type === 'peer-unavailable' ? 'nohost' : 'fail'));
-        setTimeout(() => fin('fail'), 15000);
-      });
+    async join(code) {
+      close(); role = 'b';
+      if (!(await open(code))) { close(); return 'fail'; }
+      const r = await wait('join', 7000, () => send('hello'));
+      if (r !== 'ok') close();
+      return r;
     },
-    leave() { destroy(); fire(); }
+    leave() { close(); fire(); }
   };
 }
 function loadScript(src) {
@@ -1077,7 +1101,7 @@ function loadScript(src) {
   const inClaude = !!(window.claude && typeof window.claude.use === 'function');
   try {
     if (inClaude) { const r = await window.claude.use('room'); if (r) room = claudeTransport(r); }
-    else if (window.Peer || await loadScript('vendor/peerjs.min.js')) { if (window.Peer) room = peerTransport(); }
+    else if (window.supabase || await loadScript('vendor/supabase.js')) { if (window.supabase && window.supabase.createClient) room = relayTransport(); }
   } catch (e) { room = null; }
   roomTried = true;
   if (room) {
@@ -1142,7 +1166,7 @@ async function joinRoom(c) {
   const r = await room.join(c);
   if (net.code !== c) return;
   if (r === 'ok') { $('codeLead').textContent = '이 방에 들어왔어요'; return; }
-  setStatus(r === 'nohost' ? '그 코드의 방이 없어요. 친구가 방을 열어 뒀는지 확인해 주세요.' : '연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.', true);
+  setStatus(r === 'nohost' ? '그 코드의 방이 없어요. 친구가 방을 열어 뒀는지 확인해 주세요.' : r === 'full' ? '이미 두 사람이 들어간 방이에요.' : '연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.', true);
 }
 function leaveFriend() {
   if (S.vs !== 'friend') return;

@@ -21,7 +21,9 @@
 
 - **연습 상대와 한 판**: 실력 세 단계 중 골라 대결. 쉬움 '옆집 꼬마'(성공률 약 30%), 보통 '동네 형'(약 46%), 어려움 '농구부 주장'(약 65%, 슛도 더 자주). 어디서나 동작.
 - **친구랑 대결**: 4자리 방 코드나 초대 링크(`주소#코드`)로 둘이 실시간 대결. 상대가 던진 공은 파란 공으로 내 화면에 보인다.
-  - Vercel 같은 일반 주소: 두 폰을 WebRTC로 직접 연결(PeerJS, `vendor/peerjs.min.js` 1.5.4). 처음 연결 중개만 PeerJS 공개 서버(0.peerjs.com)를 쓴다.
+  - Vercel 같은 일반 주소: Supabase Realtime 방송 채널(`rooftop-v1-<코드>`)로 중계한다. 이동통신망에서도 연결된다.
+    Supabase 프로젝트 `rooftop-shootout`(조직 JG, 무료, 서울). 게임에 들어간 키는 브라우저 공개용(anon) 키다.
+    데이터베이스에는 일시정지 방지용 `public.keepalive` 한 줄짜리 테이블만 있다(읽기만 허용).
   - claude.ai 아티팩트: 페이지의 실시간 room 기능을 쓴다(두 사람 모두 로그인 필요).
 
 ## 파일
@@ -35,7 +37,8 @@ cd rooftop-shootout
 { printf '<!doctype html>\n<html lang="ko">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n</head>\n<body>\n'; cat game.html; printf '\n</body>\n</html>\n'; } > index.html
 ```
 
-- `vendor/peerjs.min.js` — 친구 대결용 PeerJS(npm `peerjs@1.5.4` 의 dist 파일)
+- `vendor/supabase.js` — 친구 대결 중계용 supabase-js(npm `@supabase/supabase-js@2.118.0` 의 `dist/umd/supabase.js`)
+- `api/keepalive.js`, `vercel.json` — 매일 1번 Supabase를 읽어서 무료 프로젝트가 일시정지되지 않게 하는 Vercel 예약 작업
 
 ## Vercel 배포
 
