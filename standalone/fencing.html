@@ -15,7 +15,7 @@
   .ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;z-index:20;
     background:radial-gradient(ellipse at center,rgba(5,7,11,.35),rgba(5,7,11,.85));overflow:auto}
   .ov.show{display:flex}
-  .card{width:min(560px,100%);background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:22px 24px 20px;
+  .card{width:min(600px,100%);background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:22px 24px 20px;
     box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);margin:auto}
   .title{text-align:center;margin:0 0 14px}
   .title h1{margin:0;font:800 italic clamp(34px,7vw,54px)/1 "Arial Narrow","Helvetica Neue",Arial,sans-serif;letter-spacing:.14em;
@@ -25,8 +25,11 @@
   .title .lamps{display:flex;justify-content:center;gap:10px;margin-top:10px}
   .title .lamps i{width:44px;height:6px;border-radius:3px;background:var(--red);box-shadow:0 0 14px var(--red)}
   .title .lamps i+i{background:var(--green);box-shadow:0 0 14px var(--green)}
-  .row{display:flex;align-items:center;gap:12px;margin:10px 0}
-  .row label{width:66px;flex:none;font-size:11px;letter-spacing:.2em;color:var(--mut);font-weight:700}
+  .row{display:flex;align-items:center;gap:12px;margin:8px 0}
+  .row label{width:70px;flex:none;font-size:11px;letter-spacing:.12em;color:var(--mut);font-weight:700;white-space:nowrap}
+  .seg.slim button{padding:7px 6px;font-size:12.5px}
+  .toggles button.on{background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+  .toggles button:not(.on){color:#6c7480;text-decoration:line-through}
   .seg{flex:1;display:flex;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:11px;padding:3px;gap:3px}
   .seg button{flex:1;border:0;background:transparent;color:#c6ccd6;padding:10px 6px;border-radius:8px;font:700 13px/1.1 inherit;letter-spacing:.04em;cursor:pointer}
   .seg button small{display:block;font-weight:500;font-size:10.5px;color:var(--mut);margin-top:3px;letter-spacing:0}
@@ -50,41 +53,48 @@
   #result .who{text-align:center;margin-top:10px;font-size:18px;font-weight:800;letter-spacing:.12em}
   #result .sc{text-align:center;margin-top:8px;font:800 40px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.1em}
   #result .st{text-align:center;margin-top:8px;color:var(--mut);font-size:13px}
-  /* touch: left thumb = footwork, right thumb = stance / parry / lunge */
-  #touch{--u:clamp(44px,12.5vh,62px);position:fixed;left:0;right:0;bottom:0;pointer-events:none;z-index:10;display:none;justify-content:space-between;align-items:flex-end;
-    padding:0 max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+  /* touch: left thumb = footwork, right thumb = stance / parry / lunge (+ feint / flèche) */
+  #touch{--k:1;--lift:0px;--u:calc(clamp(44px,12.5vh,62px)*var(--k));position:fixed;left:0;right:0;bottom:0;pointer-events:none;z-index:10;display:none;justify-content:space-between;align-items:flex-end;
+    padding:0 max(18px,env(safe-area-inset-right)) calc(max(12px,env(safe-area-inset-bottom)) + var(--lift)) max(18px,env(safe-area-inset-left))}
   #touch.show{display:flex}
-  .pad{pointer-events:none;display:grid;gap:10px;opacity:.92}
+  #touch.preview{display:flex;z-index:25}#touch.preview .tb{pointer-events:none}
+  .pad{pointer-events:none;display:grid;gap:10px;opacity:.92;justify-items:center;align-items:center}
   .tb{pointer-events:auto;width:var(--u);height:var(--u);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;
     background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.13),rgba(255,255,255,.04));border:1.5px solid rgba(255,255,255,.2);
     color:rgba(255,255,255,.88);font:800 calc(var(--u)*.3)/1 inherit;letter-spacing:.04em;text-shadow:0 1px 3px rgba(0,0,0,.6);
     backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);touch-action:none;transition:background .07s,transform .07s,border-color .1s,box-shadow .1s}
   .tb small{font-size:calc(var(--u)*.17);letter-spacing:.06em;margin-top:3px;font-weight:700;opacity:.75}
   .tb.on{background:rgba(255,255,255,.3);transform:scale(.93)}
-  /* left: footwork */
-  .move{grid-template-columns:auto auto;gap:14px}
-  .move .tb{width:calc(var(--u)*1.32);height:calc(var(--u)*1.32);font-size:calc(var(--u)*.4)}
-  /* right: stance pills | parry | lunge */
-  .acts{grid-template-columns:var(--u) calc(var(--u)*1.22) calc(var(--u)*1.58);grid-template-rows:calc(var(--u)*.78) calc(var(--u)*.78);
-    grid-template-areas:"up par atk" "dn par atk";align-items:center;justify-items:center;column-gap:12px;row-gap:8px}
+  .tb.pill{border-radius:14px;height:calc(var(--u)*.6);font-size:calc(var(--u)*.22);flex-direction:row;gap:4px;opacity:.85}
+  /* left: footwork (+ backstep) */
+  .move{grid-template-columns:auto auto;grid-template-areas:"bk bk" "lf rt";column-gap:14px;row-gap:9px}
+  .move .tb:not(.pill){width:calc(var(--u)*1.32);height:calc(var(--u)*1.32);font-size:calc(var(--u)*.4)}
+  .move .tb.pill{width:calc(var(--u)*1.9)}
+  /* right: stance pills | parry | lunge, feint / flèche above */
+  .acts{grid-template-columns:var(--u) calc(var(--u)*1.22) calc(var(--u)*1.58);grid-template-rows:calc(var(--u)*.6) calc(var(--u)*.78) calc(var(--u)*.78);
+    grid-template-areas:". fe fl" "up par atk" "dn par atk";column-gap:12px;row-gap:8px}
+  .acts .tb.pill.fe{width:calc(var(--u)*1.22)} .acts .tb.pill.fl{width:calc(var(--u)*1.45)}
   .tb.line{border-radius:16px;width:var(--u);height:calc(var(--u)*.78);font-size:calc(var(--u)*.26)}
   .tb.line.sel{border-color:rgba(255,215,110,.85);background:rgba(255,205,90,.18);box-shadow:0 0 12px rgba(255,200,80,.35)}
   .tb.par{width:calc(var(--u)*1.22);height:calc(var(--u)*1.22);align-self:end;border-color:rgba(205,220,255,.5);font-size:calc(var(--u)*.24)}
   .tb.atk{width:calc(var(--u)*1.58);height:calc(var(--u)*1.58);align-self:end;font-size:calc(var(--u)*.28)}
   .tb.atk0{border-color:rgba(255,90,80,.7);background:radial-gradient(circle at 50% 35%,rgba(255,90,80,.28),rgba(255,60,50,.08))}
   .tb.atk1{border-color:rgba(70,255,130,.7);background:radial-gradient(circle at 50% 35%,rgba(70,255,130,.24),rgba(40,255,110,.07))}
+  .tb.fl{border-color:rgba(255,190,90,.55)}
   /* 2P: each player gets a compact cluster on their own side */
-  .duo{--u:clamp(38px,10.5vh,52px);grid-template-columns:repeat(3,var(--u));grid-template-rows:var(--u) var(--u);grid-template-areas:"up par atk" "dn lf rt";gap:8px}
-  .duo.mirror{grid-template-areas:"atk par up" "lf rt dn"}
+  .duo{--u:calc(clamp(36px,9.6vh,50px)*var(--k));grid-template-columns:repeat(3,var(--u));grid-template-rows:calc(var(--u)*.62) var(--u) var(--u);
+    grid-template-areas:"fe fl bk" "up par atk" "dn lf rt";gap:7px}
+  .duo.mirror{grid-template-areas:"bk fl fe" "atk par up" "lf rt dn"}
   .duo .tb,.duo .tb.par,.duo .tb.atk{width:var(--u);height:var(--u);align-self:center;font-size:calc(var(--u)*.26)}
   .duo .tb.line{height:var(--u)}
+  .duo .tb.pill{width:var(--u);height:calc(var(--u)*.62);font-size:calc(var(--u)*.2)}
   #pauseBtn{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:11;width:40px;height:40px;border-radius:50%;
     border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font:800 13px/1 inherit;display:none;cursor:pointer}
   #pauseBtn.show{display:block}
   #rotate{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:30;font-size:12px;padding:7px 12px;border-radius:20px;
     background:rgba(0,0,0,.6);border:1px solid var(--line);color:#cfd5de;display:none;white-space:nowrap}
   @media (orientation:portrait) and (pointer:coarse){#rotate{display:block}}
-  @media (max-height:460px){.card{padding:14px 18px}.title{margin-bottom:6px}.title h1{font-size:32px}.help{display:none}.row{margin:6px 0}.seg button{padding:8px 4px}}
+  @media (max-height:460px){.card{padding:12px 16px;width:min(920px,100%)}.opts{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}.row label{width:58px;font-size:10px;letter-spacing:.06em}.seg button small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.title{margin-bottom:4px}.title h1{font-size:28px}.title .sub,.title .lamps{display:none}.help{display:none}.row{margin:5px 0}.seg button{padding:6px 4px}.seg button small{font-size:9.5px;margin-top:1px}.start{margin-top:8px;padding:11px}}
 </style>
 </head>
 <body>
@@ -101,15 +111,18 @@
       <div class="sub">2D FENCING · 펜싱</div>
       <div class="lamps"><i></i><i></i></div>
     </div>
+    <div class="opts">
     <div class="row"><label>MODE</label>
-      <div class="seg" data-key="players">
-        <button data-v="1" class="on">1P vs CPU<small>AI와 대전</small></button>
-        <button data-v="2">2P LOCAL<small>한 기기에서 둘이</small></button>
+      <div class="seg" data-key="mode">
+        <button data-v="cpu" class="on">1P vs CPU<small>AI와 대전</small></button>
+        <button data-v="duo">2P LOCAL<small>한 기기에서 둘이</small></button>
+        <button data-v="streak">연승 도전<small>끝까지 버텨라</small></button>
       </div></div>
     <div class="row"><label>WEAPON</label>
       <div class="seg" data-key="weapon">
-        <button data-v="epee" class="on">ÉPÉE<small>전신 유효 · 동시타 인정</small></button>
-        <button data-v="foil">FLEURET<small>몸통만 유효 · 우선권</small></button>
+        <button data-v="epee" class="on">ÉPÉE<small>전신 · 동시타</small></button>
+        <button data-v="foil">FLEURET<small>몸통 · 우선권</small></button>
+        <button data-v="sabre">SABRE<small>상체 · 베기</small></button>
       </div></div>
     <div class="row" id="diffRow"><label>난이도</label>
       <div class="seg" data-key="diff">
@@ -117,19 +130,35 @@
         <button data-v="normal" class="on">중급<small>페인트 · 반격</small></button>
         <button data-v="hard">상급<small>거리 싸움 · 심리전</small></button>
       </div></div>
+    <div class="row"><label>터치 크기</label>
+      <div class="seg slim" data-key="touchSize">
+        <button data-v="s">작게</button><button data-v="m" class="on">보통</button><button data-v="l">크게</button>
+      </div></div>
+    <div class="row"><label>버튼 높이</label>
+      <div class="seg slim" data-key="btnH">
+        <button data-v="low">낮게</button><button data-v="mid" class="on">보통</button><button data-v="high">높게</button>
+      </div></div>
+    <div class="row"><label>SOUND</label>
+      <div class="seg slim toggles">
+        <button data-t="bgm" class="on">♪ BGM</button><button data-t="sfx" class="on">≋ 효과음</button>
+      </div></div>
+    </div>
     <button class="start" id="startBtn">START BOUT</button>
     <div class="help">
       <div class="cols">
         <div><b class="red">RED · P1</b><br>
           <span class="k">A</span><span class="k">D</span> 스텝 &nbsp;<span class="k">W</span><span class="k">S</span> 상단/하단<br>
-          <span class="k">E</span> 찌르기(런지) &nbsp;<span class="k">Q</span> 패리<br>
-          <span id="p1alt">1P일 때 <span class="k">←</span><span class="k">→</span><span class="k">↑</span><span class="k">↓</span> <span class="k">Space</span> 찌르기 <span class="k">Shift</span> 패리도 가능</span></div>
+          <span class="k">E</span> 찌르기 &nbsp;<span class="k">Q</span> 패리<br>
+          <span class="k">F</span> 페인트 &nbsp;<span class="k">R</span> 플레쉬(돌진)<br>
+          <span class="k">C</span> 백스텝 (뒤로 두 번 도 가능)<br>
+          <span id="p1alt">1P일 때 <span class="k">←</span><span class="k">↑</span><span class="k">↓</span><span class="k">→</span> <span class="k">Space</span> 찌르기 <span class="k">Shift</span> 패리도 가능</span></div>
         <div><b class="green">GREEN · P2</b><br>
-          <span class="k">J</span><span class="k">L</span> 또는 <span class="k">←</span><span class="k">→</span> 스텝<br>
-          <span class="k">I</span><span class="k">K</span> 또는 <span class="k">↑</span><span class="k">↓</span> 상단/하단<br>
-          <span class="k">O</span>/<span class="k">/</span> 찌르기 &nbsp;<span class="k">U</span>/<span class="k">.</span> 패리</div>
+          <span class="k">J</span><span class="k">L</span> 스텝 &nbsp;<span class="k">I</span><span class="k">K</span> 상단/하단<br>
+          <span class="k">O</span> 찌르기 &nbsp;<span class="k">U</span> 패리<br>
+          <span class="k">;</span> 페인트 &nbsp;<span class="k">'</span> 플레쉬(돌진)<br>
+          <span class="k">,</span> 백스텝 (뒤로 두 번 도 가능)</div>
       </div>
-      <div class="tip">상대가 찌르는 <b>같은 라인(상단/하단)</b>으로 타이밍 맞춰 패리하면 칼이 튕겨나고 <b>리포스트(반격) 찬스</b>가 생깁니다. 그 순간 바로 찌르세요. 5점 선승, 3분. <span class="k">Esc</span> 일시정지</div>
+      <div class="tip">페인트로 상대 패리를 유도하면 상대가 <b>휘청이며 빈틈</b>이 생깁니다. 플레쉬는 빠른 돌진 공격이지만 빗나가면 큰 후딜. 백스텝은 상대 찌르기를 피하는 회피기. 상대와 <b>같은 라인</b>으로 타이밍 패리 → 리포스트. 사브르는 머리·몸통·팔 유효에 베기도 됩니다. <span class="k">Esc</span> 일시정지</div>
     </div>
   </div>
 </div>
@@ -143,7 +172,7 @@
 
 <div id="result" class="ov">
   <div class="card" style="max-width:420px">
-    <h2>VICTOIRE</h2>
+    <h2 id="rTitle">VICTOIRE</h2>
     <div class="who" id="rWho"></div>
     <div class="sc" id="rScore"></div>
     <div class="st" id="rStat"></div>
@@ -230,14 +259,23 @@ const AU = {
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     try { this.ctx = new C(); } catch (e) { return; }
     const c = this.ctx;
-    this.master = c.createGain(); this.master.gain.value = .85;
+    // main → compressor → out;  sfx bus and music bus (with a low-pass for "muffled" moments) feed main
+    this.main = c.createGain(); this.main.gain.value = .9;
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.attack.value = .003; comp.release.value = .2;
-    this.master.connect(comp); comp.connect(c.destination);
+    this.main.connect(comp); comp.connect(c.destination);
+    this.master = c.createGain(); this.master.gain.value = settings.sfx ? .95 : 0; this.master.connect(this.main);
+    this.bgmLP = c.createBiquadFilter(); this.bgmLP.type = 'lowpass'; this.bgmLP.frequency.value = 16000; this.bgmLP.Q.value = .5;
+    this.bgmBus = c.createGain(); this.bgmBus.gain.value = settings.bgm ? .5 : 0; this.bgmBus.connect(this.bgmLP); this.bgmLP.connect(this.main);
     const len = c.sampleRate * 2, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.noise = b;
     this.ambience();
+    if (settings.bgm) BGM.start();
   },
+  setSfx(on) { if (this.ctx) this.master.gain.setTargetAtTime(on ? .95 : 0, this.now(), .05); },
+  setBgm(on) { if (!this.ctx) return; this.bgmBus.gain.setTargetAtTime(on ? .5 : 0, this.now(), .15); on ? BGM.start() : setTimeout(() => { if (!settings.bgm) BGM.stop(); }, 600); },
+  // muffle the music (slow-mo, pause) — 0 = clear, 1 = underwater
+  muffle(k) { if (this.ctx) this.bgmLP.frequency.setTargetAtTime(lerp(16000, 650, k), this.now(), .12); },
   now() { return this.ctx.currentTime; },
   noiseSrc() { const n = this.ctx.createBufferSource(); n.buffer = this.noise; n.loop = true; return n; },
   // scoring-machine buzzer: two detuned squares through a lowpass
@@ -320,6 +358,58 @@ const AU = {
     const g = c.createGain(); g.gain.value = .028;
     const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = .13; lg.gain.value = .01; lfo.connect(lg); lg.connect(g.gain); lfo.start();
     n.connect(f); f.connect(f2); f2.connect(g); g.connect(this.master); n.start();
+  }
+};
+
+// ---------- procedural BGM: tense arena groove in A minor (Am – F – C – E), 104 BPM ----------
+const BGM = {
+  on: false, timer: null, step: 0, next: 0, bpm: 104,
+  chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [52, 56, 59]], roots: [45, 41, 36, 40],
+  hz: m => 440 * Math.pow(2, (m - 69) / 12),
+  start() {
+    const c = AU.ctx; if (!c || this.on) return; this.on = true; this.next = c.currentTime + .1; this.step = 0;
+    this.timer = setInterval(() => this.tick(), 25);
+  },
+  stop() { this.on = false; clearInterval(this.timer); this.timer = null; },
+  tick() {
+    const c = AU.ctx, spb = 60 / this.bpm / 4; // sixteenth
+    while (this.next < c.currentTime + .14) { this.play(this.step, this.next, spb); this.next += spb; this.step = (this.step + 1) % 256; }
+  },
+  voice(type, f, t, dur, peak, cut, dest = AU.bgmBus, att = .005) {
+    const c = AU.ctx, o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+    o.type = type; o.frequency.value = f; lp.type = 'lowpass'; lp.frequency.value = cut;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + att); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(lp); lp.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + .05); return o;
+  },
+  noise(t, dur, peak, type, f, q = 1) {
+    const c = AU.ctx, n = AU.noiseSrc(), fl = c.createBiquadFilter(), g = c.createGain();
+    fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+    g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    n.connect(fl); fl.connect(g); g.connect(AU.bgmBus); n.start(t, rand(0, 1.5)); n.stop(t + dur + .02);
+  },
+  play(st, t, spb) {
+    const s16 = st % 16, bar = Math.floor(st / 16) % 4, sec = Math.floor(st / 64) % 4, ch = this.chords[bar], root = this.roots[bar];
+    const full = sec !== 0;                      // first 4 bars are a sparse intro, then the groove kicks in
+    // kick
+    if (full && (s16 === 0 || s16 === 8 || (s16 === 11 && bar === 3))) {
+      const c = AU.ctx, o = c.createOscillator(), g = c.createGain();
+      o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .16);
+      g.gain.setValueAtTime(.55, t); g.gain.exponentialRampToValueAtTime(.0001, t + .3); o.connect(g); g.connect(AU.bgmBus); o.start(t); o.stop(t + .32);
+    }
+    // clap / snare
+    if (full && (s16 === 4 || s16 === 12)) { this.noise(t, .14, .16, 'bandpass', 1700, .8); this.noise(t, .05, .1, 'highpass', 5000); }
+    // hats
+    if (s16 % 2 === 0) this.noise(t, s16 % 4 === 2 ? .06 : .025, s16 % 4 === 2 ? .05 : .025, 'highpass', 7500);
+    // pulsing bass (eighths with a pushed sixteenth)
+    if ([0, 3, 6, 8, 10, 14].includes(s16)) this.voice('sawtooth', this.hz(root + (s16 === 10 ? 12 : 0)), t, spb * 1.8, full ? .16 : .1, 420);
+    // pad, one per bar
+    if (s16 === 0) for (const m of ch) for (const det of [-6, 6]) {
+      const o = this.voice('sawtooth', this.hz(m), t, spb * 16, .022, 1300, AU.bgmBus, spb * 5); o.detune.value = det;
+    }
+    // arpeggio
+    if (sec >= 2 && s16 % 2 === 1) { const m = ch[(s16 >> 1) % 3] + 12 * (1 + (s16 > 8 ? 1 : 0)); this.voice('triangle', this.hz(m), t, spb * 1.5, .035, 3200); }
+    // tension riser before each 16-bar loop
+    if (st % 64 === 56) this.noise(t, spb * 8, .05, 'bandpass', 2400, 2);
   }
 };
 
@@ -512,28 +602,43 @@ const refC = mk(W * RS, REF_H * RS), refG = refC.getContext('2d');
 //   INPUT
 // =====================================================================
 class Input {
-  constructor() { this.held = {}; for (const a of ['left', 'right', 'up', 'down', 'lunge', 'parry']) this.held[a] = new Set(); this.lungeBuf = 0; this.parryBuf = 0; this.linePress = null; this.tapMove = 0; }
+  constructor() {
+    this.held = {}; for (const a of ['left', 'right', 'up', 'down', 'lunge', 'parry', 'feint', 'fleche', 'back']) this.held[a] = new Set();
+    this.lastTap = { dir: 0, t: -9 }; this.clear();
+  }
   down(a, src) { const s = this.held[a], was = s.size > 0; s.add(src); if (!was) this.press(a); }
   up(a, src) { this.held[a].delete(src); }
   set(a, src, on) { on ? this.down(a, src) : this.up(a, src); }
   press(a) {
     if (a === 'lunge') this.lungeBuf = .15;
     else if (a === 'parry') this.parryBuf = .12;
+    else if (a === 'feint') this.feintBuf = .12;
+    else if (a === 'fleche') this.flecheBuf = .15;
+    else if (a === 'back') this.backBuf = .15;
     else if (a === 'up') this.linePress = 0;
     else if (a === 'down') this.linePress = 1;
-    else if (a === 'left') this.tapMove = -1;
-    else if (a === 'right') this.tapMove = 1;
-    else if (a === 'feint') this.feintBuf = .12;
+    else if (a === 'left' || a === 'right') {
+      const dir = a === 'left' ? -1 : 1, now = performance.now() / 1000;
+      this.tapMove = dir;
+      if (this.lastTap.dir === dir && now - this.lastTap.t < .28) { this.dblTap = dir; this.dblBuf = .18; this.lastTap.t = -9; }   // double tap
+      else this.lastTap = { dir, t: now };
+    }
   }
   h(a) { return this.held[a].size > 0; }
-  tick(dt) { this.lungeBuf = Math.max(0, this.lungeBuf - dt); this.parryBuf = Math.max(0, this.parryBuf - dt); this.feintBuf = Math.max(0, (this.feintBuf || 0) - dt); }
-  clear() { for (const k in this.held) this.held[k].clear(); this.lungeBuf = this.parryBuf = this.feintBuf = 0; this.linePress = null; this.tapMove = 0; }
+  tick(dt) {
+    for (const k of ['lungeBuf', 'parryBuf', 'feintBuf', 'flecheBuf', 'backBuf', 'dblBuf']) this[k] = Math.max(0, this[k] - dt);
+    if (this.dblBuf <= 0) this.dblTap = 0;
+  }
+  clear() {
+    if (this.held) for (const k in this.held) this.held[k].clear();
+    this.lungeBuf = this.parryBuf = this.feintBuf = this.flecheBuf = this.backBuf = this.dblBuf = 0; this.dblTap = 0; this.linePress = null; this.tapMove = 0;
+  }
 }
 const inputs = [new Input(), new Input()];
 
-const KEYS_P1 = { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', KeyE: 'lunge', KeyF: 'lunge', KeyQ: 'parry', KeyG: 'parry', Space: 'lunge' };
+const KEYS_P1 = { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', KeyE: 'lunge', KeyQ: 'parry', KeyF: 'feint', KeyR: 'fleche', KeyC: 'back', Space: 'lunge' };
 const KEYS_P1_SOLO = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', ShiftLeft: 'parry', ShiftRight: 'parry', KeyJ: 'lunge', KeyK: 'parry', KeyX: 'lunge', KeyZ: 'parry', Enter: 'lunge' };
-const KEYS_P2 = { KeyJ: 'left', KeyL: 'right', KeyI: 'up', KeyK: 'down', KeyO: 'lunge', KeyU: 'parry', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Slash: 'lunge', Period: 'parry', Numpad0: 'lunge', NumpadDecimal: 'parry', Numpad1: 'parry', Numpad2: 'lunge', Enter: 'lunge', ShiftRight: 'parry' };
+const KEYS_P2 = { KeyJ: 'left', KeyL: 'right', KeyI: 'up', KeyK: 'down', KeyO: 'lunge', KeyU: 'parry', Semicolon: 'feint', Quote: 'fleche', Comma: 'back', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Slash: 'lunge', Period: 'parry', Numpad0: 'lunge', NumpadDecimal: 'parry', Numpad1: 'parry', Numpad2: 'lunge', Enter: 'lunge', ShiftRight: 'parry' };
 function bindingsFor(code) {
   const out = [];
   if (KEYS_P1[code]) out.push([0, KEYS_P1[code]]);
@@ -542,7 +647,7 @@ function bindingsFor(code) {
   return out;
 }
 addEventListener('keydown', e => {
-  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Quote', 'Slash'].includes(e.code)) e.preventDefault();
   AU.init();
   if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) togglePause(); return; }
   if (game.mode === 'menu') { if (e.code === 'Enter' && !e.repeat) startMatch(); return; }
@@ -617,11 +722,11 @@ class Fencer {
     this.rgb = side ? '43,255,110' : '255,59,48';
     this.J = {}; this.Wd = {}; this.reset();
   }
-  get BL() { return this.weapon === 'epee' ? 118 : 113; }
+  get BL() { return this.weapon === 'epee' ? 118 : this.weapon === 'sabre' ? 112 : 113; }
   reset() {
     this.x = this.side === 0 ? CX - 2 * PPM - 52 : CX + 2 * PPM + 52;
     this.state = 'idle'; this.line = 0; this.lineV = 0; this.step = null; this.lng = null; this.par = null;
-    this.parryCD = 0; this.lungeCD = 0; this.counterT = 0; this.hitT = 0; this.win = 0; this.lose = 0;
+    this.parryCD = 0; this.lungeCD = 0; this.counterT = 0; this.hitT = 0; this.win = 0; this.lose = 0; this.backCD = 0; this.bk = null; this.stg = null;
     this.trail = []; this.contact = null; this.fnt = null; this.breath = Math.random() * 6; this.locked = false;
     this.pose = this.targetPose(null); this.computeJoints(); this.prevTip = { ...this.Wd.tip }; this.bladeTouch = false;
   }
@@ -629,16 +734,21 @@ class Fencer {
   L(p) { return { x: (p.x - this.x) * this.dir, y: p.y - GY }; }
 
   // ---------- control ----------
+  busy() { return this.locked || this.state === 'lunge' || this.state === 'back' || this.state === 'stagger'; }
   control(inp, opp) {
-    if (this.locked || this.state === 'lunge') return;
+    if (this.busy()) return;
     if (inp.linePress !== null) {
       if (this.line !== inp.linePress) { this.line = inp.linePress; if (this.state === 'parry' && this.par.t < .07) this.par.line = this.line; }
       inp.linePress = null;
     }
-    if (inp.lungeBuf > 0 && this.lungeCD <= 0 && (this.state === 'idle' || this.state === 'feint' || (this.state === 'parry' && this.counterT > 0))) {
-      inp.lungeBuf = 0; inp.parryBuf = 0; this.startLunge(opp, this.counterT > 0); return;
+    const free = this.state === 'idle' || this.state === 'feint';
+    if ((inp.lungeBuf > 0 || inp.flecheBuf > 0) && this.lungeCD <= 0 && (free || (this.state === 'parry' && this.counterT > 0))) {
+      const fl = inp.flecheBuf > 0 && this.counterT <= 0;
+      inp.lungeBuf = inp.flecheBuf = inp.parryBuf = 0; this.startLunge(opp, this.counterT > 0, fl ? 'fleche' : 'lunge'); return;
     }
-    if (inp.parryBuf > 0 && (this.state === 'idle' || this.state === 'feint') && this.parryCD <= 0) { inp.parryBuf = 0; this.fnt = null; this.startParry(); }
+    if (inp.parryBuf > 0 && free && this.parryCD <= 0) { inp.parryBuf = 0; this.fnt = null; this.startParry(opp); }
+    const back = inp.backBuf > 0 || (inp.dblTap && inp.dblTap === -this.dir);
+    if (back && this.state === 'idle' && this.backCD <= 0) { inp.backBuf = 0; inp.dblTap = 0; inp.tapMove = 0; this.startBack(opp); return; }
     if (inp.feintBuf > 0 && this.state === 'idle' && this.lungeCD <= 0) { inp.feintBuf = 0; this.startFeint(); }
     const mv = (inp.h('right') ? 1 : 0) - (inp.h('left') ? 1 : 0) || inp.tapMove;
     if (mv && !this.step) { this.startStep(mv, opp); inp.tapMove = 0; }
@@ -654,17 +764,20 @@ class Fencer {
     if (opp && (opp.x - nx) * this.dir < MIN_D) nx = opp.x - this.dir * MIN_D;
     return nx;
   }
-  startLunge(opp, riposte) {
+  startLunge(opp, riposte, kind = 'lunge') {
     this.step = null; this.par = null; this.fnt = null; this.state = 'lunge';
-    this.lng = { id: ++lungeSeq, t: 0, wu: riposte ? T.rwu : T.wu, ex: riposte ? T.rex : T.ex, line: this.line, riposte, start: game.clock,
-      depth: opp ? clamp(((opp.x - this.x) * this.dir - 140) / 125, .3, 1) : 1,
-      armP: 0, legP: 0, done: false, recDur: T.rec, phase: 0, armA: 0, aimA: this.line ? .4 : -.1, deflect: false, deflectA: 0, deflectK: 0, stomped: false, swished: false };
+    const fl = kind === 'fleche';
+    this.lng = { id: ++lungeSeq, kind, t: 0, wu: riposte ? T.rwu : fl ? .08 : T.wu, ex: riposte ? T.rex : fl ? .34 : T.ex, hold: fl ? .06 : T.hold,
+      line: this.line, riposte, start: game.clock, x0: this.x, run: 190, runP: 0, steps: 0,
+      depth: fl ? 1 : opp ? clamp(((opp.x - this.x) * this.dir - 140) / 125, .3, 1) : 1,
+      armP: 0, legP: 0, done: false, recDur: fl ? .8 : T.rec, phase: 0, armA: 0, aimA: this.line ? .4 : -.1, deflect: false, deflectA: 0, deflectK: 0, stomped: false, swished: false };
     this.counterT = 0; this.updateAim(opp);
     const tp = this.Wd.tip; fx.parts.push({ type: 'flash', x: tp.x, y: tp.y, life: 0, max: .14, r: 18, col: riposte ? '255,210,90' : '210,225,255' });
     if (riposte) floatText('RIPOSTE!', this.x + this.dir * 40, GY - 230, `rgb(${this.rgb})`, 26);
+    if (fl) floatText('FLÈCHE!', this.x + this.dir * 30, GY - 232, '#ffd08a', 22);
   }
-  startParry() {
-    this.state = 'parry'; this.par = { t: 0, line: this.line, success: false };
+  startParry(opp) {
+    this.state = 'parry'; this.par = { t: 0, line: this.line, success: false, baited: !!(opp && opp.state === 'feint'), by: opp };
     AU.swish(true, this.x, .9);
   }
   // feint: arm starts to extend with a stamp (appel) like a real attack, then pulls back — no touch possible
@@ -672,41 +785,54 @@ class Fencer {
     this.state = 'feint'; this.fnt = { t: 0, line: this.line, dur: .34, stamped: false };
     const tp = this.Wd.tip; fx.parts.push({ type: 'flash', x: tp.x, y: tp.y, life: 0, max: .12, r: 16, col: '210,225,255' });
   }
+  // backstep: a quick hop out of distance (double-tap back or the backstep key)
+  startBack(opp) {
+    this.step = null; this.state = 'back'; this.bk = { t: 0, dur: .26, x0: this.x }; this.backCD = .55;
+    AU.foot(.45, this.x); AU.swish(true, this.x, .35);
+  }
+  // stagger: you bit on a feint — off balance, can't act
+  startStagger() {
+    this.step = null; this.state = 'stagger'; this.stg = { t: 0, dur: .55 }; this.par = null;
+    floatText('휘청!', this.x, GY - 222, '#ffb46a', 24); AU.foot(.35, this.x);
+  }
+  vulnerable() { return this.state === 'stagger' || (this.state === 'lunge' && (this.lng.phase === 3 || this.lng.deflect)) || (this.state === 'parry' && this.par.t > T.pOff) || this.parryCD > .12; }
   attackActive() {
-    const L = this.lng;
-    return this.state === 'lunge' && L && !L.done && L.phase >= 1 && L.legP > .18 && L.t < L.wu + L.ex + T.hold + .05;
+    const L = this.lng; if (this.state !== 'lunge' || !L || L.done || L.phase < 1) return false;
+    if (L.kind === 'fleche') return L.t >= L.wu + .03 && L.t < L.wu + L.ex + L.hold + .05;
+    return L.legP > .18 && L.t < L.wu + L.ex + L.hold + .05;
   }
   parryActive() { return this.state === 'parry' && this.par.t >= T.pOn && this.par.t <= T.pOff && !this.par.success; }
   onParried(line) {
     const L = this.lng; L.done = true; L.deflect = true; L.deflectA = line === 0 ? -1.15 : 1.3; L.deflectK = 1;
-    L.t = Math.max(L.t, L.wu + L.ex + T.hold); L.recDur = T.stun; L.stunned = true;
+    L.t = Math.max(L.t, L.wu + L.ex + L.hold); L.recDur = L.kind === 'fleche' ? .85 : T.stun; L.stunned = true;
   }
   onClash(up) {
     const L = this.lng; L.done = true; L.deflect = true; L.deflectA = up ? -.9 : 1.1; L.deflectK = 1;
-    L.t = Math.max(L.t, L.wu + L.ex + T.hold); L.recDur = T.clashRec;
+    L.t = Math.max(L.t, L.wu + L.ex + L.hold); L.recDur = T.clashRec;
   }
   updateAim(opp) {
     if (!opp) return;
     const L = this.lng, tg = opp.targetPoint(L.line, this.weapon);
     const tx = (tg.x - this.x) * this.dir, ty = tg.y - GY;
-    const dp = L.depth, shx = lerp(7, 60, dp), shy = lerp(-157, -118, dp), al = lerp(46, 72, dp);
+    const dp = L.depth, fl = L.kind === 'fleche';
+    const shx = fl ? 62 : lerp(7, 60, dp), shy = fl ? -146 : lerp(-157, -118, dp), al = fl ? 72 : lerp(46, 72, dp);
     const armA = clamp(Math.atan2(ty - shy, tx - shx), -.3, .35);
     const hx = shx + al * Math.cos(armA), hy = shy + al * Math.sin(armA);
     let a = Math.atan2(ty - hy, tx - hx);
     a = L.line === 0 ? clamp(a, -.55, .2) : clamp(a, .05, .95);
-    L.armLen = al;
-    L.armA = armA; L.aimA = a;
+    L.armLen = al; L.armA = armA; L.aimA = a;
   }
   targetPoint(line, weapon) {
     const w = this.Wd;
     if (weapon === 'epee') return line === 0 ? lp(w.hip, w.sh, .84) : lp(w.hip, w.kf, .6);
+    if (weapon === 'sabre') return line === 0 ? { x: w.mask.x, y: w.mask.y - 4 } : lp(w.hip, w.sh, .5);
     return line === 0 ? lp(w.hip, w.sh, .68) : lp(w.hip, w.sh, .24);
   }
 
   // ---------- simulation ----------
   update(dt, opp) {
     this.breath += dt * 2.3;
-    this.parryCD -= dt; this.lungeCD -= dt; this.counterT -= dt; this.hitT -= dt;
+    this.parryCD -= dt; this.lungeCD -= dt; this.counterT -= dt; this.hitT -= dt; this.backCD -= dt;
     this.lineV += (this.line - this.lineV) * (1 - Math.exp(-dt * 16));
     if (this.step) {
       const s = this.step; s.t += dt; const k = clamp(s.t / s.dur);
@@ -722,37 +848,54 @@ class Fencer {
     }
     else if (this.state === 'parry') {
       this.par.t += dt;
-      if (this.par.t >= T.parry) { if (!this.par.success) this.parryCD = T.whiff; this.state = 'idle'; this.par = null; }
+      if (this.par.t >= T.parry) {
+        const P = this.par; this.state = 'idle'; this.par = null;
+        if (!P.success) { this.parryCD = T.whiff; if (P.baited) { this.startStagger(); if (P.by) floatText('FEINTE!', P.by.x + P.by.dir * 30, GY - 236, '#ffe08a', 22); } }
+      }
     }
+    else if (this.state === 'back') {
+      const B = this.bk; B.t += dt; const k = clamp(B.t / B.dur);
+      this.x = this.constrain(B.x0 - this.dir * 96 * easeOut(k), opp);
+      if (k >= 1) { this.state = 'idle'; this.bk = null; AU.foot(.55, this.x); }
+    }
+    else if (this.state === 'stagger') { this.stg.t += dt; if (this.stg.t >= this.stg.dur) { this.state = 'idle'; this.stg = null; } }
     // pose smoothing
     const tp = this.targetPose(opp);
-    const rate = this.state === 'lunge' ? 40 : this.state === 'parry' ? 44 : this.state === 'feint' ? 30 : (this.win || this.lose) ? 6 : 17;
+    const rate = this.state === 'lunge' ? 40 : this.state === 'parry' ? 44 : this.state === 'feint' || this.state === 'back' ? 30 : (this.win || this.lose) ? 6 : 17;
     const k = 1 - Math.exp(-dt * rate), kf = 1 - Math.exp(-dt * 34);
     for (const key in tp) {
       const kk = (key[0] === 'f' || key[0] === 'b' && key[1] === 'f') ? kf : k;
       this.pose[key] += (tp[key] - this.pose[key]) * kk;
     }
-    this.prevTip = { ...this.Wd.tip };
+    this.prevTip = { ...this.Wd.tip }; this.prevBase = { ...this.Wd.base };
     this.computeJoints();
     // tip trail
     const w = this.Wd;
     if ((this.state === 'lunge' && this.lng.phase < 3) || this.state === 'parry' || this.state === 'feint') {
-      const m = lp(w.base, w.tip, .45); this.trail.push({ x: w.tip.x, y: w.tip.y, mx: m.x, my: m.y, t: game.clock, gold: this.state === 'lunge' && this.lng.riposte });
+      const m = lp(w.base, w.tip, this.weapon === 'sabre' ? .25 : .45); this.trail.push({ x: w.tip.x, y: w.tip.y, mx: m.x, my: m.y, t: game.clock, gold: this.state === 'lunge' && this.lng.riposte });
     }
     while (this.trail.length && game.clock - this.trail[0].t > .17) this.trail.shift();
     if (this.state !== 'lunge') this.contact = null;
   }
   updateLunge(dt, opp) {
     const L = this.lng; L.t += dt;
-    const t1 = L.wu + L.ex, t2 = t1 + T.hold;
+    const t1 = L.wu + L.ex, t2 = t1 + L.hold, fl = L.kind === 'fleche';
     if (L.t < t1 && !L.done) this.updateAim(opp);
-    if (L.t >= L.wu && !L.swished) { L.swished = true; AU.swish(false, this.x + this.dir * 120, L.riposte ? 1.2 : 1); }
+    if (L.t >= L.wu && !L.swished) { L.swished = true; AU.swish(false, this.x + this.dir * 120, L.riposte || fl ? 1.25 : 1); }
     if (L.t < t2) {
-      L.armP = L.riposte ? easeOut(clamp(L.t / (L.wu + L.ex * .55))) : smooth(clamp(L.t / (L.wu + L.ex * .7)));
-      L.legP = easeOut(clamp((L.t - L.wu) / L.ex));
+      if (fl) {
+        L.armP = easeOut(clamp(L.t / (L.wu + .1))); L.legP = easeOut(clamp((L.t - L.wu * .5) / .1));
+        L.runP = clamp((L.t - L.wu) / L.ex);
+        if (!L.done || L.runP < 1) this.x = this.constrain(L.x0 + this.dir * L.run * smooth(L.runP), opp);
+        const n = Math.floor(L.runP * 3); if (n > L.steps) { L.steps = n; AU.foot(.6 + .15 * n, this.x); }
+      } else {
+        L.armP = L.riposte ? easeOut(clamp(L.t / (L.wu + L.ex * .55))) : smooth(clamp(L.t / (L.wu + L.ex * .7)));
+        L.legP = easeOut(clamp((L.t - L.wu) / L.ex));
+        if (L.legP > .93 && !L.stomped) { L.stomped = true; AU.foot(.95 * Math.max(.5, L.depth), this.x + this.dir * 100); game.shake = Math.max(game.shake, 1.5); }
+      }
       L.phase = L.t < L.wu ? 0 : L.t < t1 ? 1 : 2;
-      if (L.legP > .93 && !L.stomped) { L.stomped = true; AU.foot(.95 * Math.max(.5, L.depth), this.x + this.dir * 100); game.shake = Math.max(game.shake, 1.5); }
     } else {
+      if (L.phase !== 3 && fl && !L.done) floatText('빗나감', this.x + this.dir * 40, GY - 215, '#9fb0c8', 18);
       const k = clamp((L.t - t2) / L.recDur), v = 1 - easeInOut(k);
       L.armP = Math.min(L.armP, v); L.legP = Math.min(L.legP, v); L.phase = 3;
       if (L.deflect) L.deflectK = 1 - smooth(k);
@@ -763,6 +906,7 @@ class Fencer {
     const lv = this.lineV, br = Math.sin(this.breath) * 1.3;
     const P = { hx: 0, hy: -89 + br * .5, ffx: 47, ffy: 0, bfx: -46, bfy: 0, sx: 7, sy: -157 + br, hdx: 12, hdy: -180 + br,
       hax: lerp(58, 55, lv), hay: lerp(-128, -112, lv) + br * .4, swA: lerp(-.08, .5, lv), bhx: -40, bhy: -184 + br * 1.2 };
+    if (this.weapon === 'sabre') { P.swA -= .32; P.hay -= 4; } // sabre en garde: blade carried higher (tierce)
     if (opp) { // close quarters: bend the sword arm and angle the blade away so it never pokes through the opponent
       const ck = clamp((255 - (opp.x - this.x) * this.dir) / 80);
       P.hax -= 30 * ck; P.hay -= 6 * ck; P.swA -= (lv > .5 ? .3 : .22) * ck;
@@ -778,18 +922,32 @@ class Fencer {
     }
     if (this.state === 'lunge') {
       const L = this.lng, a = L.armP, l = L.legP;
-      const dp = L.depth, ld = l * dp;
-      P.hx = lerp(0, 42, ld); P.hy = lerp(P.hy, lerp(-80, -55, dp), l);
-      P.ffx = lerp(P.ffx, lerp(60, 100, dp), l); P.ffy = -12 * Math.sin(Math.PI * clamp(l)) * (L.phase === 3 ? .5 : 1);
-      P.bfx = lerp(P.bfx, -52, l); P.bfy = lerp(P.bfy, 0, l);
-      P.sx = lerp(7, 60, ld); P.sy = lerp(P.sy, lerp(-150, -118, dp), l); P.hdx = lerp(12, 68, ld); P.hdy = lerp(P.hdy, lerp(-173, -140, dp), l);
+      if (L.kind === 'fleche') {
+        // running attack: body pitched forward, back leg crosses past the front leg
+        const r = L.runP, bob = 4 * Math.sin(Math.PI * 2 * r);
+        const F = { hx: 26, hy: -86 + bob, sx: 62, sy: -146 + bob, hdx: 76, hdy: -166 + bob,
+          ffx: 47 - 36 * Math.sin(Math.PI * r), ffy: -11 * Math.sin(Math.PI * clamp(r * 2 - 1)),
+          bfx: lerp(-46, 66, smooth(r)), bfy: -20 * Math.sin(Math.PI * clamp(r * 1.15)), bhx: -34, bhy: -118 };
+        for (const k in F) P[k] = lerp(P[k], F[k], l);
+      } else {
+        const dp = L.depth, ld = l * dp;
+        P.hx = lerp(0, 42, ld); P.hy = lerp(P.hy, lerp(-80, -55, dp), l);
+        P.ffx = lerp(P.ffx, lerp(60, 100, dp), l); P.ffy = -12 * Math.sin(Math.PI * clamp(l)) * (L.phase === 3 ? .5 : 1);
+        P.bfx = lerp(P.bfx, -52, l); P.bfy = lerp(P.bfy, 0, l);
+        P.sx = lerp(7, 60, ld); P.sy = lerp(P.sy, lerp(-150, -118, dp), l); P.hdx = lerp(12, 68, ld); P.hdy = lerp(P.hdy, lerp(-173, -140, dp), l);
+        P.bhx = lerp(-40, -8, l); P.bhy = lerp(P.bhy, -104, l);
+        if (L.phase === 0 && !L.riposte) { const c = Math.sin(clamp(L.t / L.wu) * Math.PI * .5); P.hy += 4 * c; P.hx -= 3 * c; P.bhy += 14 * c; P.bhx -= 6 * c; }
+      }
       const al = L.armLen || 72, ext = { x: P.sx + al * Math.cos(L.armA), y: P.sy + al * Math.sin(L.armA) };
       const gh = { x: P.hax + (P.sx - 7), y: P.hay + (P.sy + 157) };
       P.hax = lerp(gh.x, ext.x, a); P.hay = lerp(gh.y, ext.y, a);
-      P.swA = lerp(P.swA, L.aimA, a);
+      if (this.weapon === 'sabre' && !L.done) {
+        // sabre cut: raise the blade, then slash down/across onto the target
+        const R = L.line ? -.75 : -1.5;
+        P.swA = a < .4 ? lerp(P.swA, R, smooth(a / .4)) : lerp(R, L.aimA, easeOut((a - .4) / .6));
+        P.hay -= 14 * Math.sin(Math.PI * Math.min(1, a / .8));
+      } else P.swA = lerp(P.swA, L.aimA, a);
       if (L.deflect) { P.swA = lerp(P.swA, L.deflectA, L.deflectK); P.hay += (L.deflectA < 0 ? -10 : 8) * L.deflectK; P.hax -= 8 * L.deflectK; }
-      P.bhx = lerp(-40, -8, l); P.bhy = lerp(P.bhy, -104, l);
-      if (L.phase === 0 && !L.riposte) { const c = Math.sin(clamp(L.t / L.wu) * Math.PI * .5); P.hy += 4 * c; P.hx -= 3 * c; P.bhy += 14 * c; P.bhx -= 6 * c; }
     } else if (this.state === 'feint') {
       const F = this.fnt, t = F.t, k = t < .13 ? smooth(t / .13) : t < .2 ? 1 : 1 - smooth(clamp((t - .2) / .14));
       const a = F.line ? .22 : -.06, ext = { x: P.sx + 8 + 62 * Math.cos(a), y: P.sy + 62 * Math.sin(a) };
@@ -801,6 +959,14 @@ class Fencer {
       if (this.par.line === 0) { P.hax += 7 * k; P.hay -= 10 * k; P.swA = lerp(P.swA, -1.0, k); }
       else { P.hax += 8 * k; P.hay += 6 * k; P.swA = lerp(P.swA, 1.22, k); }
       P.sx += 2 * k; P.hdx += 1.5 * k;
+    } else if (this.state === 'back') {
+      const k = clamp(this.bk.t / this.bk.dur), j = Math.sin(Math.PI * k);
+      P.ffy -= 14 * j; P.bfy -= 12 * j; P.hy -= 8 * j; P.sy -= 7 * j; P.hdy -= 7 * j; P.sx -= 6 * j; P.hdx -= 8 * j; P.ffx -= 6 * j; P.bfx -= 4 * j;
+      P.bhy -= 8 * j;
+    } else if (this.state === 'stagger') {
+      const k = Math.sin(clamp(this.stg.t / this.stg.dur) * Math.PI), w = Math.sin(this.stg.t * 26) * k;
+      P.sx -= 12 * k + 3 * w; P.hdx -= 16 * k + 4 * w; P.hdy += 5 * k; P.hx -= 4 * k;
+      P.hax -= 14 * k; P.hay += 24 * k; P.swA += 1.0 * k; P.bhx -= 14 * k; P.bhy += 30 * k; P.ffy -= 6 * Math.abs(w);
     }
     if (this.hitT > 0) { const k = Math.sin(clamp(this.hitT / .5) * Math.PI); P.sx -= 9 * k; P.hdx -= 12 * k; P.hdy += 3 * k; P.hax -= 6 * k; }
     if (this.win) {
@@ -832,7 +998,11 @@ class Fencer {
     const w = this.Wd;
     const parts = [['torso', w.hip, w.sh, 16], ['head', w.mask, w.mask, 16.5], ['arm', w.sh, w.ef, 7], ['arm', w.ef, w.hand, 6.5],
       ['leg', w.hip, w.kf, 10.5], ['leg', w.kf, w.af, 8], ['leg', w.hipB, w.kb, 9.5], ['leg', w.kb, w.ab, 7.5]];
-    for (const [n, a, b, r] of parts) { if (weapon === 'foil' && n === 'arm') continue; if (distPS(p, a, b) <= r) return n; }
+    for (const [n, a, b, r] of parts) {
+      if (weapon === 'foil' && n === 'arm') continue;
+      if (weapon === 'sabre' && n === 'leg') continue; // sabre: below the waist isn't registered at all
+      if (distPS(p, a, b) <= r) return n;
+    }
     return null;
   }
 }
@@ -840,7 +1010,7 @@ class Fencer {
 // =====================================================================
 //   FENCER RENDERING
 // =====================================================================
-const PAL = { near: ['#ffffff', '#e7e9ee', '#9aa1ac'], far: ['#d9dce2', '#bcc1c9', '#737a86'], sock: ['#fbfbfb', '#e2e4e8', '#a0a6b0'], glove: ['#fffaf0', '#e6dfd0', '#9e9686'] };
+const PAL = { near: ['#ffffff', '#e7e9ee', '#9aa1ac'], far: ['#d9dce2', '#bcc1c9', '#737a86'], sock: ['#fbfbfb', '#e2e4e8', '#a0a6b0'], lame: ['#eef1f5', '#9aa1ab', '#5f666f'], glove: ['#fffaf0', '#e6dfd0', '#9e9686'] };
 function limb(g, a, b, ra, rb, pal, edge = .3) {
   const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
   let nx = -dy / len, ny = dx / len; if (ny > 0) { nx = -nx; ny = -ny; }
@@ -900,6 +1070,7 @@ function drawHead(g, f, J) {
   g.save(); g.translate(h.x, h.y); g.rotate(a);
   // bib
   let gr = g.createLinearGradient(0, 10, 0, 32); gr.addColorStop(0, '#f4f5f7'); gr.addColorStop(1, '#a4aab4');
+  if (f.weapon === 'sabre') { gr = g.createLinearGradient(-6, 10, 18, 30); gr.addColorStop(0, '#e9edf2'); gr.addColorStop(.4, '#7f8791'); gr.addColorStop(.7, '#d2d7de'); gr.addColorStop(1, '#6d747e'); }
   g.fillStyle = gr; g.beginPath(); g.moveTo(-7, 10); g.lineTo(13, 12); g.quadraticCurveTo(19, 22, 17, 29); g.lineTo(3, 30); g.quadraticCurveTo(-6, 26, -9, 18); g.closePath(); g.fill();
   g.strokeStyle = 'rgba(30,35,45,.3)'; g.lineWidth = .8; g.stroke();
   // padded back of the mask
@@ -924,11 +1095,11 @@ function drawHead(g, f, J) {
   g.restore();
 }
 function drawSword(g, f, J) {
-  const epee = f.weapon === 'epee', BL = f.BL;
+  const epee = f.weapon === 'epee', sabre = f.weapon === 'sabre', BL = f.BL;
   const c = Math.cos(J.swA), s = Math.sin(J.swA);
   const B = J.base;
   let tip = J.tip, ctrl = null;
-  if (f.contact && f.state === 'lunge') {
+  if (f.contact && f.state === 'lunge' && !sabre) {
     const cw = { x: f.contact.def.x + f.contact.def.dir * f.contact.lx, y: f.contact.y }, C = f.L(cw);
     const d = dist(B, C);
     if (d < BL && d > 20) {
@@ -955,8 +1126,13 @@ function drawSword(g, f, J) {
   // glove fist
   const gg = g.createRadialGradient(-2, -3, 1, 0, 0, 8); gg.addColorStop(0, '#fffdf6'); gg.addColorStop(.6, '#e8e1d2'); gg.addColorStop(1, '#9d9584');
   g.fillStyle = gg; g.beginPath(); g.ellipse(-1, .5, 7, 6.2, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(40,40,40,.3)'; g.lineWidth = .7; g.stroke();
+  // sabre knuckle bow (from guard round to the pommel)
+  if (sabre) {
+    g.strokeStyle = '#c9ced6'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(5, -11); g.bezierCurveTo(2, -17, -14, -15, -17, -3.5); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = .8; g.beginPath(); g.moveTo(4.5, -12); g.bezierCurveTo(1.5, -17.5, -13.5, -15.5, -16.5, -4.5); g.stroke();
+  }
   // bell guard
-  const ry = epee ? 17 : 12, rx = epee ? 6.5 : 4.6;
+  const ry = epee ? 17 : sabre ? 12.5 : 12, rx = epee ? 6.5 : sabre ? 5.2 : 4.6;
   const bg = g.createLinearGradient(0, -ry, 0, ry);
   bg.addColorStop(0, '#fbfcfe'); bg.addColorStop(.3, '#c3c9d2'); bg.addColorStop(.55, '#6e7682'); bg.addColorStop(.8, '#b5bcc6'); bg.addColorStop(1, '#4d545e');
   g.fillStyle = bg; g.beginPath(); g.ellipse(5, 0, rx, ry, 0, -Math.PI / 2, Math.PI / 2); g.lineTo(5, -ry); g.closePath(); g.fill();
@@ -968,7 +1144,7 @@ function drawSword(g, f, J) {
   // blade (tapered, metallic)
   g.lineCap = 'round';
   for (let i = 0; i < 12; i++) {
-    const t = i / 12, w = lerp(epee ? 3.6 : 3, 1.15, t);
+    const t = i / 12, w = lerp(epee ? 3.6 : sabre ? 3.4 : 3, sabre ? 1.6 : 1.15, t);
     g.strokeStyle = '#59606b'; g.lineWidth = w; g.beginPath(); g.moveTo(pts[i].x, pts[i].y); g.lineTo(pts[i + 1].x, pts[i + 1].y); g.stroke();
   }
   g.strokeStyle = 'rgba(245,248,252,.95)'; g.lineWidth = epee ? 1.2 : 1;
@@ -983,7 +1159,7 @@ function drawSword(g, f, J) {
   }
   // point
   g.fillStyle = epee ? '#3a3f47' : '#22252a';
-  g.beginPath(); g.arc(tip.x, tip.y, epee ? 2.3 : 2.1, 0, 7); g.fill();
+  g.beginPath(); g.arc(tip.x, tip.y, epee ? 2.3 : sabre ? 1.7 : 2.1, 0, 7); g.fill();
 }
 function drawFencer(g, f) {
   const J = f.J;
@@ -997,14 +1173,15 @@ function drawFencer(g, f) {
   shoe(g, J.bf, 22, true);
   // pelvis
   g.fillStyle = '#e8eaee'; g.beginPath(); g.arc(J.hip.x, J.hip.y + 2, 13.5, 0, 7); g.fill();
-  drawTorso(g, f, J, f.weapon === 'foil');
+  drawTorso(g, f, J, f.weapon !== 'epee');
   // front leg
   limb(g, J.hip, J.kf, 12, 9, PAL.near); limb(g, lp(J.kf, J.af, .1), J.af, 8, 5.6, PAL.sock);
   band(g, J.kf, J.af, .1, 8.4, '#d4d8de', 2.4); band(g, J.kf, J.af, .17, 8, `rgba(${f.rgb},.9)`, 1.8);
   shoe(g, J.ff, 30, false);
   drawHead(g, f, J);
   // sword arm
-  limb(g, J.sh, J.ef, 8, 6.8, PAL.near); limb(g, J.ef, J.hand, 6.8, 5.8, PAL.near);
+  const armPal = f.weapon === 'sabre' ? PAL.lame : PAL.near; // sabre jackets have lamé sleeves
+  limb(g, J.sh, J.ef, 8, 6.8, armPal); limb(g, J.ef, J.hand, 6.8, 5.8, armPal);
   limb(g, lp(J.ef, J.hand, .45), lp(J.ef, J.hand, .92), 7.6, 7, PAL.glove, .25);
   drawSword(g, f, J);
   g.restore();
@@ -1048,14 +1225,23 @@ function drawCord(g, f) {
    steps, baits you in, feints to draw your parry, punishes whiffed parries and short lunges,
    and parries/ripostes your attacks. Difficulty tunes reaction time, accuracy and how many tricks it uses. */
 const AICFG = {
-  easy:   { label: '초급', react: [.30, .08], defend: .5,  acc: .55, counter: [.26, .1],  aggr: .75, feint: .12, smart: .3,  punish: .35, retreat: .25, bait: .08, learn: 0 },
-  normal: { label: '중급', react: [.19, .05], defend: .76, acc: .74, counter: [.13, .05], aggr: 1.1, feint: .38, smart: .6,  punish: .7,  retreat: .5,  bait: .3,  learn: .5 },
-  hard:   { label: '상급', react: [.12, .03], defend: .9,  acc: .88, counter: [.06, .03], aggr: 1.4, feint: .6, smart: .85, punish: .93, retreat: .7, bait: .55, learn: .9 }
+  easy:   { label: '초급', react: [.30, .08], defend: .5,  acc: .55, counter: [.26, .1],  aggr: .75, feint: .12, smart: .3,  punish: .35, retreat: .25, bait: .08, learn: 0,  gull: .55, back: .1, fleche: .03 },
+  normal: { label: '중급', react: [.19, .05], defend: .76, acc: .74, counter: [.13, .05], aggr: 1.1, feint: .38, smart: .6,  punish: .7,  retreat: .5,  bait: .3,  learn: .5, gull: .32, back: .4, fleche: .08 },
+  hard:   { label: '상급', react: [.12, .03], defend: .9,  acc: .88, counter: [.06, .03], aggr: 1.4, feint: .6, smart: .85, punish: .93, retreat: .7, bait: .55, learn: .9, gull: .14, back: .65, fleche: .12 },
+  beyond: { label: '극', react: [.09, .02], defend: .95, acc: .93, counter: [.04, .02], aggr: 1.7, feint: .7, smart: .92, punish: .97, retreat: .78, bait: .65, learn: 1, gull: .06, back: .8, fleche: .15 }
 };
+// blend presets for the streak ladder: 0 = 초급, .5 = 중급, 1 = 상급, 1.45 = beyond
+function aiCfg(skill) {
+  const pts = [[0, AICFG.easy], [.5, AICFG.normal], [1, AICFG.hard], [1.45, AICFG.beyond]];
+  let i = 0; while (i < pts.length - 2 && skill > pts[i + 1][0]) i++;
+  const [s0, A] = pts[i], [s1, B] = pts[i + 1], t = clamp((skill - s0) / (s1 - s0)), out = { label: 'LV' };
+  for (const k in A) if (k !== 'label') out[k] = Array.isArray(A[k]) ? A[k].map((v, j) => lerp(v, B[k][j], t)) : lerp(A[k], B[k], t);
+  return out;
+}
 const REACH = 262;
 class AI {
   constructor(me, op, inp, diff) {
-    this.me = me; this.op = op; this.inp = inp; this.c = AICFG[diff]; this.t = 0;
+    this.me = me; this.op = op; this.inp = inp; this.c = typeof diff === 'string' ? AICFG[diff] : diff; this.t = 0;
     this.seen = -1; this.react = null; this.plan = null; this.mv = 0; this.mvT = 0; this.lineT = rand(.8, 2);
     this.atkCD = rand(.5, 1); this.counterAt = 0; this.punishAt = 0; this.oppPar = null;
     this.mem = { atk: [1, 1], par: [1, 1] }; // what lines the human attacks / parries with (Laplace-smoothed)
@@ -1091,15 +1277,20 @@ class AI {
     if (this.react && this.t >= this.react.at) {
       const r = this.react; this.react = null;
       if (r.type === 'parry' || r.type === 'wrong') { this.setLine(r.type === 'parry' ? r.line : 1 - r.line); inp.press('parry'); }
-      else if (r.type === 'retreat') { this.mv = -1; this.mvT = .32; this.punishAt = this.t + .25 + this.rr(c.react) * .5; }
+      else if (r.type === 'retreat') { if (me.backCD <= 0 && me.state === 'idle' && Math.random() < c.back) inp.press('back'); else { this.mv = -1; this.mvT = .32; } this.punishAt = this.t + .25 + this.rr(c.react) * .5; }
+    }
+    // ---- sometimes bite on the human's feint (that's what feints are for)
+    if (op.state === 'feint' && op.fnt !== this.seenFeint) {
+      this.seenFeint = op.fnt;
+      if (!this.react && Math.random() < c.gull) this.react = { at: this.t + this.rr(c.react) * .7, type: 'parry', line: op.fnt.line };
     }
     // ---- riposte after a successful parry
     if (me.counterT > 0 && !this.counterAt) this.counterAt = this.t + this.rr(c.counter);
     if (this.counterAt && this.t >= this.counterAt) { this.counterAt = 0; if (me.counterT > 0) { this.setLine(Math.random() < .5 ? 0 : 1); inp.press('lunge'); } }
     if (me.counterT <= 0 && me.state !== 'parry') this.counterAt = 0;
-    if (me.state === 'lunge' || this.react) { this.drive(0); return; }
+    if (me.state === 'lunge' || me.state === 'back' || me.state === 'stagger' || this.react) { this.drive(0); return; }
     // ---- punish: human recovering from a short/parried lunge, or a whiffed parry
-    const oppVuln = (op.state === 'lunge' && (op.lng.phase === 3 || op.lng.deflect)) || (op.state === 'parry' && op.par.t > T.pOff) || op.parryCD > .12;
+    const oppVuln = op.vulnerable();
     if (oppVuln && d < REACH + 40 && me.state !== 'lunge') {
       if (!this.punishAt) this.punishAt = this.t + this.rr(c.react) * .8;
       if (this.t >= this.punishAt) { this.punishAt = 0; if (Math.random() < c.punish) { this.plan = null; this.setLine(this.openLine()); inp.press('lunge'); this.atkCD = rand(.6, 1.1); return; } this.punishAt = this.t + 9; }
@@ -1107,6 +1298,9 @@ class AI {
     // ---- execute the current attack plan
     if (this.plan) { this.runPlan(dt, d); return; }
     // ---- choose a new attack when the distance is right
+    if (this.atkCD <= 0 && op.state !== 'lunge' && d > REACH + 40 && d < REACH + 170 && Math.random() < c.fleche * dt * 2.5) {
+      this.plan = { type: 'fleche', st: 0, t: 0, real: this.openLine() }; this.atkCD = rand(1, 2); this.runPlan(dt, d); return;
+    }
     if (this.atkCD <= 0 && op.state !== 'lunge' && d < REACH + 58 && Math.random() < c.aggr * dt * 3.2) {
       const r = Math.random(), line = this.openLine();
       if (r < c.feint) this.plan = { type: 'feint', st: 0, t: 0, fake: 1 - line, real: line };
@@ -1129,6 +1323,11 @@ class AI {
   }
   runPlan(dt, d) {
     const P = this.plan, me = this.me, op = this.op, inp = this.inp; P.t += dt;
+    if (P.type === 'fleche') {
+      if (P.st === 0) { this.setLine(P.real); P.st = 1; P.t = 0; }
+      else if (P.t > .04) { inp.press('fleche'); this.plan = null; }
+      this.drive(0); return;
+    }
     if (P.type === 'direct') {
       if (P.st === 0) { this.setLine(P.real); P.st = 1; P.t = 0; }
       else if (P.t > .05) { inp.press('lunge'); this.plan = null; }
@@ -1156,36 +1355,54 @@ class AI {
 // =====================================================================
 //   GAME STATE
 // =====================================================================
-const settings = { players: 1, weapon: 'epee', diff: 'normal' };
+const SKEY = 'enGarde.settings.v2';
+const settings = Object.assign({ mode: 'cpu', players: 1, weapon: 'epee', diff: 'normal', touchSize: 'm', btnH: 'mid', bgm: true, sfx: true },
+  (() => { try { return JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) { return {}; } })());
+function saveSettings() { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) { } }
+function loadBest() { try { return +localStorage.getItem('enGarde.bestStreak') || 0; } catch (e) { return 0; } }
+function saveBest(n) { try { localStorage.setItem('enGarde.bestStreak', String(n)); } catch (e) { } }
 const fencers = [new Fencer(0), new Fencer(1)];
 const game = {
-  mode: 'menu', clock: 0, real: 0, timeLeft: BOUT_TIME, overtime: false, priority: null,
-  hitstop: 0, slow: 0, lock: null, lamps: { r: 0, g: 0, wr: 0, wl: 0 }, events: [], callout: null,
+  mode: 'menu', clock: 0, real: 0, timeLeft: BOUT_TIME, target: TARGET_SCORE, overtime: false, priority: null,
+  hitstop: 0, slow: 0, lock: null, lamps: { r: 0, g: 0, wr: 0, wl: 0 }, events: [], callout: null, streak: null,
   fadeAt: -9, shake: 0, pslow: 0, pfocus: null, wflash: 0, flashRate: .9, focus: null, ai: null, firstHit: 0, hintT: 0, stats: [{ parry: 0, touch: 0 }, { parry: 0, touch: 0 }]
 };
 const cam = { x: CX, y: 360, z: 1 };
 function schedule(delay, fn) { game.events.push({ at: game.real + delay, fn }); }
 function callout(text, sub = '', col = '#ffffff', dur = 1) { game.callout = { text, sub, col, t0: game.real, dur }; }
+const WNAME = { epee: 'ÉPÉE', foil: 'FLEURET', sabre: 'SABRE' };
 
 function resetPositions() {
   for (const f of fencers) { f.reset(); f.locked = false; }
   inputs.forEach(i => i.clear());
   game.lamps = { r: 0, g: 0, wr: 0, wl: 0 }; game.lock = null; game.focus = null; game.pslow = 0; game.pfocus = null;
 }
+// streak mode: each cleared stage makes the CPU sharper (skill 0 = 초급 … 1 = 상급 … 1.45 = beyond)
+const DIFF_SKILL = { easy: 0, normal: .5, hard: 1 };
 function startMatch() {
   AU.init();
+  game.streak = settings.mode === 'streak' ? { stage: 1, wins: 0, best: loadBest(), skill: DIFF_SKILL[settings.diff] } : null;
+  beginBout();
+}
+function beginBout() {
   $('#menu').classList.remove('show'); $('#result').classList.remove('show'); $('#pause').classList.remove('show');
-  game.events = []; game.timeLeft = BOUT_TIME; game.overtime = false; game.priority = null; game.slow = 0; game.hitstop = 0;
+  const st = game.streak;
+  game.events = []; game.overtime = false; game.priority = null; game.slow = 0; game.hitstop = 0;
+  game.target = st ? 3 : TARGET_SCORE; game.timeLeft = st ? 90 : BOUT_TIME;
   game.stats = [{ parry: 0, touch: 0 }, { parry: 0, touch: 0 }];
   for (const f of fencers) { f.score = 0; f.weapon = settings.weapon; }
-  fencers[0].name = 'P1'; fencers[1].name = settings.players === 1 ? 'CPU ' + AICFG[settings.diff].label : 'P2';
-  game.ai = settings.players === 1 ? new AI(fencers[1], fencers[0], inputs[1], settings.diff) : null;
+  fencers[0].name = 'P1';
+  if (st) { fencers[1].name = 'CPU LV' + st.stage; game.ai = new AI(fencers[1], fencers[0], inputs[1], aiCfg(st.skill)); }
+  else if (settings.players === 1) { fencers[1].name = 'CPU ' + AICFG[settings.diff].label; game.ai = new AI(fencers[1], fencers[0], inputs[1], AICFG[settings.diff]); }
+  else { fencers[1].name = 'P2'; game.ai = null; }
   resetPositions(); fencers.forEach(f => f.locked = true);
   game.mode = 'intro'; buildTouch(); showTouch(true);
   AU.cheer(.5); game.flashRate = 8;
-  callout('EN GARDE', '', '#ffffff', .8);
-  schedule(.8, () => callout('PRÊTS ?', '', '#ffffff', .75));
-  schedule(1.55, () => { callout('ALLEZ !', '', '#ffe27a', .7); fencers.forEach(f => f.locked = false); game.mode = 'play'; game.hintT = 7; AU.beep(.12); });
+  if (st) { callout('STAGE ' + st.stage, st.stage === 1 ? '3점 선승 · 지면 끝' : '상대가 더 강해졌다', '#ffd36a', 1.2); schedule(1.2, () => callout('EN GARDE', '', '#ffffff', .7)); }
+  else callout('EN GARDE', '', '#ffffff', .8);
+  const d0 = st ? 1.2 : 0;
+  schedule(d0 + .8, () => callout('PRÊTS ?', '', '#ffffff', .75));
+  schedule(d0 + 1.55, () => { callout('ALLEZ !', '', '#ffe27a', .7); fencers.forEach(f => f.locked = false); game.mode = 'play'; game.hintT = 7; AU.beep(.12); });
 }
 function restartPoint() {
   game.fadeAt = game.real + .2;
@@ -1196,10 +1413,10 @@ function restartPoint() {
 }
 
 // ---------- combat ----------
-function registerHit(att, def, p, part) {
-  const L = att.lng; L.done = true;
-  att.contact = { def, lx: (p.x - def.x) * def.dir, y: p.y };
-  const valid = att.weapon === 'epee' ? true : part === 'torso';
+function registerHit(att, def, p, part, edge) {
+  const L = att.lng; L.done = true; if (L.kind === 'fleche') L.recDur = .45;
+  att.contact = edge ? null : { def, lx: (p.x - def.x) * def.dir, y: p.y };
+  const valid = att.weapon === 'foil' ? part === 'torso' : true; // épée: everything; sabre: legs never register
   if (!game.lock) {
     game.lock = { t: 0, dur: att.weapon === 'epee' ? .045 : .12, hits: [] };
     game.slow = .5; game.firstHit = game.real; game.focus = { x: p.x, y: p.y }; game.shake = 6;
@@ -1215,13 +1432,13 @@ function resolvePoint() {
   let pts = [0, 0], msg = 'TOUCHÉ', sub = '', col = '#fff';
   if (settings.weapon === 'epee') {
     if (hs.length === 2) {
-      if (game.overtime || (a.score === TARGET_SCORE - 1 && b.score === TARGET_SCORE - 1)) { msg = 'COUP DOUBLE'; sub = '동시 타격 · 무효'; }
+      if (game.overtime || (a.score === game.target - 1 && b.score === game.target - 1)) { msg = 'COUP DOUBLE'; sub = '동시 타격 · 무효'; }
       else { pts = [1, 1]; msg = 'COUP DOUBLE'; sub = '양쪽 모두 득점'; }
     } else { const h = hs[0]; pts[h.f.side] = 1; sub = (h.f.side ? 'VERT' : 'ROUGE') + ' · ' + PART_KO[h.part]; col = `rgb(${h.f.rgb})`; }
   } else {
     let pri = hs[0];
     if (hs.length === 2) { const [h1, h2] = hs; pri = h1.riposte !== h2.riposte ? (h1.riposte ? h1 : h2) : (h1.start <= h2.start ? h1 : h2); }
-    if (pri.valid) { pts[pri.f.side] = 1; col = `rgb(${pri.f.rgb})`; sub = (pri.f.side ? 'VERT' : 'ROUGE') + (hs.length === 2 ? ' · 우선권' : ' · 몸통'); }
+    if (pri.valid) { pts[pri.f.side] = 1; col = `rgb(${pri.f.rgb})`; sub = (pri.f.side ? 'VERT' : 'ROUGE') + (hs.length === 2 ? ' · 우선권' : ' · ' + PART_KO[pri.part]); }
     else { msg = 'NON VALABLE'; sub = '유효면 아님 · ' + PART_KO[pri.part]; col = '#dfe6ff'; }
   }
   a.score += pts[0]; b.score += pts[1];
@@ -1232,8 +1449,8 @@ function resolvePoint() {
   if (pts[0] || pts[1]) { AU.cheer(.9); game.flashRate = 14; }
   let winner = null;
   if (game.overtime && pts[0] !== pts[1]) winner = pts[0] ? a : b;
-  else if (a.score >= TARGET_SCORE && a.score > b.score) winner = a;
-  else if (b.score >= TARGET_SCORE && b.score > a.score) winner = b;
+  else if (a.score >= game.target && a.score > b.score) winner = a;
+  else if (b.score >= game.target && b.score > a.score) winner = b;
   if (winner) schedule(wait, () => finish(winner, ''));
   else schedule(wait - .2, restartPoint);
 }
@@ -1268,6 +1485,13 @@ function combat(dt) {
         const p = lp(att.prevTip, att.Wd.tip, i / 5), part = def.hitTest(p, att.weapon);
         if (part) { registerHit(att, def, p, part); break; }
       }
+      // sabre: the cutting edge counts too — sweep points along the blade
+      if (att.weapon === 'sabre' && att.lng && !att.lng.done && att.prevBase) {
+        outer: for (const sb of [.4, .55, .7, .85]) {
+          const p0 = lp(att.prevBase, att.prevTip, sb), p1 = lp(att.Wd.base, att.Wd.tip, sb);
+          for (let i = 1; i <= 3; i++) { const p = lp(p0, p1, i / 3), part = def.hitTest(p, 'sabre'); if (part) { registerHit(att, def, p, part, true); break outer; } }
+        }
+      }
     }
   }
   // 4) idle blade contact — small tick + sparks
@@ -1283,14 +1507,31 @@ function finish(winner, why) {
   game.mode = 'over'; const loser = fencers[1 - winner.side];
   winner.win = 1; loser.lose = 1; winner.locked = loser.locked = true; winner.state = loser.state = 'idle'; winner.lng = loser.lng = null; winner.step = loser.step = null;
   game.lamps = { r: 0, g: 0, wr: 0, wl: 0 }; game.focus = null;
-  callout('VICTOIRE', (winner.side ? 'VERT · ' : 'ROUGE · ') + winner.name + (why ? ' · ' + why : ''), `rgb(${winner.rgb})`, 1.6);
-  AU.cheer(1.6); game.flashRate = 26; showTouch(false);
+  const st = game.streak;
+  if (st && winner.side === 0) {           // stage cleared → next, stronger opponent
+    st.wins++; if (st.wins > st.best) { st.best = st.wins; saveBest(st.best); }
+    callout('VICTOIRE', `${st.wins}연승! · 다음 상대 등장`, '#ffd36a', 1.8);
+    AU.cheer(1.3); game.flashRate = 22;
+    schedule(2.4, () => { st.stage++; st.skill = Math.min(1.45, st.skill + .14); game.fadeAt = game.real + .2; schedule(.2, beginBout); });
+    return;
+  }
+  callout(st ? 'DÉFAITE' : 'VICTOIRE', st ? `연승 ${st.wins} 에서 멈춤` : (winner.side ? 'VERT · ' : 'ROUGE · ') + winner.name + (why ? ' · ' + why : ''), st ? '#ff7a6e' : `rgb(${winner.rgb})`, 1.6);
+  AU.cheer(st ? .6 : 1.6); game.flashRate = st ? 6 : 26; showTouch(false);
   schedule(1.8, () => {
-    $('#rWho').textContent = (winner.side ? 'VERT · ' : 'ROUGE · ') + winner.name;
-    $('#rWho').style.color = `rgb(${winner.rgb})`;
-    $('#rScore').innerHTML = `<span class="red">${fencers[0].score}</span> : <span class="green">${fencers[1].score}</span>`;
     const s = game.stats;
-    $('#rStat').textContent = `${settings.weapon === 'epee' ? 'ÉPÉE' : 'FLEURET'} · 패리 성공 ${s[0].parry} : ${s[1].parry}` + (game.overtime ? ' · 연장전' : '');
+    if (st) {
+      $('#rTitle').textContent = 'DÉFAITE';
+      $('#rWho').textContent = `연승 기록 ${st.wins}` + (st.wins && st.wins >= st.best ? ' · 최고 기록!' : '');
+      $('#rWho').style.color = '#ffd36a';
+      $('#rScore').innerHTML = `<span class="red">${fencers[0].score}</span> : <span class="green">${fencers[1].score}</span>`;
+      $('#rStat').textContent = `${WNAME[settings.weapon]} · STAGE ${st.stage} 탈락 · 최고 ${st.best}연승`;
+    } else {
+      $('#rTitle').textContent = 'VICTOIRE';
+      $('#rWho').textContent = (winner.side ? 'VERT · ' : 'ROUGE · ') + winner.name;
+      $('#rWho').style.color = `rgb(${winner.rgb})`;
+      $('#rScore').innerHTML = `<span class="red">${fencers[0].score}</span> : <span class="green">${fencers[1].score}</span>`;
+      $('#rStat').textContent = `${WNAME[settings.weapon]} · 패리 성공 ${s[0].parry} : ${s[1].parry}` + (game.overtime ? ' · 연장전' : '');
+    }
     $('#result').classList.add('show');
   });
 }
@@ -1315,6 +1556,8 @@ function update(rdt) {
   // events
   const due = game.events.filter(e => game.real >= e.at); game.events = game.events.filter(e => game.real < e.at);
   due.forEach(e => e.fn());
+  const mk = game.mode === 'paused' ? 1 : game.slow > 0 ? .75 : game.pslow > 0 ? .45 : 0;
+  if (mk !== game.muffleK) { game.muffleK = mk; AU.muffle(mk); }
   if (game.mode === 'paused') return;
   let ts = 1;
   if (game.hitstop > 0) { game.hitstop -= rdt; ts = .05; }
@@ -1444,13 +1687,13 @@ function drawScoreboard(g) {
     if (on) { g.shadowColor = '#ffcf3a'; g.shadowBlur = 12; g.fillStyle = '#ffd84a'; } else g.fillStyle = '#2a2516';
     g.fill(); g.restore();
   }
-  g.font = '700 8px "Helvetica Neue",Arial,sans-serif'; g.fillStyle = 'rgba(255,220,120,.5)'; g.fillText(game.overtime ? 'PRIORITÉ' : 'PÉRIODE 1', dx + dw / 2, dy + 69);
+  g.font = '700 8px "Helvetica Neue",Arial,sans-serif'; g.fillStyle = 'rgba(255,220,120,.5)'; g.fillText(game.overtime ? 'PRIORITÉ' : game.streak ? `STAGE ${game.streak.stage} · ${game.streak.wins}연승` : 'PÉRIODE 1', dx + dw / 2, dy + 69);
   // names under display
   g.font = '800 11px "Helvetica Neue",Arial,sans-serif';
   g.textAlign = 'left'; g.fillStyle = '#ff6b63'; g.fillText('ROUGE · ' + a.name, dx + 2, y + 108);
   g.textAlign = 'right'; g.fillStyle = '#55ff8f'; g.fillText(b.name + ' · VERT', dx + dw - 2, y + 108);
   g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.35)'; g.font = '700 9px "Helvetica Neue",Arial,sans-serif';
-  g.fillText(settings.weapon === 'epee' ? 'ÉPÉE' : 'FLEURET', dx + dw / 2, y + 108);
+  g.fillText(WNAME[settings.weapon], dx + dw / 2, y + 108);
 }
 function drawCallout(g) {
   const c = game.callout; if (!c) return;
@@ -1574,7 +1817,7 @@ function render() {
   if (game.hintT > 0 && !touchMode) {
     g.save(); g.globalAlpha = Math.min(1, game.hintT) * .85; g.font = '600 14px "Helvetica Neue",Arial,sans-serif'; g.textAlign = 'center';
     g.fillStyle = '#cfd6e2';
-    g.fillText(settings.players === 1 ? 'A/D 스텝 · W/S 상단·하단 · E 찌르기 · Q 패리   (방향키 + Space / Shift 도 가능)' : 'P1: A/D · W/S · E 찌르기 · Q 패리      P2: J/L · I/K · O 찌르기 · U 패리', CX, H - 20);
+    g.fillText(settings.players === 1 ? 'A/D 스텝 · W/S 상단·하단 · E 찌르기 · Q 패리 · F 페인트 · R 플레쉬 · C 백스텝' : 'P1: A/D · W/S · E 찌르기 · Q 패리 · F/R/C      P2: J/L · I/K · O 찌르기 · U 패리 · ; \' ,', CX, H - 20);
     g.restore();
   }
   // parry impact flash
@@ -1587,17 +1830,30 @@ function render() {
 // =====================================================================
 //   UI (menu / pause / result / touch)
 // =====================================================================
-document.querySelectorAll('.seg').forEach(seg => {
+const TOUCH_K = { s: .84, m: 1, l: 1.2 }, TOUCH_LIFT = { low: '0px', mid: '5vh', high: '15vh' };
+function applySettings() {
+  settings.players = settings.mode === 'duo' ? 2 : 1;
+  document.querySelectorAll('.seg[data-key]').forEach(seg => seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(settings[seg.dataset.key]))));
+  document.querySelectorAll('.toggles button').forEach(b => b.classList.toggle('on', !!settings[b.dataset.t]));
+  $('#diffRow').style.display = settings.players === 1 ? '' : 'none';
+  $('#diffRow label').textContent = settings.mode === 'streak' ? '시작 난이도' : '난이도';
+  $('#p1alt').style.display = settings.players === 1 ? '' : 'none';
+  $('#startBtn').textContent = settings.mode === 'streak' ? `연승 도전 시작${loadBest() ? ' · 최고 ' + loadBest() + '연승' : ''}` : 'START BOUT';
+  const t = $('#touch'); t.style.setProperty('--k', TOUCH_K[settings.touchSize] || 1); t.style.setProperty('--lift', TOUCH_LIFT[settings.btnH] || '5vh');
+  fencers.forEach(f => f.weapon = settings.weapon);
+}
+document.querySelectorAll('.seg[data-key]').forEach(seg => {
   seg.addEventListener('click', e => {
     const btn = e.target.closest('button'); if (!btn) return; AU.init();
-    seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
-    const key = seg.dataset.key, v = btn.dataset.v;
-    settings[key] = key === 'players' ? +v : v;
-    $('#diffRow').style.display = settings.players === 1 ? '' : 'none';
-    $('#p1alt').style.display = settings.players === 1 ? '' : 'none';
-    if (key === 'weapon') fencers.forEach(f => f.weapon = v);
+    settings[seg.dataset.key] = btn.dataset.v; applySettings(); saveSettings();
+    if (seg.dataset.key === 'touchSize' || seg.dataset.key === 'btnH') { buildTouch(); $('#touch').classList.add('preview'); clearTimeout(applySettings.pv); applySettings.pv = setTimeout(() => $('#touch').classList.remove('preview'), 1600); } // brief preview over the menu
   });
 });
+document.querySelectorAll('.toggles button').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.t; settings[k] = !settings[k]; AU.init(); applySettings(); saveSettings();
+  if (k === 'bgm') AU.setBgm(settings.bgm); else { AU.setSfx(settings.sfx); if (settings.sfx) AU.clang(.4); }
+}));
+applySettings();
 $('#startBtn').addEventListener('click', startMatch);
 $('#againBtn').addEventListener('click', startMatch);
 $('#menuBtn').addEventListener('click', toMenu);
@@ -1605,7 +1861,7 @@ $('#quitBtn').addEventListener('click', toMenu);
 $('#resumeBtn').addEventListener('click', () => togglePause(false));
 $('#pauseBtn').addEventListener('click', () => togglePause(true));
 function toMenu() {
-  game.events = []; game.mode = 'menu'; game.slow = 0; game.hitstop = 0; game.callout = null; game.ai = null;
+  game.events = []; game.mode = 'menu'; game.slow = 0; game.hitstop = 0; game.callout = null; game.ai = null; game.streak = null; applySettings();
   ['#result', '#pause'].forEach(s => $(s).classList.remove('show')); $('#menu').classList.add('show');
   for (const f of fencers) { f.score = 0; } resetPositions(); showTouch(false);
 }
@@ -1639,13 +1895,16 @@ function buildTouch() {
   const line = (el, p, l, area, label) => lineBtns.push({ el: tbtn(el, p, l ? 'down' : 'up', label, 'line', area), p, l });
   if (settings.players === 1) {
     L.classList.add('move');
-    tbtn(L, 0, 'left', '◀<small>후퇴</small>', '', ''); tbtn(L, 0, 'right', '▶<small>전진</small>', '', '');
+    tbtn(L, 0, 'back', '↶ 백스텝', 'pill', 'bk');
+    tbtn(L, 0, 'left', '◀<small>후퇴</small>', '', 'lf'); tbtn(L, 0, 'right', '▶<small>전진</small>', '', 'rt');
     R.classList.add('acts');
+    tbtn(R, 0, 'feint', '페인트', 'pill fe', 'fe'); tbtn(R, 0, 'fleche', '플레쉬 ➶', 'pill fl', 'fl');
     line(R, 0, 0, 'up', '▲<small>상단</small>'); line(R, 0, 1, 'dn', '▼<small>하단</small>');
     tbtn(R, 0, 'parry', 'PARRY<small>패리</small>', 'par', 'par'); tbtn(R, 0, 'lunge', 'LUNGE<small>찌르기</small>', 'atk atk0', 'atk');
   } else {
     for (const [el, p] of [[L, 0], [R, 1]]) {
       el.classList.add('duo'); if (p) el.classList.add('mirror');
+      tbtn(el, p, 'feint', 'FNT', 'pill', 'fe'); tbtn(el, p, 'fleche', 'FLÈ', 'pill fl', 'fl'); tbtn(el, p, 'back', '↶', 'pill', 'bk');
       line(el, p, 0, 'up', '▲'); line(el, p, 1, 'dn', '▼');
       tbtn(el, p, 'parry', 'PAR', 'par', 'par'); tbtn(el, p, 'lunge', 'ATK', 'atk atk' + p, 'atk');
       tbtn(el, p, 'left', '◀', '', 'lf'); tbtn(el, p, 'right', '▶', '', 'rt');
@@ -1665,7 +1924,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // debug/test hook (harmless in production)
-window.__fence = { game, fencers, inputs, settings, startMatch };
+window.__fence = { game, fencers, inputs, settings, startMatch, finish };
 </script>
 </body>
 </html>
