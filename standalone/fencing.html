@@ -50,26 +50,34 @@
   #result .who{text-align:center;margin-top:10px;font-size:18px;font-weight:800;letter-spacing:.12em}
   #result .sc{text-align:center;margin-top:8px;font:800 40px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.1em}
   #result .st{text-align:center;margin-top:8px;color:var(--mut);font-size:13px}
-  /* touch */
-  #touch{position:fixed;left:0;right:0;bottom:0;pointer-events:none;z-index:10;display:none;justify-content:space-between;align-items:flex-end;
-    padding:0 max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  /* touch: left thumb = footwork, right thumb = stance / parry / lunge */
+  #touch{--u:clamp(44px,12.5vh,62px);position:fixed;left:0;right:0;bottom:0;pointer-events:none;z-index:10;display:none;justify-content:space-between;align-items:flex-end;
+    padding:0 max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
   #touch.show{display:flex}
-  .pad{pointer-events:none;display:grid;gap:8px}
-  .tb{pointer-events:auto;width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;
-    background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.22);color:rgba(255,255,255,.92);font:800 18px/1 inherit;
-    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);touch-action:none;transition:background .06s,transform .06s}
-  .tb small{font-size:9px;letter-spacing:.08em;margin-top:3px;font-weight:700;opacity:.8}
-  .tb.on{background:rgba(255,255,255,.32);transform:scale(.94)}
-  .tb.big{width:86px;height:86px;font-size:15px;letter-spacing:.06em}
-  .tb.mid{width:68px;height:68px;font-size:13px}
-  .tb.atk0{border-color:rgba(255,80,70,.75);background:rgba(255,60,50,.16)}
-  .tb.atk1{border-color:rgba(60,255,120,.75);background:rgba(40,255,110,.14)}
-  .tb.par{border-color:rgba(200,215,255,.6)}
-  .dpad{grid-template-columns:58px 58px 58px;grid-template-rows:58px 58px;grid-template-areas:"x up y" "lf dn rt"}
-  .acts{grid-template-columns:68px 86px;grid-template-rows:40px 86px;grid-template-areas:"par ." "par atk";align-items:end}
-  .duo{grid-template-columns:50px 50px 50px;grid-template-rows:50px 50px 50px;grid-template-areas:"par up atk" "lf dn rt"}
-  .duo .tb{width:50px;height:50px;font-size:15px}
-  .duo .tb.mid,.duo .tb.big{width:50px;height:50px;font-size:10px}
+  .pad{pointer-events:none;display:grid;gap:10px;opacity:.92}
+  .tb{pointer-events:auto;width:var(--u);height:var(--u);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;
+    background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.13),rgba(255,255,255,.04));border:1.5px solid rgba(255,255,255,.2);
+    color:rgba(255,255,255,.88);font:800 calc(var(--u)*.3)/1 inherit;letter-spacing:.04em;text-shadow:0 1px 3px rgba(0,0,0,.6);
+    backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);touch-action:none;transition:background .07s,transform .07s,border-color .1s,box-shadow .1s}
+  .tb small{font-size:calc(var(--u)*.17);letter-spacing:.06em;margin-top:3px;font-weight:700;opacity:.75}
+  .tb.on{background:rgba(255,255,255,.3);transform:scale(.93)}
+  /* left: footwork */
+  .move{grid-template-columns:auto auto;gap:14px}
+  .move .tb{width:calc(var(--u)*1.32);height:calc(var(--u)*1.32);font-size:calc(var(--u)*.4)}
+  /* right: stance pills | parry | lunge */
+  .acts{grid-template-columns:var(--u) calc(var(--u)*1.22) calc(var(--u)*1.58);grid-template-rows:calc(var(--u)*.78) calc(var(--u)*.78);
+    grid-template-areas:"up par atk" "dn par atk";align-items:center;justify-items:center;column-gap:12px;row-gap:8px}
+  .tb.line{border-radius:16px;width:var(--u);height:calc(var(--u)*.78);font-size:calc(var(--u)*.26)}
+  .tb.line.sel{border-color:rgba(255,215,110,.85);background:rgba(255,205,90,.18);box-shadow:0 0 12px rgba(255,200,80,.35)}
+  .tb.par{width:calc(var(--u)*1.22);height:calc(var(--u)*1.22);align-self:end;border-color:rgba(205,220,255,.5);font-size:calc(var(--u)*.24)}
+  .tb.atk{width:calc(var(--u)*1.58);height:calc(var(--u)*1.58);align-self:end;font-size:calc(var(--u)*.28)}
+  .tb.atk0{border-color:rgba(255,90,80,.7);background:radial-gradient(circle at 50% 35%,rgba(255,90,80,.28),rgba(255,60,50,.08))}
+  .tb.atk1{border-color:rgba(70,255,130,.7);background:radial-gradient(circle at 50% 35%,rgba(70,255,130,.24),rgba(40,255,110,.07))}
+  /* 2P: each player gets a compact cluster on their own side */
+  .duo{--u:clamp(38px,10.5vh,52px);grid-template-columns:repeat(3,var(--u));grid-template-rows:var(--u) var(--u);grid-template-areas:"up par atk" "dn lf rt";gap:8px}
+  .duo.mirror{grid-template-areas:"atk par up" "lf rt dn"}
+  .duo .tb,.duo .tb.par,.duo .tb.atk{width:var(--u);height:var(--u);align-self:center;font-size:calc(var(--u)*.26)}
+  .duo .tb.line{height:var(--u)}
   #pauseBtn{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:11;width:40px;height:40px;border-radius:50%;
     border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.35);color:#fff;font:800 13px/1 inherit;display:none;cursor:pointer}
   #pauseBtn.show{display:block}
@@ -103,11 +111,11 @@
         <button data-v="epee" class="on">ÉPÉE<small>전신 유효 · 동시타 인정</small></button>
         <button data-v="foil">FLEURET<small>몸통만 유효 · 우선권</small></button>
       </div></div>
-    <div class="row" id="diffRow"><label>CPU</label>
+    <div class="row" id="diffRow"><label>난이도</label>
       <div class="seg" data-key="diff">
-        <button data-v="easy">EASY</button>
-        <button data-v="normal" class="on">NORMAL</button>
-        <button data-v="hard">HARD</button>
+        <button data-v="easy">초급<small>천천히 · 실수 많음</small></button>
+        <button data-v="normal" class="on">중급<small>페인트 · 반격</small></button>
+        <button data-v="hard">상급<small>거리 싸움 · 심리전</small></button>
       </div></div>
     <button class="start" id="startBtn">START BOUT</button>
     <div class="help">
@@ -244,37 +252,57 @@ const AU = {
       const og = c.createGain(); og.gain.value = v; o.connect(og); og.connect(f); o.start(t); o.stop(t + dur + .08);
     });
   },
-  // blade-on-blade: inharmonic partials + bright transient
-  clang(power = 1) {
+  // stereo bus: sounds are placed left/right by where they happen on the piste
+  out(x, gain = 1) {
+    const c = this.ctx, g = c.createGain(); g.gain.value = gain;
+    if (c.createStereoPanner && x !== undefined) { const p = c.createStereoPanner(); p.pan.value = clamp((x - CX) / 640, -1, 1) * .7; g.connect(p); p.connect(this.master); }
+    else g.connect(this.master);
+    return g;
+  },
+  env(g, t, a, peak, dec) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + dec); },
+  // blade-on-blade: inharmonic partials (bright ring) + scrape transient + low body
+  clang(power = 1, x) {
     const c = this.ctx; if (!c) return; const t = this.now();
-    const base = rand(1750, 2250), out = c.createGain(); out.gain.value = .55 * power; out.connect(this.master);
+    const base = rand(1750, 2250), out = this.out(x, .55 * power);
     [1, 1.47, 2.09, 2.76, 3.9, 5.37, 6.8].forEach((p, i) => {
       const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = base * p * (1 + rand(-.012, .012));
-      const g = c.createGain(), a = .3 / (1 + i * .55), dec = (1.05 - i * .12) * (.45 + power * .55) + .06;
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + .0015); g.gain.exponentialRampToValueAtTime(.0001, t + dec);
+      const g = c.createGain(), dec = (1.05 - i * .12) * (.45 + power * .55) + .06;
+      this.env(g, t, .0015, .3 / (1 + i * .55), dec);
       o.connect(g); g.connect(out); o.start(t); o.stop(t + dec + .05);
+    });
+    // second strike a few ms later = blade sliding along blade
+    if (power > .5) [1.03, 1.52].forEach((p, i) => {
+      const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = base * p * 1.12;
+      const g = c.createGain(); this.env(g, t + .018, .002, .12 / (i + 1), .35); o.connect(g); g.connect(out); o.start(t); o.stop(t + .45);
     });
     const n = this.noiseSrc(), hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2600;
     const ng = c.createGain(); ng.gain.setValueAtTime(.7 * power, t); ng.gain.exponentialRampToValueAtTime(.001, t + .07);
     n.connect(hp); hp.connect(ng); ng.connect(out); n.start(t, rand(0, 1.5)); n.stop(t + .09);
+    if (power > .5) { const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(320, t); o.frequency.exponentialRampToValueAtTime(140, t + .08);
+      const g = c.createGain(); this.env(g, t, .002, .25 * power, .1); o.connect(g); g.connect(out); o.start(t); o.stop(t + .14); }
   },
-  tick() { this.clang(.22); },
-  swish(hi = false) {
-    const c = this.ctx; if (!c) return; const t = this.now(); const d = hi ? .12 : .2;
-    const n = this.noiseSrc(), bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2;
-    bp.frequency.setValueAtTime(hi ? 1400 : 600, t); bp.frequency.exponentialRampToValueAtTime(hi ? 4200 : 2800, t + d);
-    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(hi ? .12 : .16, t + d * .4); g.gain.linearRampToValueAtTime(0, t + d);
-    n.connect(bp); bp.connect(g); g.connect(this.master); n.start(t, rand(0, 1.5)); n.stop(t + d + .02);
+  tick(x) { this.clang(.22, x); },
+  // air cut: two noise layers sweeping up (body + hiss)
+  swish(hi = false, x, v = 1) {
+    const c = this.ctx; if (!c) return; const t = this.now(), d = hi ? .13 : .22, out = this.out(x, v);
+    [[hi ? 1300 : 520, hi ? 4200 : 2600, 1.1, hi ? .13 : .17], [hi ? 3800 : 2600, hi ? 9000 : 7000, 2.5, hi ? .05 : .07]].forEach(([f0, f1, q, pk]) => {
+      const n = this.noiseSrc(), bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
+      bp.frequency.setValueAtTime(f0, t); bp.frequency.exponentialRampToValueAtTime(f1, t + d);
+      const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(pk, t + d * .45); g.gain.linearRampToValueAtTime(0, t + d);
+      n.connect(bp); bp.connect(g); g.connect(out); n.start(t, rand(0, 1.5)); n.stop(t + d + .02);
+    });
   },
-  thump(v = .5) {
-    const c = this.ctx; if (!c) return; const t = this.now();
-    const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(48, t + .09);
-    const g = c.createGain(); g.gain.setValueAtTime(.5 * v, t); g.gain.exponentialRampToValueAtTime(.001, t + .12);
-    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + .14);
-    const n = this.noiseSrc(), lpf = c.createBiquadFilter(); lpf.type = 'lowpass'; lpf.frequency.value = 900;
-    const ng = c.createGain(); ng.gain.setValueAtTime(.35 * v, t); ng.gain.exponentialRampToValueAtTime(.001, t + .05);
-    n.connect(lpf); lpf.connect(ng); ng.connect(this.master); n.start(t, rand(0, 1.5)); n.stop(t + .06);
+  // foot on the metal piste: soft heel thud + short metallic slap + faint plate ring
+  foot(v = .5, x) {
+    const c = this.ctx; if (!c) return; const t = this.now(), out = this.out(x, 1);
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(120 + 40 * v, t); o.frequency.exponentialRampToValueAtTime(46, t + .08);
+    const g = c.createGain(); this.env(g, t, .003, .45 * v, .1); o.connect(g); g.connect(out); o.start(t); o.stop(t + .14);
+    const n = this.noiseSrc(), bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = rand(1900, 2600); bp.Q.value = 2.2;
+    const ng = c.createGain(); this.env(ng, t, .001, .32 * v, .045 + .03 * v); n.connect(bp); bp.connect(ng); ng.connect(out); n.start(t, rand(0, 1.5)); n.stop(t + .12);
+    [780, 1830, 3110].forEach((f, i) => { const r = c.createOscillator(); r.type = 'sine'; r.frequency.value = f * rand(.98, 1.02);
+      const rg = c.createGain(); this.env(rg, t, .002, .018 * v / (i + 1), .09 + .08 * v); r.connect(rg); rg.connect(out); r.start(t); r.stop(t + .25); });
   },
+  thump(v = .5, x) { this.foot(v, x); },
   cheer(v = 1) {
     const c = this.ctx; if (!c) return; const t = this.now(), len = 1.4 + v * 1.8;
     const out = c.createGain(); out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(.2 * v, t + .35);
@@ -495,10 +523,11 @@ class Input {
     else if (a === 'down') this.linePress = 1;
     else if (a === 'left') this.tapMove = -1;
     else if (a === 'right') this.tapMove = 1;
+    else if (a === 'feint') this.feintBuf = .12;
   }
   h(a) { return this.held[a].size > 0; }
-  tick(dt) { this.lungeBuf = Math.max(0, this.lungeBuf - dt); this.parryBuf = Math.max(0, this.parryBuf - dt); }
-  clear() { for (const k in this.held) this.held[k].clear(); this.lungeBuf = this.parryBuf = 0; this.linePress = null; this.tapMove = 0; }
+  tick(dt) { this.lungeBuf = Math.max(0, this.lungeBuf - dt); this.parryBuf = Math.max(0, this.parryBuf - dt); this.feintBuf = Math.max(0, (this.feintBuf || 0) - dt); }
+  clear() { for (const k in this.held) this.held[k].clear(); this.lungeBuf = this.parryBuf = this.feintBuf = 0; this.linePress = null; this.tapMove = 0; }
 }
 const inputs = [new Input(), new Input()];
 
@@ -593,7 +622,7 @@ class Fencer {
     this.x = this.side === 0 ? CX - 2 * PPM - 52 : CX + 2 * PPM + 52;
     this.state = 'idle'; this.line = 0; this.lineV = 0; this.step = null; this.lng = null; this.par = null;
     this.parryCD = 0; this.lungeCD = 0; this.counterT = 0; this.hitT = 0; this.win = 0; this.lose = 0;
-    this.trail = []; this.contact = null; this.breath = Math.random() * 6; this.locked = false;
+    this.trail = []; this.contact = null; this.fnt = null; this.breath = Math.random() * 6; this.locked = false;
     this.pose = this.targetPose(null); this.computeJoints(); this.prevTip = { ...this.Wd.tip }; this.bladeTouch = false;
   }
   W(p) { return { x: this.x + this.dir * p.x, y: GY + p.y }; }
@@ -606,10 +635,11 @@ class Fencer {
       if (this.line !== inp.linePress) { this.line = inp.linePress; if (this.state === 'parry' && this.par.t < .07) this.par.line = this.line; }
       inp.linePress = null;
     }
-    if (inp.lungeBuf > 0 && this.lungeCD <= 0 && (this.state === 'idle' || (this.state === 'parry' && this.counterT > 0))) {
+    if (inp.lungeBuf > 0 && this.lungeCD <= 0 && (this.state === 'idle' || this.state === 'feint' || (this.state === 'parry' && this.counterT > 0))) {
       inp.lungeBuf = 0; inp.parryBuf = 0; this.startLunge(opp, this.counterT > 0); return;
     }
-    if (inp.parryBuf > 0 && this.state === 'idle' && this.parryCD <= 0) { inp.parryBuf = 0; this.startParry(); }
+    if (inp.parryBuf > 0 && (this.state === 'idle' || this.state === 'feint') && this.parryCD <= 0) { inp.parryBuf = 0; this.fnt = null; this.startParry(); }
+    if (inp.feintBuf > 0 && this.state === 'idle' && this.lungeCD <= 0) { inp.feintBuf = 0; this.startFeint(); }
     const mv = (inp.h('right') ? 1 : 0) - (inp.h('left') ? 1 : 0) || inp.tapMove;
     if (mv && !this.step) { this.startStep(mv, opp); inp.tapMove = 0; }
   }
@@ -625,7 +655,7 @@ class Fencer {
     return nx;
   }
   startLunge(opp, riposte) {
-    this.step = null; this.par = null; this.state = 'lunge';
+    this.step = null; this.par = null; this.fnt = null; this.state = 'lunge';
     this.lng = { id: ++lungeSeq, t: 0, wu: riposte ? T.rwu : T.wu, ex: riposte ? T.rex : T.ex, line: this.line, riposte, start: game.clock,
       depth: opp ? clamp(((opp.x - this.x) * this.dir - 140) / 125, .3, 1) : 1,
       armP: 0, legP: 0, done: false, recDur: T.rec, phase: 0, armA: 0, aimA: this.line ? .4 : -.1, deflect: false, deflectA: 0, deflectK: 0, stomped: false, swished: false };
@@ -635,7 +665,12 @@ class Fencer {
   }
   startParry() {
     this.state = 'parry'; this.par = { t: 0, line: this.line, success: false };
-    AU.swish(true);
+    AU.swish(true, this.x, .9);
+  }
+  // feint: arm starts to extend with a stamp (appel) like a real attack, then pulls back — no touch possible
+  startFeint() {
+    this.state = 'feint'; this.fnt = { t: 0, line: this.line, dur: .34, stamped: false };
+    const tp = this.Wd.tip; fx.parts.push({ type: 'flash', x: tp.x, y: tp.y, life: 0, max: .12, r: 16, col: '210,225,255' });
   }
   attackActive() {
     const L = this.lng;
@@ -676,16 +711,22 @@ class Fencer {
     if (this.step) {
       const s = this.step; s.t += dt; const k = clamp(s.t / s.dur);
       this.x = this.constrain(s.x0 + s.d * smooth(k), opp);
-      if (k >= 1) { this.step = null; AU.thump(.22); }
+      if (k >= .6 && !s.lead) { s.lead = true; AU.foot(s.fwd ? .42 : .3, this.x); }
+      if (k >= 1) { this.step = null; AU.foot(s.fwd ? .24 : .34, this.x); }
     }
     if (this.state === 'lunge') this.updateLunge(dt, opp);
+    else if (this.state === 'feint') {
+      const F = this.fnt; F.t += dt;
+      if (F.t > .13 && !F.stamped) { F.stamped = true; AU.foot(.75, this.x); AU.swish(true, this.x, .45); }
+      if (F.t >= F.dur) { this.state = 'idle'; this.fnt = null; }
+    }
     else if (this.state === 'parry') {
       this.par.t += dt;
       if (this.par.t >= T.parry) { if (!this.par.success) this.parryCD = T.whiff; this.state = 'idle'; this.par = null; }
     }
     // pose smoothing
     const tp = this.targetPose(opp);
-    const rate = this.state === 'lunge' ? 40 : this.state === 'parry' ? 44 : (this.win || this.lose) ? 6 : 17;
+    const rate = this.state === 'lunge' ? 40 : this.state === 'parry' ? 44 : this.state === 'feint' ? 30 : (this.win || this.lose) ? 6 : 17;
     const k = 1 - Math.exp(-dt * rate), kf = 1 - Math.exp(-dt * 34);
     for (const key in tp) {
       const kk = (key[0] === 'f' || key[0] === 'b' && key[1] === 'f') ? kf : k;
@@ -694,20 +735,23 @@ class Fencer {
     this.prevTip = { ...this.Wd.tip };
     this.computeJoints();
     // tip trail
-    if ((this.state === 'lunge' && !this.lng.done) || this.state === 'parry') this.trail.push({ x: this.Wd.tip.x, y: this.Wd.tip.y, t: game.clock });
-    while (this.trail.length && game.clock - this.trail[0].t > .11) this.trail.shift();
+    const w = this.Wd;
+    if ((this.state === 'lunge' && this.lng.phase < 3) || this.state === 'parry' || this.state === 'feint') {
+      const m = lp(w.base, w.tip, .45); this.trail.push({ x: w.tip.x, y: w.tip.y, mx: m.x, my: m.y, t: game.clock, gold: this.state === 'lunge' && this.lng.riposte });
+    }
+    while (this.trail.length && game.clock - this.trail[0].t > .17) this.trail.shift();
     if (this.state !== 'lunge') this.contact = null;
   }
   updateLunge(dt, opp) {
     const L = this.lng; L.t += dt;
     const t1 = L.wu + L.ex, t2 = t1 + T.hold;
     if (L.t < t1 && !L.done) this.updateAim(opp);
-    if (L.t >= L.wu && !L.swished) { L.swished = true; AU.swish(); }
+    if (L.t >= L.wu && !L.swished) { L.swished = true; AU.swish(false, this.x + this.dir * 120, L.riposte ? 1.2 : 1); }
     if (L.t < t2) {
       L.armP = L.riposte ? easeOut(clamp(L.t / (L.wu + L.ex * .55))) : smooth(clamp(L.t / (L.wu + L.ex * .7)));
       L.legP = easeOut(clamp((L.t - L.wu) / L.ex));
       L.phase = L.t < L.wu ? 0 : L.t < t1 ? 1 : 2;
-      if (L.legP > .93 && !L.stomped) { L.stomped = true; AU.thump(.9); game.shake = Math.max(game.shake, 1.5); }
+      if (L.legP > .93 && !L.stomped) { L.stomped = true; AU.foot(.95 * Math.max(.5, L.depth), this.x + this.dir * 100); game.shake = Math.max(game.shake, 1.5); }
     } else {
       const k = clamp((L.t - t2) / L.recDur), v = 1 - easeInOut(k);
       L.armP = Math.min(L.armP, v); L.legP = Math.min(L.legP, v); L.phase = 3;
@@ -746,6 +790,12 @@ class Fencer {
       if (L.deflect) { P.swA = lerp(P.swA, L.deflectA, L.deflectK); P.hay += (L.deflectA < 0 ? -10 : 8) * L.deflectK; P.hax -= 8 * L.deflectK; }
       P.bhx = lerp(-40, -8, l); P.bhy = lerp(P.bhy, -104, l);
       if (L.phase === 0 && !L.riposte) { const c = Math.sin(clamp(L.t / L.wu) * Math.PI * .5); P.hy += 4 * c; P.hx -= 3 * c; P.bhy += 14 * c; P.bhx -= 6 * c; }
+    } else if (this.state === 'feint') {
+      const F = this.fnt, t = F.t, k = t < .13 ? smooth(t / .13) : t < .2 ? 1 : 1 - smooth(clamp((t - .2) / .14));
+      const a = F.line ? .22 : -.06, ext = { x: P.sx + 8 + 62 * Math.cos(a), y: P.sy + 62 * Math.sin(a) };
+      P.hax = lerp(P.hax, ext.x, k * .8); P.hay = lerp(P.hay, ext.y, k * .8); P.swA = lerp(P.swA, F.line ? .36 : -.12, k);
+      P.hx += 6 * k; P.sx += 10 * k; P.hdx += 9 * k; P.hy += 3 * k; P.bhy += 10 * k;
+      P.ffy -= 9 * Math.sin(Math.PI * clamp(t / .13)); P.ffx += 6 * k;
     } else if (this.state === 'parry') {
       const t = this.par.t, k = t < .06 ? easeOut(t / .06) : t < .18 ? 1 : 1 - easeInOut(clamp((t - .18) / .12));
       if (this.par.line === 0) { P.hax += 7 * k; P.hay -= 10 * k; P.swA = lerp(P.swA, -1.0, k); }
@@ -960,13 +1010,24 @@ function drawFencer(g, f) {
   g.restore();
 }
 function drawTrail(g, f) {
-  if (f.trail.length < 3) return;
-  g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
-  const n = f.trail.length;
+  const tr = f.trail, n = tr.length; if (n < 2) return;
+  g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.lineJoin = 'round';
+  const age = q => clamp(1 - (game.clock - q.t) / .17);
+  // swept blade afterimage (ribbon between mid-blade and tip)
   for (let i = 1; i < n; i++) {
-    const a = f.trail[i - 1], b = f.trail[i], k = i / n;
-    g.strokeStyle = f.counterT > 0 || (f.lng && f.lng.riposte) ? `rgba(255,210,90,${k * .55})` : `rgba(190,215,255,${k * .42})`;
-    g.lineWidth = 1 + k * 3.2; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    const p = tr[i - 1], q = tr[i], k = age(q) * (i / n);
+    const col = q.gold ? '255,205,95' : '170,205,255';
+    const gr = g.createLinearGradient(q.mx, q.my, q.x, q.y);
+    gr.addColorStop(0, `rgba(${col},0)`); gr.addColorStop(1, `rgba(${col},${.3 * k})`);
+    g.fillStyle = gr; g.beginPath(); g.moveTo(p.mx, p.my); g.lineTo(p.x, p.y); g.lineTo(q.x, q.y); g.lineTo(q.mx, q.my); g.closePath(); g.fill();
+  }
+  // tip streak: soft halo + bright core
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 1; i < n; i++) {
+      const p = tr[i - 1], q = tr[i], k = age(q) * (i / n), col = q.gold ? '255,215,110' : '205,225,255';
+      g.strokeStyle = `rgba(${col},${pass ? .75 * k : .16 * k})`; g.lineWidth = pass ? .8 + 1.8 * k : 3 + 7 * k;
+      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
+    }
   }
   g.restore();
 }
@@ -983,63 +1044,113 @@ function drawCord(g, f) {
 // =====================================================================
 //   AI
 // =====================================================================
+/* The CPU fences in phases: it measures distance just outside your reach, probes with small
+   steps, baits you in, feints to draw your parry, punishes whiffed parries and short lunges,
+   and parries/ripostes your attacks. Difficulty tunes reaction time, accuracy and how many tricks it uses. */
 const AICFG = {
-  easy:   { react: [.27, .07], defend: .55, acc: .5,  aggr: .45, punish: .35, smart: .3,  counter: [.2, .1],  feint: .15 },
-  normal: { react: [.17, .05], defend: .78, acc: .72, aggr: .8,  punish: .65, smart: .55, counter: [.1, .06], feint: .3 },
-  hard:   { react: [.11, .03], defend: .9,  acc: .88, aggr: 1.15, punish: .9, smart: .78, counter: [.05, .03], feint: .45 }
+  easy:   { label: '초급', react: [.30, .08], defend: .5,  acc: .55, counter: [.26, .1],  aggr: .75, feint: .12, smart: .3,  punish: .35, retreat: .25, bait: .08, learn: 0 },
+  normal: { label: '중급', react: [.19, .05], defend: .76, acc: .74, counter: [.13, .05], aggr: 1.1, feint: .38, smart: .6,  punish: .7,  retreat: .5,  bait: .3,  learn: .5 },
+  hard:   { label: '상급', react: [.12, .03], defend: .9,  acc: .88, counter: [.06, .03], aggr: 1.4, feint: .6, smart: .85, punish: .93, retreat: .7, bait: .55, learn: .9 }
 };
 const REACH = 262;
 class AI {
-  constructor(me, op, inp, diff) { this.me = me; this.op = op; this.inp = inp; this.c = AICFG[diff]; this.t = 0; this.seen = -1; this.react = null; this.mv = 0; this.mvT = 0; this.lineT = rand(.8, 2); this.atkCD = rand(.6, 1.2); this.pending = 0; this.counterAt = 0; }
+  constructor(me, op, inp, diff) {
+    this.me = me; this.op = op; this.inp = inp; this.c = AICFG[diff]; this.t = 0;
+    this.seen = -1; this.react = null; this.plan = null; this.mv = 0; this.mvT = 0; this.lineT = rand(.8, 2);
+    this.atkCD = rand(.5, 1); this.counterAt = 0; this.punishAt = 0; this.oppPar = null;
+    this.mem = { atk: [1, 1], par: [1, 1] }; // what lines the human attacks / parries with (Laplace-smoothed)
+    this.want = REACH + rand(15, 45);
+  }
+  rr(a) { return Math.max(.03, rand(a[0] - a[1], a[0] + a[1])); }
   setLine(l) { if (this.me.line !== l) this.inp.press(l ? 'down' : 'up'); }
+  // line the human is least likely to defend
+  openLine() {
+    const c = this.c, op = this.op;
+    if (Math.random() > c.smart) return Math.random() < .5 ? 0 : 1;
+    if (Math.random() < c.learn) { const [h, l] = this.mem.par; return h > l ? 1 : l > h ? 0 : 1 - op.line; }
+    return 1 - op.line;
+  }
   update(dt) {
     const me = this.me, op = this.op, c = this.c, inp = this.inp;
     this.t += dt; this.atkCD -= dt; this.lineT -= dt; this.mvT -= dt;
     const d = (op.x - me.x) * me.dir;
-    const canBack = (me.dir === 1 ? me.x - (PX0 + 56) : (PX1 - 56) - me.x) > 30;
-    // read incoming attack
+    const room = me.dir === 1 ? me.x - (PX0 + 56) : (PX1 - 56) - me.x;
+    // ---- learn from the human
+    if (op.state === 'parry' && op.par !== this.oppPar) { this.oppPar = op.par; this.mem.par[op.par.line]++; }
+    // ---- defence: read the incoming lunge (after a human-like reaction delay)
     if (op.state === 'lunge' && op.lng.id !== this.seen && !op.lng.done) {
-      this.seen = op.lng.id;
-      const delay = Math.max(.04, rand(c.react[0] - c.react[1], c.react[0] + c.react[1]));
+      this.seen = op.lng.id; this.mem.atk[op.lng.line]++; this.plan = null;
       let type = 'none';
-      if (Math.random() < c.defend) type = (d > REACH + 18 && canBack && Math.random() < .6) ? 'retreat' : 'parry';
-      if (type === 'parry' && Math.random() > c.acc) type = 'wrong';
-      this.react = { at: this.t + delay, type, line: op.lng.line };
-      this.pending = 0;
+      if (Math.random() < c.defend) {
+        // far attack + room behind → step out of range so it falls short, then punish
+        if (d > REACH - 5 && room > 40 && Math.random() < c.retreat) type = 'retreat';
+        else type = Math.random() < c.acc ? 'parry' : 'wrong';
+      }
+      this.react = { at: this.t + this.rr(c.react), type, line: op.lng.line };
     }
     if (this.react && this.t >= this.react.at) {
       const r = this.react; this.react = null;
       if (r.type === 'parry' || r.type === 'wrong') { this.setLine(r.type === 'parry' ? r.line : 1 - r.line); inp.press('parry'); }
-      else if (r.type === 'retreat') { this.mv = -1; this.mvT = .3; }
+      else if (r.type === 'retreat') { this.mv = -1; this.mvT = .32; this.punishAt = this.t + .25 + this.rr(c.react) * .5; }
     }
-    // riposte after a successful parry
-    if (me.counterT > 0 && !this.counterAt) this.counterAt = this.t + Math.max(.02, rand(c.counter[0] - c.counter[1], c.counter[0] + c.counter[1]));
+    // ---- riposte after a successful parry
+    if (me.counterT > 0 && !this.counterAt) this.counterAt = this.t + this.rr(c.counter);
     if (this.counterAt && this.t >= this.counterAt) { this.counterAt = 0; if (me.counterT > 0) { this.setLine(Math.random() < .5 ? 0 : 1); inp.press('lunge'); } }
     if (me.counterT <= 0 && me.state !== 'parry') this.counterAt = 0;
-    // offense
-    if (this.pending && this.t >= this.pending) { this.pending = 0; if (me.state === 'idle') inp.press('lunge'); }
-    if (me.state === 'idle' && !this.react && !this.pending) {
-      const vuln = op.state === 'lunge' && (op.lng.phase === 3 || op.lng.deflect);
-      if (vuln && d < REACH + 46 && Math.random() < c.punish * dt * 9) {
-        this.setLine(Math.random() < .5 ? 0 : 1); this.pending = this.t + .03; this.atkCD = rand(.5, 1);
-      } else if (d <= REACH + 6 && this.atkCD <= 0 && op.state !== 'lunge' && Math.random() < c.aggr * dt * 2.2) {
-        const want = Math.random() < c.smart ? 1 - op.line : (Math.random() < .5 ? 0 : 1);
-        if (Math.random() < c.feint) { this.setLine(1 - want); setTimeout(() => this.setLine(want), 70); this.pending = this.t + .13; }
-        else { this.setLine(want); this.pending = this.t + .05; }
-        this.atkCD = rand(.7, 1.6) / c.aggr;
-      }
+    if (me.state === 'lunge' || this.react) { this.drive(0); return; }
+    // ---- punish: human recovering from a short/parried lunge, or a whiffed parry
+    const oppVuln = (op.state === 'lunge' && (op.lng.phase === 3 || op.lng.deflect)) || (op.state === 'parry' && op.par.t > T.pOff) || op.parryCD > .12;
+    if (oppVuln && d < REACH + 40 && me.state !== 'lunge') {
+      if (!this.punishAt) this.punishAt = this.t + this.rr(c.react) * .8;
+      if (this.t >= this.punishAt) { this.punishAt = 0; if (Math.random() < c.punish) { this.plan = null; this.setLine(this.openLine()); inp.press('lunge'); this.atkCD = rand(.6, 1.1); return; } this.punishAt = this.t + 9; }
+    } else if (!oppVuln && this.punishAt && this.punishAt < this.t) this.punishAt = 0;
+    // ---- execute the current attack plan
+    if (this.plan) { this.runPlan(dt, d); return; }
+    // ---- choose a new attack when the distance is right
+    if (this.atkCD <= 0 && op.state !== 'lunge' && d < REACH + 58 && Math.random() < c.aggr * dt * 3.2) {
+      const r = Math.random(), line = this.openLine();
+      if (r < c.feint) this.plan = { type: 'feint', st: 0, t: 0, fake: 1 - line, real: line };
+      else if (d > REACH + 4) this.plan = { type: 'step', st: 0, t: 0, real: line };
+      else this.plan = { type: 'direct', st: 0, t: 0, real: line };
+      this.atkCD = rand(.55, 1.3) / c.aggr;
+      this.runPlan(dt, d); return;
     }
-    // footwork
+    // ---- footwork: measure the distance just outside the human's reach, probe, bait
     if (this.mvT <= 0) {
-      const desired = REACH + rand(8, 48);
-      if (d > desired + 22) { this.mv = 1; this.mvT = rand(.15, .4); }
-      else if (d < REACH - 40 && canBack) { this.mv = -1; this.mvT = rand(.2, .35); }
-      else { const r = Math.random(); this.mv = r < .3 ? 1 : r < .62 && canBack ? -1 : 0; this.mvT = rand(.2, .55); }
+      this.want = REACH + rand(15, 50);
+      if (Math.random() < c.bait * .35) { this.mv = 1; this.mvT = .2; this.baitBack = this.t + .32; }       // step into range to draw an attack…
+      else if (d > this.want + 30) { this.mv = 1; this.mvT = rand(.15, .35); }
+      else if (d < this.want - 30) { this.mv = room > 30 ? -1 : 0; this.mvT = rand(.18, .3); }
+      else { const q = Math.random(); this.mv = q < .28 ? 1 : q < .56 && room > 30 ? -1 : 0; this.mvT = rand(.25, .6); } // rhythm
     }
-    if (this.lineT <= 0) { this.lineT = rand(.7, 2.2); if (Math.random() < .5) this.setLine(1 - me.line); }
-    const raw = this.mv * me.dir;
-    inp.set('right', 'ai', raw > 0); inp.set('left', 'ai', raw < 0);
+    if (this.baitBack && this.t >= this.baitBack) { this.baitBack = 0; if (room > 30) { this.mv = -1; this.mvT = .25; } } // …and slip back out
+    if (this.lineT <= 0) { this.lineT = rand(.8, 2.2); if (Math.random() < .45) this.setLine(1 - me.line); }
+    this.drive(this.mv);
   }
+  runPlan(dt, d) {
+    const P = this.plan, me = this.me, op = this.op, inp = this.inp; P.t += dt;
+    if (P.type === 'direct') {
+      if (P.st === 0) { this.setLine(P.real); P.st = 1; P.t = 0; }
+      else if (P.t > .05) { inp.press('lunge'); this.plan = null; }
+      this.drive(0);
+    } else if (P.type === 'step') {               // advance-lunge: step in, then explode
+      if (P.st === 0) { this.setLine(P.real); P.st = 1; P.t = 0; this.drive(1); }
+      else { this.drive(0); if (!me.step || d <= REACH) { if (d <= REACH + 12) inp.press('lunge'); this.plan = null; } else if (P.t > .5) this.plan = null; }
+    } else if (P.type === 'feint') {              // show one line, hit the other
+      this.drive(0);
+      if (P.st === 0) { this.setLine(P.fake); P.st = 1; P.t = 0; }
+      else if (P.st === 1 && P.t > .05) { inp.press('feint'); P.st = 2; P.t = 0; }
+      else if (P.st === 2) {
+        const bit = op.state === 'parry' || op.parryCD > 0;           // human took the bait
+        if ((bit && P.t > .06) || P.t > .24) {
+          const real = bit && op.par ? 1 - op.par.line : P.real;
+          this.setLine(real); P.st = 3; P.t = 0;
+          if (!bit && Math.random() < .35) { this.plan = null; this.drive(-1); this.mv = -1; this.mvT = .22; } // no reaction: reset
+        }
+      } else if (P.st === 3 && P.t > .03) { if (d <= REACH + 14) inp.press('lunge'); this.plan = null; }
+    }
+  }
+  drive(dir) { const raw = dir * this.me.dir; this.inp.set('right', 'ai', raw > 0); this.inp.set('left', 'ai', raw < 0); }
 }
 
 // =====================================================================
@@ -1050,7 +1161,7 @@ const fencers = [new Fencer(0), new Fencer(1)];
 const game = {
   mode: 'menu', clock: 0, real: 0, timeLeft: BOUT_TIME, overtime: false, priority: null,
   hitstop: 0, slow: 0, lock: null, lamps: { r: 0, g: 0, wr: 0, wl: 0 }, events: [], callout: null,
-  fadeAt: -9, shake: 0, flashRate: .9, focus: null, ai: null, firstHit: 0, hintT: 0, stats: [{ parry: 0, touch: 0 }, { parry: 0, touch: 0 }]
+  fadeAt: -9, shake: 0, pslow: 0, pfocus: null, wflash: 0, flashRate: .9, focus: null, ai: null, firstHit: 0, hintT: 0, stats: [{ parry: 0, touch: 0 }, { parry: 0, touch: 0 }]
 };
 const cam = { x: CX, y: 360, z: 1 };
 function schedule(delay, fn) { game.events.push({ at: game.real + delay, fn }); }
@@ -1059,7 +1170,7 @@ function callout(text, sub = '', col = '#ffffff', dur = 1) { game.callout = { te
 function resetPositions() {
   for (const f of fencers) { f.reset(); f.locked = false; }
   inputs.forEach(i => i.clear());
-  game.lamps = { r: 0, g: 0, wr: 0, wl: 0 }; game.lock = null; game.focus = null;
+  game.lamps = { r: 0, g: 0, wr: 0, wl: 0 }; game.lock = null; game.focus = null; game.pslow = 0; game.pfocus = null;
 }
 function startMatch() {
   AU.init();
@@ -1067,7 +1178,7 @@ function startMatch() {
   game.events = []; game.timeLeft = BOUT_TIME; game.overtime = false; game.priority = null; game.slow = 0; game.hitstop = 0;
   game.stats = [{ parry: 0, touch: 0 }, { parry: 0, touch: 0 }];
   for (const f of fencers) { f.score = 0; f.weapon = settings.weapon; }
-  fencers[0].name = 'P1'; fencers[1].name = settings.players === 1 ? 'CPU' : 'P2';
+  fencers[0].name = 'P1'; fencers[1].name = settings.players === 1 ? 'CPU ' + AICFG[settings.diff].label : 'P2';
   game.ai = settings.players === 1 ? new AI(fencers[1], fencers[0], inputs[1], settings.diff) : null;
   resetPositions(); fencers.forEach(f => f.locked = true);
   game.mode = 'intro'; buildTouch(); showTouch(true);
@@ -1095,7 +1206,7 @@ function registerHit(att, def, p, part) {
     AU.beep(1.05);
   }
   game.lock.hits.push({ f: att, def, valid, part, p, riposte: L.riposte, start: L.start });
-  if (valid) { if (att.side === 0) game.lamps.r = 1; else game.lamps.g = 1; def.hitT = .5; hitFlash(p.x, p.y, att.rgb); }
+  if (valid) { if (att.side === 0) game.lamps.r = 1; else game.lamps.g = 1; def.hitT = .5; hitFlash(p.x, p.y, att.rgb); game.wflash = Math.max(game.wflash, .35); AU.tick(p.x); }
   else { if (att.side === 0) game.lamps.wl = 1; else game.lamps.wr = 1; hitFlash(p.x, p.y, '235,240,255'); }
 }
 const PART_KO = { torso: '몸통', head: '마스크', arm: '팔', leg: '다리' };
@@ -1129,8 +1240,10 @@ function resolvePoint() {
 function parrySuccess(def, att) {
   att.onParried(def.par.line); def.par.success = true; def.counterT = T.counter; def.parryCD = 0;
   const dp = lp(def.Wd.base, def.Wd.tip, .3), cp = closestOnSeg(dp, att.Wd.base, att.Wd.tip), p = lp(dp, cp, .5);
-  sparks(p.x, p.y, 34, 1, -att.dir); AU.clang(1); game.hitstop = .075; game.shake = Math.max(game.shake, 4);
-  floatText('PARADE!', def.x + def.dir * 10, GY - 215, '#ffffff', 24);
+  sparks(p.x, p.y, 44, 1.15, -att.dir); AU.clang(1, p.x);
+  game.hitstop = .06; game.pslow = .2; game.pfocus = { x: lerp(p.x, (att.x + def.x) / 2, .4), y: p.y };   // impact freeze → 0.2 s counter-chance slow-mo
+  game.shake = Math.max(game.shake, 8); game.wflash = 1;
+  floatText('PARADE!', def.x + def.dir * 10, GY - 215, '#ffffff', 26);
   game.stats[def.side].parry++;
 }
 function combat(dt) {
@@ -1144,7 +1257,7 @@ function combat(dt) {
   // 2) blade clash (both attacking in the same line)
   if (a.attackActive() && b.attackActive() && a.lng.line === b.lng.line) {
     const p = segHit(a.Wd.base, a.Wd.tip, b.Wd.base, b.Wd.tip);
-    if (p) { a.onClash(a.lng.line === 0); b.onClash(b.lng.line === 0); sparks(p.x, p.y, 40, 1.2); AU.clang(1.1); game.hitstop = .07; game.shake = 5; floatText('CLASH!', p.x, p.y - 40, '#ffe8b0', 22); }
+    if (p) { a.onClash(a.lng.line === 0); b.onClash(b.lng.line === 0); sparks(p.x, p.y, 40, 1.2); AU.clang(1.1, p.x); game.wflash = .6; game.hitstop = .07; game.shake = 5; floatText('CLASH!', p.x, p.y - 40, '#ffe8b0', 22); }
   }
   // 3) touches (swept tip test so fast thrusts can't tunnel)
   {
@@ -1160,7 +1273,7 @@ function combat(dt) {
   // 4) idle blade contact — small tick + sparks
   const touching = !!segHit(a.Wd.base, a.Wd.tip, b.Wd.base, b.Wd.tip);
   if (touching && !a.bladeTouch && !a.attackActive() && !b.attackActive()) {
-    const p = segHit(a.Wd.base, a.Wd.tip, b.Wd.base, b.Wd.tip); sparks(p.x, p.y, 6, .35); AU.tick();
+    const p = segHit(a.Wd.base, a.Wd.tip, b.Wd.base, b.Wd.tip); sparks(p.x, p.y, 6, .35); AU.tick(p.x);
   }
   a.bladeTouch = touching;
   // lockout window → resolve
@@ -1206,6 +1319,8 @@ function update(rdt) {
   let ts = 1;
   if (game.hitstop > 0) { game.hitstop -= rdt; ts = .05; }
   else if (game.slow > 0) { game.slow -= rdt; ts = .22; }
+  else if (game.pslow > 0) { game.pslow -= rdt; ts = .3; }
+  game.wflash = Math.max(0, game.wflash - rdt / .16);
   const dt = rdt * ts;
   game.clock += dt;
   const [a, b] = fencers;
@@ -1227,10 +1342,12 @@ function update(rdt) {
   updateFX(dt, rdt);
   // camera
   let tx, ty, tz;
+  const pFocus = game.pfocus && (game.pslow > 0 || game.hitstop > 0);
   if (game.focus && game.slow > 0) { tx = game.focus.x; ty = clamp(game.focus.y, 330, 430); tz = 1.32; }
+  else if (pFocus) { tx = game.pfocus.x; ty = clamp(game.pfocus.y, 340, 420); tz = 1.16; }
   else if (game.mode === 'menu') { tx = CX + Math.sin(game.real * .15) * 40; ty = 370; tz = 1.04; }
   else { const mid = (a.x + b.x) / 2, d = b.x - a.x; tx = lerp(CX, mid, .65); ty = 374; tz = 1 + clamp((430 - d) / 760, 0, .1); }
-  const kc = 1 - Math.exp(-rdt * (game.focus && game.slow > 0 ? 7 : 2.6));
+  const kc = 1 - Math.exp(-rdt * (game.focus && game.slow > 0 ? 7 : pFocus ? 9 : 2.6));
   cam.x += (tx - cam.x) * kc; cam.y += (ty - cam.y) * kc; cam.z += (tz - cam.z) * kc;
   game.shake *= Math.exp(-rdt * 9);
 }
@@ -1460,6 +1577,8 @@ function render() {
     g.fillText(settings.players === 1 ? 'A/D 스텝 · W/S 상단·하단 · E 찌르기 · Q 패리   (방향키 + Space / Shift 도 가능)' : 'P1: A/D · W/S · E 찌르기 · Q 패리      P2: J/L · I/K · O 찌르기 · U 패리', CX, H - 20);
     g.restore();
   }
+  // parry impact flash
+  if (game.wflash > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,255,255,${.5 * game.wflash * game.wflash})`; g.fillRect(-400, -60, W + 800, H + 120); g.restore(); }
   // restart fade
   const fa = clamp(1 - Math.abs(game.real - game.fadeAt) / .2) * .92;
   if (fa > 0) { g.fillStyle = `rgba(2,3,6,${fa})`; g.fillRect(-400, -60, W + 800, H + 120); }
@@ -1512,22 +1631,28 @@ function tbtn(parent, p, action, html, cls, area) {
   b.addEventListener('pointerdown', e => { e.preventDefault(); AU.init(); try { b.setPointerCapture(e.pointerId); } catch (_) { } b.classList.add('on'); inputs[p].down(action, 't' + e.pointerId); if (navigator.vibrate && (action === 'lunge' || action === 'parry')) navigator.vibrate(8); });
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
   b.addEventListener('contextmenu', e => e.preventDefault());
+  return b;
 }
+const lineBtns = [];
 function buildTouch() {
-  const L = $('#padL'), R = $('#padR'); L.innerHTML = ''; R.innerHTML = ''; L.className = 'pad'; R.className = 'pad';
+  const L = $('#padL'), R = $('#padR'); L.innerHTML = ''; R.innerHTML = ''; L.className = 'pad'; R.className = 'pad'; lineBtns.length = 0;
+  const line = (el, p, l, area, label) => lineBtns.push({ el: tbtn(el, p, l ? 'down' : 'up', label, 'line', area), p, l });
   if (settings.players === 1) {
-    L.classList.add('dpad');
-    tbtn(L, 0, 'up', '▲<small>상단</small>', '', 'up'); tbtn(L, 0, 'left', '◀', '', 'lf'); tbtn(L, 0, 'right', '▶', '', 'rt'); tbtn(L, 0, 'down', '▼<small>하단</small>', '', 'dn');
+    L.classList.add('move');
+    tbtn(L, 0, 'left', '◀<small>후퇴</small>', '', ''); tbtn(L, 0, 'right', '▶<small>전진</small>', '', '');
     R.classList.add('acts');
-    tbtn(R, 0, 'parry', 'PARRY<small>패리</small>', 'mid par', 'par'); tbtn(R, 0, 'lunge', 'LUNGE<small>찌르기</small>', 'big atk0', 'atk');
+    line(R, 0, 0, 'up', '▲<small>상단</small>'); line(R, 0, 1, 'dn', '▼<small>하단</small>');
+    tbtn(R, 0, 'parry', 'PARRY<small>패리</small>', 'par', 'par'); tbtn(R, 0, 'lunge', 'LUNGE<small>찌르기</small>', 'atk atk0', 'atk');
   } else {
     for (const [el, p] of [[L, 0], [R, 1]]) {
-      el.classList.add('duo');
-      tbtn(el, p, 'parry', 'PAR', 'mid par', 'par'); tbtn(el, p, 'up', '▲', '', 'up'); tbtn(el, p, 'lunge', 'ATK', 'big atk' + p, 'atk');
-      tbtn(el, p, 'left', '◀', '', 'lf'); tbtn(el, p, 'down', '▼', '', 'dn'); tbtn(el, p, 'right', '▶', '', 'rt');
+      el.classList.add('duo'); if (p) el.classList.add('mirror');
+      line(el, p, 0, 'up', '▲'); line(el, p, 1, 'dn', '▼');
+      tbtn(el, p, 'parry', 'PAR', 'par', 'par'); tbtn(el, p, 'lunge', 'ATK', 'atk atk' + p, 'atk');
+      tbtn(el, p, 'left', '◀', '', 'lf'); tbtn(el, p, 'right', '▶', '', 'rt');
     }
   }
 }
+function syncTouch() { for (const b of lineBtns) { const on = fencers[b.p].line === b.l; if (b.el.classList.contains('sel') !== on) b.el.classList.toggle('sel', on); } }
 
 // =====================================================================
 //   LOOP
@@ -1535,7 +1660,7 @@ function buildTouch() {
 let last = performance.now();
 function frame(now) {
   const rdt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
-  update(rdt); render();
+  update(rdt); render(); if (lineBtns.length) syncTouch();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
