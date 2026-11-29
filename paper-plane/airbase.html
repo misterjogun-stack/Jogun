@@ -66,6 +66,10 @@
   #invert { position: absolute; left: max(14px, env(safe-area-inset-left, 0px)); bottom: max(10px, env(safe-area-inset-bottom, 0px)); pointer-events: auto; font: inherit; font-size: 11px; color: var(--dim);
     background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; }
   [hidden] { display: none !important; }
+  #fatal { position: fixed; inset: 0; z-index: 99; display: none; align-items: center; justify-content: center; padding: 24px; background: rgba(8,14,22,.9); color: var(--ink); text-align: center; pointer-events: auto; }
+  #fatal.show { display: flex; }
+  #fatal .box { max-width: 320px; } #fatal h3 { margin: 0 0 8px; font-size: 22px; } #fatal p { margin: 0 0 18px; color: var(--dim); font-size: 15px; line-height: 1.55; }
+  #fatal button { font: inherit; font-weight: 700; font-size: 17px; color: #06202f; background: var(--accent); border: 0; border-radius: 12px; padding: 12px 22px; cursor: pointer; }
   #fx { position: absolute; inset: 0; width: 100%; height: 100%; }
   #drop { position: absolute; width: 98px; height: 98px; border-radius: 50%; pointer-events: auto; font: inherit; font-weight: 800; font-size: 20px; color: #06202f;
     background: radial-gradient(circle at 35% 30%, #c9f1ff, var(--accent) 65%, #2a9bd0); border: 3px solid rgba(255,255,255,.85); box-shadow: 0 0 22px rgba(95,208,255,.65); animation: pulse 1.2s ease-in-out infinite; }
@@ -78,6 +82,7 @@
 </head>
 <body>
 <canvas id="gl"></canvas>
+<div id="fatal"><div class="box"><h3>앗, 문제가 생겼어요</h3><p id="fatalMsg"></p><button onclick="location.reload()">새로고침</button></div></div>
 <div class="hud">
   <canvas id="fx"></canvas>
   <div id="tl">
@@ -99,10 +104,13 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
 <script>
 (() => {
 'use strict';
+function showFatal(msg) { const f = document.getElementById('fatal'); if (!f) return; document.getElementById('fatalMsg').textContent = msg; f.classList.add('show'); }
 const THREE = window.THREE;
+if (!THREE) { showFatal('3D 화면을 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'); return; }
 const qs = new URLSearchParams(location.search);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -154,7 +162,10 @@ const buzz = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (
 
 /* ═════════ 렌더러 ═════════ */
 const cv = $('gl');
-const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); }
+catch (e) { showFatal('이 기기나 브라우저에서는 3D 화면을 켤 수 없어요. 다른 브라우저(크롬, 사파리)로 열어 보세요.'); return; }
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); showFatal('화면이 잠시 멈췄어요. 새로고침하면 다시 이어서 할 수 있어요.'); });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
@@ -370,43 +381,51 @@ for (let i = 0; i < 40; i++) {
 }
 
 /* ═════════ 수송기 모델 (코가 -Z, 길이 약 30m) ═════════ */
+// 수송기 색상표 (알록달록)
+const PC = {};
+for (const [k, c] of Object.entries({ blue: 0x1f8bff, sky: 0x4fc3ff, yellow: 0xffc61a, orange: 0xff7a1a, red: 0xf2343a, green: 0x22cf6a, purple: 0x8b4dff, pink: 0xff4fa3, white: 0xf6f8ff, navy: 0x1d3a8a, teal: 0x14c7b8 })) PC[k] = new THREE.MeshLambertMaterial({ color: new THREE.Color(c).convertSRGBToLinear() });          // sRGB -> 선형 변환: 안 하면 색이 파스텔처럼 떠 보임
+PC.glass = new THREE.MeshLambertMaterial({ color: new THREE.Color(0x9af0ff).convertSRGBToLinear(), emissive: new THREE.Color(0x0f4a5c).convertSRGBToLinear() });
+const RAINBOW = [PC.red, PC.orange, PC.yellow, PC.green, PC.sky, PC.purple, PC.pink];
 function makePlane() {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const props = [], gear = new THREE.Group(); body.add(gear);
-  const fus = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 22, 18), MAT.metal); fus.rotation.x = Math.PI / 2; body.add(fus);
-  box(3.7, 0.55, 20, MAT.belly, 0, -1.95, 0.5, body);                                      // 어두운 배 쪽
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(2.3, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), MAT.metalD); nose.rotation.x = -Math.PI / 2; nose.scale.set(1, 1.7, 1); nose.position.set(0, 0, -11); body.add(nose);
-  const tail = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 2.3, 9, 16), MAT.metal); tail.position.set(0, 0.9, 15.4); tail.rotation.x = Math.PI / 2 - 0.12; body.add(tail);
-  const ramp = box(3.4, 0.3, 4.6, MAT.metalD, 0, -1.1, 18.6, body); ramp.rotation.x = -0.1;  // 화물 램프
-  box(3.0, 0.9, 3.2, MAT.glass, 0, 1.55, -11.5, body);                                     // 조종석 유리
-  for (const sx of [-1, 1]) { box(0.1, 0.7, 1.6, MAT.glass, sx * 2.27, 1.0, -10, body); box(0.08, 0.5, 0.5, MAT.dark, sx * 2.3, 0.1, -3, body); box(0.08, 0.5, 0.5, MAT.dark, sx * 2.3, 0.1, 6, body); }
-  box(40.4, 0.7, 5.0, MAT.metal, 0, 2.1, -1, body);                                        // 주 날개
-  box(40.4, 0.22, 0.9, MAT.metalD, 0, 2.2, -3.3, body);                                    // 앞전
-  box(40.4, 0.15, 1.2, MAT.metalD, 0, 2.5, 1.6, body);
-  for (const sx of [-1, 1]) { const tip = box(1.6, 0.5, 4.2, MAT.metalD, sx * 20.6, 2.5, -1, body); tip.rotation.z = sx * 0.25; }
-  const navL = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), MAT.navR); navL.position.set(-21.2, 2.7, -1); body.add(navL);
-  const navR = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), MAT.navG); navR.position.set(21.2, 2.7, -1); body.add(navR);
-  box(0.7, 8.4, 5.6, MAT.metalD, 0, 6.4, 18, body);                                        // 수직 꼬리
-  box(0.74, 1.3, 5.7, MAT.tailRed, 0, 10.2, 18, body);                                     // 꼬리 끝 빨간 띠
-  box(15, 0.5, 3.6, MAT.metal, 0, 10.6, 19, body);                                         // 수평 꼬리 (T형)
-  const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), MAT.strobe); strobe.position.set(0, 11.3, 20.4); body.add(strobe);
-  for (const ex of [-14.5, -7.2, 7.2, 14.5]) {
-    const nac = new THREE.Mesh(CYLG, MAT.metalD); nac.scale.set(0.8, 2.2, 0.8); nac.rotation.x = Math.PI / 2; nac.position.set(ex, 1.7, -4.2); body.add(nac);
-    const cowl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.8, 0.9, 12), MAT.metal); cowl.rotation.x = Math.PI / 2; cowl.position.set(ex, 1.7, -6.1); body.add(cowl);
+  const fus = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 22, 18), PC.blue); fus.rotation.x = Math.PI / 2; body.add(fus);
+  box(3.7, 0.55, 20, PC.white, 0, -1.95, 0.5, body);                                         // 흰 배
+  [PC.red, PC.orange, PC.yellow, PC.green].forEach((m, i) => { const y = 1.15 - i * 0.5, x = Math.sqrt(5.29 - y * y) + 0.02; for (const sx of [-1, 1]) box(0.22, 0.4, 17.6, m, sx * x, y, 0.8, body); });   // 옆면 무지개 띠
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(2.3, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), PC.red); nose.rotation.x = -Math.PI / 2; nose.scale.set(1, 1.7, 1); nose.position.set(0, 0, -11); body.add(nose);
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 2.3, 9, 16), PC.purple); tail.position.set(0, 0.9, 15.4); tail.rotation.x = Math.PI / 2 - 0.12; body.add(tail);
+  const ramp = box(3.4, 0.3, 4.6, PC.green, 0, -1.1, 18.6, body); ramp.rotation.x = -0.1;      // 화물 램프
+  box(3.0, 0.9, 3.2, PC.glass, 0, 1.55, -11.5, body);                                          // 조종석 유리
+  for (const sx of [-1, 1]) { box(0.1, 0.7, 1.6, PC.glass, sx * 2.27, 1.0, -10, body); [-3, 6].forEach(z => box(0.1, 0.55, 0.55, PC.glass, sx * 2.3, 0.0, z, body)); }
+  box(40.4, 0.7, 5.0, PC.yellow, 0, 2.1, -1, body);                                            // 주 날개 (노랑)
+  box(40.4, 0.24, 0.9, PC.orange, 0, 2.2, -3.3, body);                                         // 앞전 (주황)
+  for (let i = 0; i < 14; i++) box(2.7, 0.2, 1.1, RAINBOW[i % RAINBOW.length], -18.9 + i * 2.9, 2.2, 1.9, body);   // 뒷전 알록달록
+  for (const sx of [-1, 1]) { const tip = box(1.6, 0.55, 4.2, sx < 0 ? PC.red : PC.green, sx * 20.6, 2.5, -1, body); tip.rotation.z = sx * 0.25; }   // 왼쪽 빨강, 오른쪽 초록
+  const navL = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), MAT.navR); navL.position.set(-21.2, 2.9, -1); body.add(navL);
+  const navR = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), MAT.navG); navR.position.set(21.2, 2.9, -1); body.add(navR);
+  box(0.7, 8.4, 5.6, PC.pink, 0, 6.4, 18, body);                                               // 수직 꼬리 (분홍)
+  [PC.yellow, PC.sky, PC.white].forEach((m, i) => box(0.76, 1.1, 5.7, m, 0, 9.4 - i * 1.5, 18, body));   // 꼬리 줄무늬
+  box(15, 0.5, 3.6, PC.orange, 0, 10.6, 19, body);                                             // 수평 꼬리
+  const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), MAT.strobe); strobe.position.set(0, 11.4, 20.4); body.add(strobe);
+  const engCol = [PC.red, PC.orange, PC.green, PC.purple];
+  [-14.5, -7.2, 7.2, 14.5].forEach((ex, ei) => {
+    const col = engCol[ei];
+    const nac = new THREE.Mesh(CYLG, col); nac.scale.set(0.8, 2.2, 0.8); nac.rotation.x = Math.PI / 2; nac.position.set(ex, 1.7, -4.2); body.add(nac);
+    const cowl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.8, 0.9, 12), PC.white); cowl.rotation.x = Math.PI / 2; cowl.position.set(ex, 1.7, -6.1); body.add(cowl);
     const pg = new THREE.Group(); pg.position.set(ex, 1.7, -6.7); body.add(pg);
     pg.add(new THREE.Mesh(new THREE.CircleGeometry(2.45, 20), MAT.prop));
-    const hub = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), MAT.yellow); hub.position.z = -0.1; pg.add(hub);
+    const hub = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), col); hub.position.z = -0.1; pg.add(hub);
     for (let b = 0; b < 4; b++) {
-      const bl = box(0.34, 2.2, 0.1, MAT.dark, 0, 0, 0, pg); bl.rotation.z = b * Math.PI / 2; bl.position.set(Math.sin(b * Math.PI / 2) * -1.15, Math.cos(b * Math.PI / 2) * 1.15, 0);
-      const tp = box(0.36, 0.5, 0.12, MAT.yellow, 0, 0, 0, pg); tp.rotation.z = b * Math.PI / 2; tp.position.set(Math.sin(b * Math.PI / 2) * -2.05, Math.cos(b * Math.PI / 2) * 2.05, 0);
+      const bl = box(0.34, 2.2, 0.1, PC.navy, 0, 0, 0, pg); bl.rotation.z = b * Math.PI / 2; bl.position.set(Math.sin(b * Math.PI / 2) * -1.15, Math.cos(b * Math.PI / 2) * 1.15, 0);
+      const tp = box(0.38, 0.55, 0.12, RAINBOW[(ei * 2 + b) % RAINBOW.length], 0, 0, 0, pg); tp.rotation.z = b * Math.PI / 2; tp.position.set(Math.sin(b * Math.PI / 2) * -2.05, Math.cos(b * Math.PI / 2) * 2.05, 0);
     }
     props.push(pg);
-  }
+  });
   for (const sx of [-1, 1]) {
-    box(1.4, 1.6, 6.5, MAT.metalD, sx * 3.0, -1.9, 3.4, gear);
-    for (const z of [1.6, 4.8]) { const w = new THREE.Mesh(CYLG, MAT.dark); w.scale.set(0.95, 0.5, 0.95); w.rotation.z = Math.PI / 2; w.position.set(sx * 3.3, -2.5, z); gear.add(w); }
+    box(1.4, 1.6, 6.5, PC.navy, sx * 3.0, -1.9, 3.4, gear);
+    for (const z of [1.6, 4.8]) { const w = new THREE.Mesh(CYLG, MAT.dark); w.scale.set(0.95, 0.5, 0.95); w.rotation.z = Math.PI / 2; w.position.set(sx * 3.3, -2.5, z); gear.add(w); const hc = new THREE.Mesh(CYLG, PC.yellow); hc.scale.set(0.5, 0.52, 0.5); hc.rotation.z = Math.PI / 2; hc.position.set(sx * 3.3, -2.5, z); gear.add(hc); }
   }
-  const nw = new THREE.Mesh(CYLG, MAT.dark); nw.scale.set(0.7, 0.45, 0.7); nw.rotation.z = Math.PI / 2; nw.position.set(0, -2.7, -8); gear.add(nw); box(0.3, 1.6, 0.3, MAT.metalD, 0, -2.0, -8, gear);
+  const nw = new THREE.Mesh(CYLG, MAT.dark); nw.scale.set(0.7, 0.45, 0.7); nw.rotation.z = Math.PI / 2; nw.position.set(0, -2.7, -8); gear.add(nw); box(0.3, 1.6, 0.3, PC.navy, 0, -2.0, -8, gear);
   root.userData = { body, props, gear, strobe };
   return root;
 }
@@ -732,7 +751,7 @@ function step(dt) {
   { const gh = groundH(ST.x, ST.z), gy = (gh < -50 ? 0 : gh) + 0.22, hgt = Math.max(0, ST.y - AC_.gearH - (gh < -50 ? 0 : gh));
     shG.position.set(ST.x, gy, ST.z); shG.rotation.y = -ST.psi; shG.scale.setScalar(1 + hgt * 0.003); shM.material.opacity = ST.crashed ? 0 : 0.55 * clamp(1 - hgt / 280, 0.12, 1); }
   plane.userData.strobe.visible = (tNow % 1.1) < 0.11;
-  if (!ST.grounded && !ST.crashed && ST.v > 76 && tNow - lastTrail > 0.05) { lastTrail = tNow; plane.updateMatrixWorld(); for (const sx_ of [-20.4, 20.4]) { const v3 = plane.localToWorld(new THREE.Vector3(sx_, 2.6, 1.5)); puff(v3.x, v3.y, v3.z, 2.2, 11, 2.4, 0.38); } }
+  if (!ST.grounded && !ST.crashed && ST.v > 76 && tNow - lastTrail > 0.05) { lastTrail = tNow; plane.updateMatrixWorld(); for (const sx_ of [-20.4, 20.4]) { const v3 = plane.localToWorld(new THREE.Vector3(sx_, 2.6, 1.5)); puff(v3.x, v3.y, v3.z, 2.2, 11, 2.4, 0.42, sx_ < 0 ? 0xffc2d6 : 0xbfe6ff); } }
   updPuffs(dt); drawFx(dt);
   // HUD
   $('spd').textContent = Math.round(ST.v * 3.6); $('alt').textContent = Math.max(0, Math.round(ST.y - AC_.gearH));
@@ -743,8 +762,15 @@ function step(dt) {
 
 /* ═════════ 시작 ═════════ */
 reset(); thrSet(0);
-let last = 0;
-function frame(ts) { const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts; step(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
+let last = 0, errScore = 0, slowT = 0, pr = renderer.getPixelRatio();
+function frame(ts) {
+  requestAnimationFrame(frame);                                              // 이번 프레임에서 오류가 나도 다음 프레임은 계속 돈다
+  const raw = (ts - last) / 1000 || 0, dt = Math.min(0.05, raw); last = ts;
+  try { step(dt); renderer.render(scene, camera); errScore = Math.max(0, errScore - 0.01); }
+  catch (e) { errScore += 1; console.error(e); if (errScore > 12) { showFatal('게임 처리 중 문제가 반복돼요. 새로고침해 주세요.'); errScore = -1e9; } }
+  if (raw > 0.045 && raw < 0.5) { slowT += raw; if (slowT > 2.5 && pr > 0.8) { pr = Math.max(0.8, pr - 0.25); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); slowT = 0; } }   // 계속 느리면 해상도를 낮춰 부드럽게
+  else slowT = Math.max(0, slowT - raw * 2);
+}
 requestAnimationFrame(frame);
 
 if (qs.has('debug')) window.__g = {
