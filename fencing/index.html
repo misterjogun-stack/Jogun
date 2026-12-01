@@ -168,6 +168,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   #topbar{left:12px;transform:none}
   .card{padding:16px 18px} .brand{font-size:32px} .label{margin:9px 0 6px}
 }
+@media (max-height:460px) and (max-width:760px){ .camtxt{display:none} #topbar .who span{display:none} }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
@@ -196,7 +197,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   <div id="toolbar">
     <button id="camBtn" class="pill" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
-      카메라 시점 전환 <em id="camLabel">중계 뷰</em>
+      <span class="camtxt">카메라 시점 전환</span> <em id="camLabel">중계 뷰</em>
     </button>
     <button id="pauseBtn" class="pill icon" type="button" aria-label="일시정지">
       <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
@@ -1561,8 +1562,10 @@ const TOUCH_SIZE = { s: 48, m: 58, l: 70 }, BTN_LIFT = { low: 4, mid: 40, high: 
 function applyTouchPrefs() {
   // 화면 폭에 맞춰 버튼 단위를 px로 직접 계산 (두 패드가 절대 겹치지 않게)
   const base = TOUCH_SIZE[settings.touchSize] || 58, W = innerWidth;
+  const lift = BTN_LIFT[settings.btnHeight] ?? 40;
   const fit = settings.mode === '2p' ? (W - 64) / 6 : (W - 60) / 5.6;
-  const u = Math.max(40, Math.min(base, fit));
+  const hfit = innerWidth > innerHeight ? (innerHeight - 140 - lift) / 3.05 : 999;   // 낮은 가로 화면: 높이에도 맞춤
+  const u = Math.max(38, Math.min(base, fit, hfit));
   const st = document.documentElement.style;
   st.setProperty('--u', u.toFixed(1) + 'px');
   st.setProperty('--lz', (u * 1.85).toFixed(1) + 'px');
@@ -1600,10 +1603,16 @@ function placeMsgAbovePads() {
   if (innerHeight > innerWidth * 1.1 && !$('hud').classList.contains('hidden')) {   // 세로 화면: 경기장 위 빈 공간
     msg.style.top = ($('lines').getBoundingClientRect().bottom + 22) + 'px'; msg.style.bottom = 'auto'; return;
   }
-  msg.style.top = '';
+  msg.style.top = ''; msg.style.left = ''; msg.style.right = '';
   if (!document.body.classList.contains('touchui')) { msg.style.bottom = ''; return; }
+  const pads = [...$('touch').querySelectorAll('.pad')].map(p => p.getBoundingClientRect());
+  if (innerWidth > innerHeight && pads.length === 2) {   // 가로 화면: 양쪽 버튼 사이, 아래쪽
+    const L = Math.min(pads[0].right, pads[1].right), Rr = Math.max(pads[0].left, pads[1].left);
+    msg.style.left = (L + 8) + 'px'; msg.style.right = (innerWidth - Rr + 8) + 'px'; msg.style.bottom = '18px';
+    return;
+  }
   let top = innerHeight;
-  $('touch').querySelectorAll('.pad').forEach(p => { top = Math.min(top, p.getBoundingClientRect().top); });
+  pads.forEach(r => { top = Math.min(top, r.top); });
   msg.style.bottom = Math.max(64, innerHeight - top + 16) + 'px';
 }
 function enableTouchUI() {
