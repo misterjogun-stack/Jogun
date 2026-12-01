@@ -21,6 +21,7 @@
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.0;
+  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   const scene=new THREE.Scene();
   scene.fog=new THREE.Fog(0xffffff,60,320);
   const camera=new THREE.PerspectiveCamera(64,1,0.1,2000);
@@ -68,8 +69,39 @@
   scene.add(sky);
   const hemi=new THREE.HemisphereLight(0xffffff,0x9ab0c8,.9);scene.add(hemi);
   const sun=new THREE.DirectionalLight(0xfff0dc,1.2);sun.position.set(60,100,40);scene.add(sun);scene.add(sun.target);
+  sun.castShadow=true; sun.shadow.mapSize.set(1024,1024);
+  { const c=sun.shadow.camera; c.left=-26; c.right=26; c.top=26; c.bottom=-26; c.near=1; c.far=160; }
+  sun.shadow.bias=-.0006; sun.shadow.normalBias=.03;
   const fill=new THREE.DirectionalLight(0xbcd8ff,.3);fill.position.set(-50,30,-60);scene.add(fill);
   const sunDisc=sprite(sunTex,260,{fog:false,blending:THREE.AdditiveBlending});sunDisc.visible=false;scene.add(sunDisc);
+  // 하늘에 쓴 글씨
+  const SKY_TEXT='조시훈 사랑해';
+  const skyTextTex=(()=>{
+    const c=cv(1024,256), x=c.getContext('2d');
+    x.textAlign='center'; x.textBaseline='middle';
+    const font='900 132px "Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+    x.font=font;
+    const w=x.measureText(SKY_TEXT).width, total=w+150, sx=512-total/2;
+    // 구름처럼 뭉게뭉게 테두리
+    x.lineJoin='round';
+    x.strokeStyle='rgba(255,255,255,.55)'; x.lineWidth=48; x.strokeText(SKY_TEXT,sx+w/2,132);
+    x.strokeStyle='#ff6fa8'; x.lineWidth=16; x.strokeText(SKY_TEXT,sx+w/2,132);
+    const g=x.createLinearGradient(0,60,0,200); g.addColorStop(0,'#ffffff'); g.addColorStop(1,'#ffe0ee');
+    x.fillStyle=g; x.fillText(SKY_TEXT,sx+w/2,132);
+    // 하트
+    const hx=sx+w+82, hy=128;
+    x.save(); x.translate(hx,hy); x.scale(1.25,1.25);
+    x.beginPath(); x.moveTo(0,40); x.bezierCurveTo(-60,0,-40,-48,0,-20); x.bezierCurveTo(40,-48,60,0,0,40); x.closePath();
+    x.lineWidth=14; x.strokeStyle='#fff'; x.stroke(); x.fillStyle='#ff3d6e'; x.fill();
+    x.fillStyle='rgba(255,255,255,.7)'; x.beginPath(); x.ellipse(-18,-14,9,6,-.6,0,TAU); x.fill();
+    x.restore();
+    return new THREE.CanvasTexture(c);
+  })();
+  const skyText=new THREE.Sprite(new THREE.SpriteMaterial({map:skyTextTex,transparent:true,depthWrite:false,fog:false}));
+  skyText.scale.set(300,75,1); skyText.renderOrder=-1; scene.add(skyText);
+  const skyHearts=[];
+  for(let k=0;k<6;k++){ const h=sprite(glowTex,40,{color:0xffb3d0,blending:THREE.AdditiveBlending,fog:false,opacity:.5}); scene.add(h); skyHearts.push(h); }
+  let skyDir=0, skyPulse=0;
 
   // ============================================================
   //  테마 & 맵
@@ -210,7 +242,7 @@
         if(p.color) im.setColorAt(i,_c.setHex(p.color(it,i)));
       });
       im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true;
-      im.frustumCulled=false;
+      im.frustumCulled=false; im.castShadow=true;
       mapGroup.add(im);
     }
   }
@@ -323,7 +355,7 @@
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('color',new THREE.BufferAttribute(col,3)); g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
     g.setIndex(idx); g.computeVertexNormals();
-    const mesh=new THREE.Mesh(g,trackMat); mesh.frustumCulled=false; mapGroup.add(mesh);
+    const mesh=new THREE.Mesh(g,trackMat); mesh.frustumCulled=false; mesh.receiveShadow=true; mapGroup.add(mesh);
 
     // 터널 지붕
     {
@@ -367,7 +399,7 @@
         prevOn=on;
       }
       const g3=new THREE.BufferGeometry(); g3.setAttribute('position',new THREE.Float32BufferAttribute(ps,3)); g3.setAttribute('color',new THREE.Float32BufferAttribute(cs,3)); g3.setAttribute('uv',new THREE.Float32BufferAttribute(us,2));
-      g3.setIndex(ix); g3.computeVertexNormals(); const m=new THREE.Mesh(g3,flowMat); m.frustumCulled=false; m.renderOrder=1; mapGroup.add(m);
+      g3.setIndex(ix); g3.computeVertexNormals(); const m=new THREE.Mesh(g3,flowMat); m.frustumCulled=false; m.renderOrder=1; m.receiveShadow=true; mapGroup.add(m);
     }
     // 깊은 물 수면
     for(const L of T.lakes){
@@ -452,6 +484,19 @@
       }
     });
     T.stars.sort((a,b)=>a.s-b.s); T.obs.sort((a,b)=>a.s-b.s);
+    // 황금 링: 점프대 뒤 하늘과 낭떠러지 낙하 길에
+    T.rings=[];
+    const ringMat=new THREE.MeshStandardMaterial({color:0xffd84a,emissive:0xff9d00,emissiveIntensity:.9,roughness:.25,metalness:.6,transparent:true});
+    const addRing=(s,u,y)=>{
+      const g=new THREE.Group();
+      const t=new THREE.Mesh(new THREE.TorusGeometry(1.7,.2,10,32),ringMat); g.add(t);
+      const sp=new THREE.Mesh(new THREE.TorusGeometry(1.7,.07,6,32),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true})); sp.userData.ownMat=true; g.add(sp);
+      const gl=sprite(glowTex,5.5,{color:0xffd45a,blending:THREE.AdditiveBlending,opacity:.6}); g.add(gl);
+      g.position.copy(world(s,u,y)); g.rotation.y=at(s).th; mapGroup.add(g);
+      T.rings.push({s,u,y,obj:g,glow:gl,done:false,t:0});
+    };
+    for(const r of T.ramps){ const vy=T.map.base*(r.h/r.len)*.75, base=rideY(r.s+r.len-.1,r.u)+.9, tt=vy/30; addRing(r.s+r.len+T.map.base*tt,r.u,base+vy*tt*.5+.6); }
+    for(const d of T.drops){ const v=T.map.base, y0=T.Y[d.s]+T.WD[d.s]+1.0; for(const tt of [.45,.95]){ const s=d.s+v*tt, y=y0-15*tt*tt; if(y>T.Y[Math.min(N-1,Math.floor(s))]+3) addRing(s,0,y); } }
     T.totalStars=T.stars.reduce((n,s)=>n+(s.big?5:1),0);
 
     // 별 메시
@@ -545,7 +590,7 @@
       const tp=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),L(0xffd23f)); tp.position.y=1.25; g.add(tp);
       const pole=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.5,6),L(0x444444)); pole.position.y=1.05; g.add(pole);
     }
-    g.traverse(o=>{ if(o.isMesh&&o.material!==M.black&&o.material!==M.white) o.userData.ownMat=true; });
+    g.traverse(o=>{ if(o.isMesh){ o.castShadow=true; if(o.material!==M.black&&o.material!==M.white) o.userData.ownMat=true; } });
     return g;
   }
 
@@ -691,6 +736,30 @@
         const m=new THREE.Mesh(new THREE.TorusKnotGeometry(sr(14,22),2.2,90,8,2,3),new THREE.MeshLambertMaterial({color:spick(th.pipes)}));
         m.position.set(p.x+Math.cos(a)*r,gy+sr(30,60),p.z+Math.sin(a)*r); m.rotation.set(Math.PI/2,0,srnd()*TAU); m.userData.ownMat=true; mapGroup.add(m);
       }
+    }
+    // 깃발 줄: 수로 위를 가로질러 휙휙 지나간다
+    if(map.id!=='park'){
+      const flags=[];
+      const fc=[0xff5f7e,0xffd23f,0x4fc3ff,0x7fe07a,0xb38cff,0xffffff];
+      for(let s=40;s<N-20;s+=sr(26,34)){
+        if(!isCanal(s)||nearDropOrPipe(s)||T.bridges.some(b=>Math.abs(b-s)<8)) continue;
+        at(s,_ta); const hw=_ta.hw+.3, top=_ta.y+_ta.wh+2.6;
+        const nF=14;
+        for(let k=0;k<nF;k++){ const t=(k+.5)/nF, u=-hw+t*hw*2, sag=Math.sin(t*Math.PI)*1.3;
+          const q=world(s,u,top-sag); flags.push({x:q.x,y:q.y,z:q.z,ry:_ta.th,c:fc[k%fc.length]}); }
+      }
+      const tri=new THREE.BufferGeometry(); tri.setAttribute('position',new THREE.Float32BufferAttribute([-.32,0,0, .32,0,0, 0,-.7,0],3)); tri.computeVertexNormals();
+      instanced([{geo:tri,mat:new THREE.MeshLambertMaterial({color:0xffffff,side:THREE.DoubleSide}),color:it=>it.c}],flags);
+    }
+    // 풍선 아치
+    {
+      const arches=[]; const bc=[0xff5f98,0xffd23f,0x4fc3ff,0x7fe07a,0xb38cff];
+      for(let s=150;s<T.goalS-40;s+=sr(110,150)){
+        const t=T.TY[Math.floor(s)]; if(t===3||t===4||T.bridges.some(b=>Math.abs(b-s)<10)) continue;
+        at(s,_ta); const R=_ta.hw+.6;
+        for(let k=0;k<=18;k++){ const an=k/18*Math.PI; const q=world(s,-Math.cos(an)*R,_ta.y+_ta.wd+Math.sin(an)*R*1.05+.2); arches.push({x:q.x,y:q.y,z:q.z,c:bc[k%5],s:sr(.9,1.1)}); }
+      }
+      instanced([{geo:new THREE.SphereGeometry(.55,12,10),mat:new THREE.MeshStandardMaterial({color:0xffffff,roughness:.25,metalness:.1}),color:it=>it.c}],arches);
     }
     // 다리
     for(const s of T.bridges){
@@ -841,6 +910,7 @@
     const shadow=new THREE.Mesh(new THREE.CircleGeometry(1.25,20),new THREE.MeshBasicMaterial({color:0x10304a,transparent:true,opacity:.22,depthWrite:false}));
     shadow.rotation.x=-Math.PI/2; scene.add(shadow); P.shadow=shadow;
     root.scale.setScalar(.95);
+    root.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
     scene.add(root);
     P.face='';
     P.setFace=n=>{ if(P.face===n) return; P.face=n; for(const k in P.faces) P.faces[k].visible=(k===n); };
@@ -922,6 +992,7 @@
       hit(){ noise(.25,.35,500,'lowpass'); tone(160,.25,'square',.12,70); },
       squeak(){ tone(1400,.08,'square',.1,2200); tone(1800,.12,'square',.08,900,.08); },
       boing(){ tone(200,.4,'sine',.22,800); },
+      ring(){ [880,1175,1568,2093].forEach((f,k)=>tone(f,.22,'triangle',.13,null,k*.05)); tone(400,.4,'sine',.1,1600); },
       boost(){ tone(300,.5,'sawtooth',.12,1100); noise(.5,.2,900,'bandpass'); },
       splash(big){ noise(big?.9:.5,big?.5:.3,big?1400:1800,'lowpass'); tone(big?200:300,.35,'sine',.15,80); },
       pop(){ tone(500,.15,'sine',.2,1500); noise(.2,.15,2200,'bandpass'); },
@@ -996,6 +1067,7 @@
     for(const st of T.stars){ st.taken=false; st.pop=0; }
     for(const o of T.obs){ o.hit=false; o.vel=null; o.obj.visible=true; o.obj.position.copy(world(o.s,o.u,o.baseY)); o.obj.rotation.set(0,at(o.s).th+(o.kind==='log'?Math.PI/2:0),0); }
     for(const b of T.boosts) b.used=false;
+    for(const r of T.rings){ r.done=false; r.t=0; r.obj.visible=true; r.obj.scale.setScalar(1); r.obj.children.forEach(c=>{ if(c.material&&c.material.transparent) c.material.opacity=c.isSprite?.6:1; }); }
     for(const d of T.drops) d.warned=false;
     if(train) train.s=30;
     updateHUD(true);
@@ -1034,14 +1106,15 @@
     S.mode='count'; S.countT=3.2; S.auto=false; S.paused=false; lastCount=-1;
     SFX.music(true);
     showFace('normal');
-    if(k===0) hint('👆 손가락을 좌우로 밀어서 방향!<br>톡 치면 점프!',4.5);
+    hint('🕹️ 조이스틱으로 방향! ⬆️ 버튼으로 점프!<br>🎥 버튼으로 시점을 바꿔 봐요',4.5); joyHome();
   }
   let lastCount=-1;
   function finish(){
     S.mode='finish'; S.finishT=0;
     SFX.fanfare(); SFX.scream(false); flash(.5);
     say('도착!!','big','#ffb000');
-    confetti();
+    confetti(); skyPulse=1; fireworks=6;
+    setTimeout(()=>say('조시훈 사랑해 ❤️','big','#ff3d6e'),900);
   }
   function showResult(){
     const pct=S.stars/T.totalStars;
@@ -1050,7 +1123,7 @@
     SAVE.best[k]=Math.max(SAVE.best[k]||0,cr);
     if(SAVE.unlocked<k+2) SAVE.unlocked=Math.min(MAPS.length,k+2);
     save();
-    $('#rMap').textContent=MAPS[k].e+' '+MAPS[k].name;
+    $('#rMap').textContent=MAPS[k].e+' '+MAPS[k].name+' · 조시훈 사랑해 ❤️';
     $('#rTitle').textContent=['잘했어요!','멋져요!!','완벽해요!!!'][cr-1];
     $('#rCrowns').innerHTML=[0,1,2].map(i=>`<span class="${i<cr?'':'off'}" style="animation-delay:${.2+i*.25}s">👑</span>`).join('');
     $('#rStars').textContent=`${S.stars}/${T.totalStars}`; $('#rTricks').textContent=S.tricks; $('#rHits').textContent=S.hits;
@@ -1077,37 +1150,58 @@
   //  입력
   // ============================================================
   const keys={};
-  let ptr=null;
-  const app=$('#app');
+  const joy={x:0,y:0,id:null,cx:0,cy:0};
+  const app=$('#app'), joyZone=$('#joyZone'), joyBase=$('#joyBase'), joyKnob=$('#joyKnob'), jumpBtn=$('#jumpBtn');
+  const JOY_R=56;
+  function joyHome(){ const r=joyZone.getBoundingClientRect(); joy.cx=r.left+Math.max(100,r.width*.3); joy.cy=r.bottom-Math.max(110,r.height*.32);
+    joyBase.style.left=joy.cx+'px'; joyBase.style.top=joy.cy+'px'; joyKnob.style.transform='translate(0,0)'; }
+  joyZone.addEventListener('pointerdown',e=>{
+    SFX.init(); SFX.resume(); e.preventDefault();
+    if(joy.id!==null) return;
+    joy.id=e.pointerId; joy.cx=e.clientX; joy.cy=e.clientY;
+    joyBase.style.left=joy.cx+'px'; joyBase.style.top=joy.cy+'px'; joyBase.classList.add('on');
+    try{ joyZone.setPointerCapture(e.pointerId); }catch(_){}
+  });
+  joyZone.addEventListener('pointermove',e=>{
+    if(e.pointerId!==joy.id) return;
+    let dx=e.clientX-joy.cx, dy=e.clientY-joy.cy; const d=Math.hypot(dx,dy);
+    if(d>JOY_R){ dx*=JOY_R/d; dy*=JOY_R/d; }
+    joy.x=dx/JOY_R; joy.y=dy/JOY_R; joyKnob.style.transform=`translate(${dx}px,${dy}px)`;
+  });
+  const joyEnd=e=>{ if(e.pointerId!==joy.id) return; joy.id=null; joy.x=0; joy.y=0; joyBase.classList.remove('on'); joyHome(); };
+  joyZone.addEventListener('pointerup',joyEnd); joyZone.addEventListener('pointercancel',joyEnd); joyZone.addEventListener('lostpointercapture',joyEnd);
+  window.addEventListener('resize',()=>setTimeout(joyHome,50));
+  jumpBtn.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); SFX.init(); SFX.resume(); jumpBtn.classList.add('down'); jumpPress(); });
+  const jumpUp=()=>jumpBtn.classList.remove('down');
+  jumpBtn.addEventListener('pointerup',jumpUp); jumpBtn.addEventListener('pointercancel',jumpUp); jumpBtn.addEventListener('pointerleave',jumpUp);
+  // 빈 화면을 톡 쳐도 점프
   app.addEventListener('pointerdown',e=>{
     SFX.init(); SFX.resume();
-    if(e.target.closest('button,.panel')) return;
-    if(S.mode!=='play'&&S.mode!=='count') return;
-    ptr={id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp,tu:S.tu,moved:false};
+    if(e.target!==canvas) return;
+    if(S.mode==='play') jumpPress();
   });
-  window.addEventListener('pointermove',e=>{
-    if(!ptr||e.pointerId!==ptr.id) return;
-    const dx=e.clientX-ptr.x;
-    if(Math.abs(dx)>10||Math.abs(e.clientY-ptr.y)>10) ptr.moved=true;
-    const hw=at(S.s).hw-.6;
-    S.tu=clamp(ptr.tu+dx/(Math.min(window.innerWidth,700)*.38)*hw,-hw,hw);
-  });
-  const endPtr=e=>{
-    if(!ptr||e.pointerId!==ptr.id) return;
-    if(!ptr.moved&&e.timeStamp-ptr.t<500) jumpPress();
-    ptr=null;
-  };
-  window.addEventListener('pointerup',endPtr); window.addEventListener('pointercancel',endPtr);
   window.addEventListener('keydown',e=>{
     keys[e.code]=true; SFX.init(); SFX.resume();
-    if((e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW')&&!e.repeat){ jumpPress(); e.preventDefault(); }
+    if(e.code==='Space'&&!e.repeat){ jumpPress(); e.preventDefault(); }
+    if(e.code==='KeyC'&&!e.repeat) nextCam();
   });
   window.addEventListener('keyup',e=>{ keys[e.code]=false; });
+  // 시점
+  const CAMS=[{id:'back',name:'🎥 뒤에서'},{id:'near',name:'🎥 가까이'},{id:'first',name:'👀 1인칭 (우파루파 눈)'},{id:'sky',name:'🚁 하늘에서'},{id:'front',name:'😊 앞에서 (얼굴 보기)'}];
+  let camToastT=null;
+  function nextCam(){
+    SAVE.cam=((SAVE.cam||0)+1)%CAMS.length; save(); S.camInit=false; S.wasFront=false;
+    const el=$('#camToast'); el.textContent=CAMS[SAVE.cam].name; el.classList.add('show');
+    clearTimeout(camToastT); camToastT=setTimeout(()=>el.classList.remove('show'),1500);
+    SFX.wall();
+  }
+  $('#camBtn').onclick=nextCam;
   function jumpPress(){
     if(S.mode!=='play') return;
     if(!S.air&&!S.water){ S.vy=9; S.air=true; S.tricked=false; SFX.jump(); burst(player.root.position,0xffffff,8,1.5,2,6); }
     else if(S.water){ S.vy=Math.max(S.vy,6); }
     else if(S.air&&!S.tricked){ S.tricked=true; S.spinV=TAU/.55; SFX.trick(); S.tricks++; say('빙글~!','small','#a86bff'); tempFace('excited',.7); }
+    if(navigator.vibrate) try{ navigator.vibrate(12); }catch(_){}
   }
   function tempFace(n,t){ S.faceTmp=n; S.faceT=t; }
 
@@ -1119,8 +1213,13 @@
     const tr=at(S.s,TS);
     const hw=tr.hw-.6;
     // 조향
-    if(keys.ArrowLeft||keys.KeyA) S.tu-=11*dt;
-    if(keys.ArrowRight||keys.KeyD) S.tu+=11*dt;
+    let jx=joy.x, jy=joy.y;
+    if(keys.ArrowLeft||keys.KeyA) jx-=1; if(keys.ArrowRight||keys.KeyD) jx+=1;
+    if(keys.ArrowUp||keys.KeyW) jy-=1; if(keys.ArrowDown||keys.KeyS) jy+=1;
+    jx=clamp(jx,-1,1); jy=clamp(jy,-1,1);
+    if(Math.abs(jx)>.12) S.tu+=jx*12*dt;
+    S.pedal=S.mode==='play'?-jy:0;
+    const lab=S.air?(S.tricked?'슝~':'빙글'):(S.water?'위로':'점프'); if(lab!==S.lab){ S.lab=lab; $('#jumpLab').textContent=lab; }
     if(S.auto){ // 자동 운전 (타이틀 화면/점검용)
       let best=null; for(const st of T.stars){ if(st.taken||st.s<S.s+4) continue; if(st.s>S.s+30) break; best=st; break; }
       let tu=best?best.u:Math.sin(S.elapsed*.5)*1.5;
@@ -1139,7 +1238,8 @@
     const base=T.map.base;
     if(S.mode==='play'||S.mode==='title'){
       if(S.water) S.v=damp(S.v,17,1.2,dt);
-      else if(!S.air){ S.v+=-slope*G*.85*dt; S.v=damp(S.v,base+(S.boostT>0?14:0),S.v>base?.45:1.2,dt); }
+      else if(!S.air){ const ped=S.pedal>.2?S.pedal*8:(S.pedal<-.2?S.pedal*11:0);
+        S.v+=-slope*G*.85*dt; S.v=damp(S.v,base+ped+(S.boostT>0?14:0),S.v>base+ped?.45:1.2,dt); }
       S.v=clamp(S.v,8,58);
     } else if(S.mode==='count'){ S.v=0; }
     else if(S.mode==='finish'){ S.v=damp(S.v,0,1.4,dt); }
@@ -1205,10 +1305,15 @@
     showFace(face);
 
     S.splashCD-=dt;
-    // 물보라
+    // 물보라: 튜브 양옆으로 쏴아-
     if(!S.air&&!S.water&&S.v>10&&S.mode!=='count'){
-      const p=player.root.position;
-      if(Math.random()<dt*S.v*.9) spawnP(p.x+rnd(-.6,.6),p.y+.1,p.z+rnd(-.6,.6),rnd(-2,2),rnd(1.5,3.5),rnd(-2,2),.5,0xeaffff,10);
+      const p=player.root.position; at(S.s,_ta);
+      const fx=-Math.sin(_ta.th), fz=-Math.cos(_ta.th);
+      const n=Math.min(6,Math.floor(dt*S.v*2.2+Math.random()));
+      for(let q=0;q<n;q++){ const side=q%2?1:-1, sp=rnd(2,4)+S.v*.06;
+        spawnP(p.x+_ta.rx*side*.9-fx*.3,p.y+.15,p.z+_ta.rz*side*.9-fz*.3,_ta.rx*side*sp-fx*rnd(1,3),rnd(2,4.5),_ta.rz*side*sp-fz*rnd(1,3),rnd(.35,.6),0xf2feff,13); }
+      // 꼬리 물결
+      if(Math.random()<dt*14) spawnP(p.x-fx*1.1+rnd(-.3,.3),p.y+.08,p.z-fz*1.1+rnd(-.3,.3),-fx*2,rnd(.3,1),-fz*2,.6,0xd8faff,2);
     }
   }
   function rideYc(s){ return rideY(s,S.u); }
@@ -1216,12 +1321,34 @@
     const p=player.root.position;
     for(let n=0;n<50*k;n++){ const a=rnd(0,TAU),sp=rnd(1,4)*k; spawnP(p.x+Math.cos(a)*.6,p.y+.3,p.z+Math.sin(a)*.6,Math.cos(a)*sp,rnd(4,9)*Math.min(1.6,k),Math.sin(a)*sp,rnd(.6,1.1),0xe6ffff,16); }
   }
+  let fireworks=0, fwT=0;
+  function updateFireworks(dt){
+    if(fireworks<=0) return; fwT-=dt; if(fwT>0) return; fireworks--; fwT=.35;
+    const p=skyText.visible?player.root.position:player.root.position;
+    at(S.s,_ta); const fx=-Math.sin(_ta.th), fz=-Math.cos(_ta.th);
+    const cx=p.x+fx*rnd(14,26)+_ta.rx*rnd(-12,12), cy=p.y+rnd(10,18), cz=p.z+fz*rnd(14,26)+_ta.rz*rnd(-12,12);
+    const cols=[[0xff5f98,0xffffff],[0xffe14d,0xff9a3d],[0x6fd8ff,0xffffff],[0x8fffaa,0xffe14d],[0xb38cff,0xff8fc8]][Math.floor(rnd(0,5))];
+    for(let i=0;i<70;i++){ const a=rnd(0,TAU), e=Math.acos(rnd(-1,1)), sp=rnd(6,10); spawnP(cx,cy,cz,Math.sin(e)*Math.cos(a)*sp,Math.cos(e)*sp,Math.sin(e)*Math.sin(a)*sp,rnd(1,1.6),cols[i%2],4); }
+    SFX.splash(false);
+  }
   function confetti(){
     const p=player.root.position; const c=[0xff5f98,0xffd23f,0x4fc3ff,0x7fe07a,0xb38cff];
     for(let n=0;n<140;n++) spawnP(p.x+rnd(-4,4),p.y+rnd(4,7),p.z+rnd(-6,2),rnd(-5,5),rnd(2,8),rnd(-5,5),rnd(1.5,2.5),c[n%5],5);
   }
 
+  const comboEl=$('#combo'); let comboT=0;
   function updateItems(dt){
+    if(comboT>0){ comboT-=dt; if(comboT<=0) comboEl.classList.remove('show'); }
+    // 황금 링
+    for(const r of T.rings){
+      r.obj.rotation.z+=dt*1.5; r.glow.material.opacity=.5+.3*Math.sin(S.elapsed*5+r.s);
+      if(r.done){ r.t+=dt; const k=1+r.t*3; r.obj.scale.setScalar(k); r.obj.children.forEach(c=>{ if(c.material) c.material.opacity=Math.max(0,1-r.t*2); }); if(r.t>.5) r.obj.visible=false; continue; }
+      if(S.mode==='play'&&Math.abs(r.s-S.s)<1.6&&Math.abs(r.u-S.u)<1.9&&Math.abs(r.y-(S.y+.8))<2.1){
+        r.done=true; r.t=0; S.stars+=3; SFX.ring(); flash(.25); burst(r.obj.position,[0xffe14d,0xffffff,0xff9ad5],40,5,5,4);
+        say(['링 통과! +3','멋져!! +3','슈퍼 점프! +3'][Math.floor(Math.random()*3)],'','#ffb000'); tempFace('excited',1);
+        if(navigator.vibrate) try{ navigator.vibrate([20,30,20]); }catch(_){}
+      }
+    }
     // 별
     const sm=T.starMesh, bm=T.bigMesh;
     const ppos=player.root.position;
@@ -1230,7 +1357,8 @@
       if(st.taken){ if(st.pop>0){ st.pop-=dt; sc=Math.max(0,st.pop/.3)*1.25; } else sc=0; }
       else if(S.mode==='play' && Math.abs(st.s-S.s)<1.6 && Math.abs(st.u-S.u)<1.4 && Math.abs(st.y-(S.y+.8))<1.6){
         st.taken=true; st.pop=.3; S.stars+=st.big?5:1;
-        const now=S.elapsed; S.combo=now-S.lastStar<.6?Math.min(S.combo+1,12):0; S.lastStar=now;
+        const now=S.elapsed; S.combo=now-S.lastStar<.7?Math.min(S.combo+1,30):0; S.lastStar=now;
+        if(S.combo>=3){ comboEl.textContent=`콤보 x${S.combo+1}!`; comboEl.classList.add('show'); comboEl.style.transform=`scale(${1+Math.min(.6,S.combo*.04)})`; comboT=1.1; }
         if(st.big){ SFX.big(); say('무지개 별! +5','','#ff6fd0'); burst(st.wp,[0xff6fd0,0xffe14d,0x6fd8ff,0xffffff],30,4,5,4); }
         else { SFX.star(S.combo); burst(st.wp,[0xffe14d,0xffffff],10,2.5,3,4); }
         if(S.faceT<=0||S.faceTmp==='happy') tempFace('happy',.5);
@@ -1340,16 +1468,56 @@
   // ============================================================
   const camPos=new THREE.Vector3(), camLook=new THREE.Vector3(), camOff=new THREE.Vector3(), camLookOff=new THREE.Vector3();
   const _tc={};
+  let camRoll=0;
+  function applyRoll(dt,k){
+    at(S.s,_tc);
+    const want=(S.mode==='play'&&!S.air)?clamp(-_tc.k*S.v*S.v*.011-S.vu*.012,-.3,.3)*k:0;
+    camRoll=damp(camRoll,want,4,dt); camera.rotateZ(camRoll);
+  }
   function updateCamera(dt){
     const ppos=player.root.position;
+    const cm=(S.mode==='title'||S.mode==='finish'||S.mode==='count')?'back':CAMS[SAVE.cam||0].id;
+    player.axo.visible=cm!=='first';
     let back=7.8, up=3.1, lookA=7;
     const above=S.y-rideY(S.s,S.u);
+    // 1인칭: 우파루파 눈으로 본다
+    if(cm==='first'){
+      at(S.s,_tc);
+      const fx=-Math.sin(_tc.th), fz=-Math.cos(_tc.th);
+      const bob=S.air?0:Math.sin(S.elapsed*14)*.04*Math.min(1,S.v/20);
+      camPos.set(ppos.x+fx*.15, ppos.y+1.45+bob, ppos.z+fz*.15);
+      const la=at(S.s+14,_ta);
+      const ly=S.air?ppos.y+1.2+clamp(S.vy*.55,-14,4):(S.water?ppos.y+1.2:la.y+Math.max(profH(S.u,la.hw,la.R),la.wd)+1.1);
+      _v.set(la.x+la.rx*S.u*.9, ly, la.z+la.rz*S.u*.9);
+      if(!S.camInit){ camLook.copy(_v); S.camInit=true; }
+      camLook.x=damp(camLook.x,_v.x,12,dt); camLook.y=damp(camLook.y,_v.y,8,dt); camLook.z=damp(camLook.z,_v.z,12,dt);
+      camera.position.copy(camPos);
+      if(S.shake>0){ S.shake=Math.max(0,S.shake-dt); const a=S.shake*.35; camera.position.x+=rnd(-a,a); camera.position.y+=rnd(-a,a); }
+      camera.lookAt(camLook); applyRoll(dt,1.6);
+      finishCam(dt,S.s,10); return;
+    }
+    // 앞에서: 얼굴을 보면서 달린다
+    if(cm==='front'){
+      at(S.s+6.5,_tc);
+      let cy=Math.max(S.y,_tc.y)+2.0; if(_tc.type===2) cy=Math.min(cy,_tc.y+_tc.wh+_tc.hw*.5);
+      if(S.water&&!isNaN(_tc.W)) cy=Math.min(cy,_tc.W-.5);
+      const cu=clamp(S.u*.5,-2,2);
+      const tx=_tc.x+_tc.rx*cu, tz=_tc.z+_tc.rz*cu;
+      const minY=rideY(S.s+6.5,cu)+.9; if(cy<minY) cy=minY;
+      if(!S.camInit){ camPos.set(tx,cy,tz); camLook.copy(ppos); S.camInit=true; }
+      camPos.x=damp(camPos.x,tx,9,dt); camPos.y=damp(camPos.y,cy,9,dt); camPos.z=damp(camPos.z,tz,9,dt);
+      camLook.x=damp(camLook.x,ppos.x,14,dt); camLook.y=damp(camLook.y,ppos.y+.9,14,dt); camLook.z=damp(camLook.z,ppos.z,14,dt);
+      camera.position.copy(camPos); camera.lookAt(camLook);
+      finishCam(dt,S.s+6.5,-4); return;
+    }
+    if(cm==='near'){ back=4.6; up=2.0; lookA=8; }
+    if(cm==='sky'){ back=9; up=21; lookA=3; }
     if(S.screaming||(S.air&&above>6)){ back=8.5; up=3.2; lookA=1; }
     else if(S.water){ back=6.5; up=1.6; }
     if(S.mode==='finish'){ back=6; up=2.2; }
     if(S.mode==='count'){ back=6.4; up=2.2; lookA=4; }
     // 높은 곳에서 떨어질 땐 카메라가 앞쪽 아래로 돌아가 얼굴을 보여준다
-    S.frontCam=S.mode==='play'&&(S.screaming||(S.air&&above>7&&S.vy<-4));
+    S.frontCam=S.mode==='play'&&cm!=='sky'&&(S.screaming||(S.air&&above>7&&S.vy<-4));
     if(S.frontCam){
       // 우파루파 기준으로 앞쪽·옆·조금 아래에 카메라를 둔다 (떨어지는 속도에 끌려가지 않게)
       if(!S.wasFront){ camOff.copy(camPos).sub(ppos); camLookOff.copy(camLook).sub(ppos); }
@@ -1387,10 +1555,11 @@
     camera.position.copy(camPos);
     if(S.shake>0){ S.shake=Math.max(0,S.shake-dt); const a=S.shake*.6; camera.position.x+=rnd(-a,a); camera.position.y+=rnd(-a,a); }
     camera.lookAt(camLook);
+    applyRoll(dt,cm==='sky'?.4:1);
     finishCam(dt,cs);
   }
-  function finishCam(dt,cs){
-    const fov=clamp(62+(S.v-T.map.base)*.8+(S.boostT>0?6:0)+(S.screaming?8:0),58,84);
+  function finishCam(dt,cs,fovAdd){
+    const fov=clamp(62+(fovAdd||0)+(S.v-T.map.base)*.8+(S.boostT>0?6:0)+(S.screaming?8:0),56,90);
     if(Math.abs(camera.fov-damp(camera.fov,fov,3,dt))>.01){ camera.fov=damp(camera.fov,fov,3,dt); camera.updateProjectionMatrix(); }
     // 물속 카메라
     at(cs,_tc);
@@ -1410,6 +1579,13 @@
     else { ground.position.x=camera.position.x; ground.position.z=camera.position.z; }
     if(T.theme.sea){ sunDisc.position.set(camera.position.x-300,ground.position.y+60,camera.position.z-700); }
     sky.position.copy(camera.position);
+    { const p=player.root.position; sun.position.set(p.x+40,p.y+70,p.z+30); sun.target.position.copy(p); }
+    // 하늘 글씨는 늘 앞쪽 하늘에 떠 있다
+    { at(S.s,_ta); skyDir=lerp(skyDir,_ta.th,1-Math.exp(-dt*.6)); skyPulse=Math.max(0,skyPulse-dt*.4);
+      const d=560, fx=-Math.sin(skyDir), fz=-Math.cos(skyDir), k=1+skyPulse*.5+Math.sin(S.elapsed*1.2)*.03;
+      skyText.position.set(camera.position.x+fx*d, camera.position.y+250+Math.sin(S.elapsed*.7)*6, camera.position.z+fz*d);
+      skyText.scale.set(300*k,75*k,1); skyText.visible=!S.underCam;
+      skyHearts.forEach((h,i)=>{ const a=S.elapsed*.5+i/6*TAU; h.position.set(skyText.position.x+Math.cos(a)*170*k+(-fz)*0, skyText.position.y+Math.sin(a*1.3)*45, skyText.position.z+Math.sin(a)*20); h.visible=skyText.visible; }); }
     // 꽃잎
     if(ambPts){
       const a=ambPts.geometry.attributes.position.array;
@@ -1460,7 +1636,7 @@
       if(S.mode==='title' && S.s>=T.goalS) resetRun();
       updateItems(dt);
       updatePlayerModel(dt);
-      updateParticles(dt);
+      updateParticles(dt); updateFireworks(dt);
       if(S.mode==='play'||S.mode==='finish'||S.mode==='count') updateHUD();
       if(S.hintT>0){ S.hintT-=dt; if(S.hintT<=0) ui.hint.classList.remove('show'); }
     }
@@ -1480,5 +1656,5 @@
 
   window.__GAME__={S,MAPS,get T(){return T;},start:startMap,goTitle,rideY,at,
     warp(s){ S.s=s; S.y=rideY(s,S.u)+(arguments[1]||0); S.vy=0; S.air=!!arguments[1]; S.water=false; S.camInit=false; for(const d of T.drops) if(d.s<s) d.warned=true; },
-    set auto(v){S.auto=v;}, get face(){return player.face;}};
+    set auto(v){S.auto=v;}, get face(){return player.face;}, SAVE_CAM(k){ SAVE.cam=k; S.camInit=false; }};
 })();
