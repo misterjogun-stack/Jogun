@@ -1,0 +1,275 @@
+<title>펌 바이블 편집실</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Inter:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work — 원장님 혼자 처음부터 끝까지 보는 교정지
+   IDEA 앱과 같은 코발트·화이트 교정쇄: 장을 한 장씩 넘기며 블록마다 도장(좋아요 / 직접 고침 / 부탁)
+   PICTURE 맨 위 139칸 진행판 — 한 칸이 한 블록, 장별로 묶여 색이 찬다
+   COLOUR 흰 바탕, 먹 #111, 코발트 #1D4ED8, 직접 고침 초록 #047857, 부탁 주황 #C2410C
+   TYPE Noto Sans KR 800 제목 + 본문, 숫자 Inter
+   LAYOUT 위 제목·숫자·진행판, 장 탭이 붙어 다니고, 그 아래 한 줄 블록 카드 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1115);--panel:light-dark(#f6f8fc,#171a21);--ink:light-dark(#111,#eceef2);--sub:light-dark(#5b6472,#9aa3b2);--line:light-dark(#e3e6ec,#2a2f3a);--blue:light-dark(#1D4ED8,#6d93ff);--blue-soft:light-dark(#eef3ff,#1a2340);--ed:light-dark(#047857,#4ade9b);--ask:light-dark(#C2410C,#ff9a62);--mark:light-dark(rgba(29,78,216,.16),rgba(109,147,255,.28))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 'Noto Sans KR',-apple-system,'Apple SD Gothic Neo',sans-serif;word-break:keep-all;overflow-wrap:break-word;overflow-x:clip}
+.wrap{max-width:920px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header{padding-block:30px 18px}
+.top{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-end;justify-content:space-between}
+h1{margin:0;font-size:clamp(32px,6vw,44px);line-height:1.1;letter-spacing:-.03em;font-weight:800}
+.lead{margin:10px 0 0;color:var(--sub);font-size:15px;max-width:36em}
+.nums{display:flex;gap:18px;flex-wrap:wrap}
+.num b{display:block;font:800 28px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.num span{font-size:13px;color:var(--sub)}
+.num.ok b{color:var(--blue)}.num.ed b{color:var(--ed)}.num.ask b{color:var(--ask)}
+.board{display:flex;flex-wrap:wrap;gap:10px 14px;margin-top:20px}
+.grp{display:flex;flex-wrap:wrap;gap:2px;align-items:center}
+.grp em{font:700 12px Inter,sans-serif;font-style:normal;color:var(--sub);margin-right:4px}
+.grp button{width:11px;height:20px;border:0;padding:0;background:var(--line);cursor:pointer}
+.grp button.ok{background:var(--blue)}.grp button.edited{background:var(--ed)}.grp button.ask{background:var(--ask)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px;font-size:13px;color:var(--sub)}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
+.save{font-size:13px;color:var(--sub);min-height:1.4em;margin-top:6px}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-block:1px solid var(--line)}
+body::before{content:'';position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-block:10px;scrollbar-width:none}
+.tabs button{flex:0 0 auto;font:inherit;font-size:14px;font-weight:700;padding:7px 12px;min-height:40px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button small{font:700 11px Inter,sans-serif;color:var(--sub);margin-left:5px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs button[aria-pressed=true] small{color:var(--bg)}
+.tabs button.done small{color:var(--blue)}
+.chhead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin:26px 0 4px}
+.chhead h2{margin:0;font-size:26px;letter-spacing:-.02em}
+.chhead label{font-size:14px;color:var(--sub);display:flex;gap:6px;align-items:center;cursor:pointer}
+.chhead input{width:18px;height:18px}
+.howto{background:var(--panel);padding:12px 14px;font-size:14px;color:var(--sub);margin-top:10px}
+.howto b{color:var(--ink)}
+.card{border:1px solid var(--line);border-left:4px solid var(--line);padding:16px 18px;margin-top:12px;scroll-margin-top:80px}
+.card.ok{border-left-color:var(--blue)}.card.edited{border-left-color:var(--ed)}.card.ask{border-left-color:var(--ask)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:13px;color:var(--sub)}
+.tag{border:1px solid var(--line);padding:0 7px}
+.v3{background:var(--blue-soft);color:var(--blue);padding:0 7px;font-weight:700}
+.st{margin-left:auto;font-weight:700}
+.card.ok .st{color:var(--blue)}.card.edited .st{color:var(--ed)}.card.ask .st{color:var(--ask)}
+.body{margin-top:8px}
+.body h3{margin:4px 0 8px;font-size:19px;line-height:1.45;letter-spacing:-.02em}
+.body p{margin:0 0 12px}
+.body mark{background:linear-gradient(transparent 55%,var(--mark) 55%);color:inherit}
+.body ul{margin:0 0 12px;padding-left:20px}
+.body li{margin-bottom:6px}
+.body dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:0 0 12px}
+.body dt{font-weight:700;font-size:14px;color:var(--sub);padding-top:2px}
+.body dd{margin:0}
+.tblwrap{overflow-x:auto;margin:0 0 12px}
+.tblt{font-size:14px;font-weight:700;color:var(--blue);margin:4px 0 6px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+td{border-top:1px solid var(--line);padding:7px 8px;vertical-align:top}
+td:first-child{font-weight:700;white-space:nowrap;width:1%}
+.orig{margin-top:6px;font-size:14px}
+.orig summary{cursor:pointer;color:var(--sub)}
+.orig .body{background:var(--panel);padding:10px 12px;font-size:15px}
+.memo{background:#fff4ec;color:#7a2e0b;padding:8px 12px;margin-top:8px;font-size:15px;white-space:pre-wrap}
+:root[data-theme=dark] .memo{background:#33221a;color:#ffd2b8}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .memo{background:#33221a;color:#ffd2b8}}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.acts button{font:inherit;font-size:15px;font-weight:700;padding:8px 14px;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.acts button:hover{border-color:var(--ink)}
+.acts .on-ok{background:var(--blue);border-color:var(--blue);color:#fff}
+.acts .on-edited{background:var(--ed);border-color:var(--ed);color:#fff}
+.acts .on-ask{background:var(--ask);border-color:var(--ask);color:#fff}
+.acts .primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.acts .quiet{border-color:transparent;color:var(--sub)}
+textarea{display:block;width:100%;margin-top:10px;font:inherit;font-size:16px;line-height:1.7;padding:10px 12px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);min-height:120px;resize:vertical}
+.hint{font-size:13px;color:var(--sub);margin-top:6px}
+.qbox{background:var(--panel);padding:10px 14px;margin-top:10px}
+footer{padding-block:36px 48px;color:var(--sub);font-size:14px}
+@media(max-width:600px){.st{margin-left:0;width:100%}.body dl{grid-template-columns:minmax(0,1fr)}.body dt{padding-top:6px}}
+</style>
+
+<header class="wrap">
+  <div class="top">
+    <div>
+      <h1>펌 바이블 편집실</h1>
+      <p class="lead">앱의 글 전체를 블록 하나씩 보면서 정해 주세요. 그대로 두거나, 직접 고치거나, 저에게 고쳐 달라고 부탁하면 돼요. 정한 건 바로 저장되고, 제가 읽어서 다음 버전 앱에 반영해요.</p>
+    </div>
+    <div class="nums" id="nums"></div>
+  </div>
+  <div class="board" id="board" aria-label="블록별 진행"></div>
+  <div class="legend"><span><i style="background:var(--blue)"></i>그대로 좋아요</span><span><i style="background:var(--ed)"></i>직접 고침</span><span><i style="background:var(--ask)"></i>Claude에게 부탁</span><span><i style="background:var(--line)"></i>아직</span></div>
+  <div class="save" id="save" role="status" aria-live="polite"></div>
+</header>
+
+<nav><div class="wrap"><div class="tabs" id="tabs"></div></div></nav>
+
+<main class="wrap" id="main"><p class="howto">글을 불러오는 중이에요…</p></main>
+
+<footer class="wrap">한 번에 다 안 보셔도 돼요. 정한 건 저장돼 있으니 나눠서 보셔도 됩니다. 다 보셨거나 중간에 반영해 보고 싶으면 채팅에 "편집 반영해줘"라고 말해 주세요.</footer>
+
+<script>
+{
+const QUESTIONS = [
+ {id:"Q1",ch:"05",h:"연화 첫 확인은 보통 몇 분에 하시나요?",q:"앱이 '몇 분은 출발점, 답은 테스트'라고 하는데 출발점 숫자가 없어요. 건강모 / 일반손상 / 극손상별로 첫 확인 시간을 적어 주세요."},
+ {id:"Q2",ch:"08",h:"2제는 과수 기준인가요, 브롬산도 같나요?",q:"08장은 과수만 다뤄요. 과수 기준이라고 못 박을지, 브롬산이면 시간이 어떻게 달라지는지."},
+ {id:"Q3",ch:"표지",h:"부제를 좁힐까요, 공정을 늘릴까요?",q:"부제는 '아이롱펌 · 열펌 · 일반펌 실전 바이블'인데 처음부터 끝까지 나오는 공정은 아이롱펌뿐이에요. (가) 부제를 '아이롱펌 중심'으로 좁힌다 / (나) 열펌·일반펌 공정을 장으로 추가한다 — 어느 쪽인지, (나)라면 내용도."},
+ {id:"Q4",ch:"02",h:"염색·탈색과 펌, 순서와 간격은?",q:"같은 날 가능한지, 어느 걸 먼저 하는지, 며칠 띄우시는지."},
+ {id:"Q5",ch:"09",h:"다운펌은 몇 분 두고, 어떤 약을 쓰나요?",q:"방치 시간, 일반 크림 그대로인지 전용 약인지."},
+ {id:"Q6",ch:"04",h:"계기판 사진 — 1:5는 맑은 물, 1:10은 뽀얀 국물",q:"본문은 '많이 섞을수록 흐릿하고 맑아진다'인데, 물이 더 많은 1:10이 더 뽀얗게 나와요. 실제로 어떻게 보이나요?"},
+ {id:"Q7",ch:"02",h:"'손가락 한 개 폭 = 약 1cm'",q:"성인 손가락 폭은 대부분 1cm보다 넓어요. 원장님 검지를 자로 재면 몇 cm인가요?"},
+ {id:"Q8",ch:"06",h:"'직경 × 4 = 한 바퀴 길이'의 근거",q:"원둘레는 직경 × 3.14라서(20mm면 약 6.3cm) '박스 네 면' 설명은 계산과 안 맞아요. 8cm가 현장에서 맞는 숫자라면 '현장 경험값'으로 바꿀까요?"},
+ {id:"Q9",ch:"07",h:"바퀴 시작점 — 12시인가요, 9시인가요?",q:"시계 공식·요약표는 '덮개는 12시부터'인데 베이직 예시만 '시작점이 9시라면'이에요. 12시로 맞출까요?"}
+];
+const KIND = {head:"장 머리",sec:"본문",apply:"응용 박스",videos:"영상 자리",check:"체크리스트",hud:"계기판·도식",cheat:"요약 카드"};
+const ST = {ok:"그대로 좋아요",edited:"직접 고침",ask:"Claude에게 부탁"};
+let DATA = null, cur = "01", onlyTodo = false, coll = null, acoll = null;
+const edits = {}, answers = {}, open = {}, drafts = {};
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const inl = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<mark>$1</mark>");
+const note = (t) => { $("#save").textContent = t; };
+const stOf = (id) => (edits[id] && edits[id].status) || "";
+const textOf = (b) => (edits[b.id] && edits[b.id].text) || b.text;
+
+function renderText(t){
+  return String(t).split(/\n\s*\n/).map(chunk => {
+    let lines = chunk.split("\n").filter(l => l.trim() !== "");
+    if (!lines.length) return "";
+    let h = "";
+    if (lines[0].startsWith("## ")){ h += `<h3>${inl(lines[0].slice(3))}</h3>`; lines = lines.slice(1); if (!lines.length) return h; }
+    if (lines[0].startsWith("[표]")){
+      const title = lines[0].slice(3).trim(); let cap = "";
+      const rows = lines.slice(1).filter(l => { if (l.startsWith("메모:")){ cap = l.slice(3).trim(); return false; } return true; });
+      return h + `<div class="tblt">${inl(title)}</div>${cap?`<p class="hint">${inl(cap)}</p>`:""}<div class="tblwrap"><table>${rows.map(r => `<tr>${r.split(" | ").map(c => `<td>${inl(c)}</td>`).join("")}</tr>`).join("")}</table></div>`;
+    }
+    if (lines.every(l => l.startsWith("- "))) return h + `<ul>${lines.map(l => `<li>${inl(l.slice(2))}</li>`).join("")}</ul>`;
+    if (lines.every(l => l.includes(" | "))) return h + `<div class="tblwrap"><table>${lines.map(r => `<tr>${r.split(" | ").map(c => `<td>${inl(c)}</td>`).join("")}</tr>`).join("")}</table></div>`;
+    if (lines.every(l => /^[^:|]{1,16}: /.test(l))) return h + `<dl>${lines.map(l => { const i = l.indexOf(": "); return `<dt>${inl(l.slice(0,i))}</dt><dd>${inl(l.slice(i+2))}</dd>`; }).join("")}</dl>`;
+    return h + `<p>${lines.map(inl).join("<br>")}</p>`;
+  }).join("");
+}
+
+function blockHtml(b){
+  const s = stOf(b.id), e = edits[b.id] || {}, mode = open[b.id];
+  let h = `<article class="card ${s}" id="c-${b.id}"><div class="meta"><span class="tag">${KIND[b.kind]}</span>${(b.v3||[]).map(v => `<span class="v3">${esc(v)}</span>`).join("")}<span class="st">${s?esc(ST[s]):"아직"}</span></div>`;
+  if (mode === "edit"){
+    h += `<textarea id="t-${b.id}" data-id="${b.id}" data-f="text" rows="${Math.min(22, textOf(b).split("\n").length + 3)}">${esc(drafts["t-"+b.id] ?? textOf(b))}</textarea>
+      <p class="hint">## 는 소제목 · **글자** 는 형광펜 · 문단 사이는 빈 줄 · [표] 아래는 "왼쪽 | 오른쪽" 한 줄씩 · "- " 로 시작하면 목록</p>
+      <div class="acts"><button class="primary" data-a="saveEdit" data-id="${b.id}">고친 글 저장</button><button data-a="close" data-id="${b.id}">취소</button>${e.text?`<button class="quiet" data-a="revert" data-id="${b.id}">원래 글로 되돌리기</button>`:""}</div>`;
+  } else {
+    h += `<div class="body">${renderText(textOf(b))}</div>`;
+    if (e.text) h += `<details class="orig"><summary>원래 글(v3) 보기</summary><div class="body">${renderText(b.text)}</div></details>`;
+    if (e.memo && mode !== "ask") h += `<div class="memo">부탁: ${esc(e.memo)}</div>`;
+    if (mode === "ask"){
+      h += `<textarea id="m-${b.id}" data-id="${b.id}" data-f="memo" placeholder="예) 이 문단 더 짧게 / 비유를 하나 더 / 이 숫자 확인해서 고쳐줘">${esc(drafts["m-"+b.id] ?? e.memo ?? "")}</textarea>
+        <div class="acts"><button class="primary" data-a="saveAsk" data-id="${b.id}">부탁 저장</button><button data-a="close" data-id="${b.id}">취소</button></div>`;
+    } else {
+      h += `<div class="acts"><button class="${s==="ok"?"on-ok":""}" data-a="ok" data-id="${b.id}">그대로 좋아요</button><button class="${s==="edited"?"on-edited":""}" data-a="edit" data-id="${b.id}">직접 고치기</button><button class="${s==="ask"?"on-ask":""}" data-a="ask" data-id="${b.id}">Claude에게 부탁</button></div>`;
+    }
+  }
+  return h + "</article>";
+}
+
+function qHtml(q){
+  const a = answers[q.id] || {};
+  const s = a.status === "answered" ? "ok" : a.status === "later" ? "ask" : "";
+  return `<article class="card ${s}" id="c-${q.id}"><div class="meta"><span class="tag">${esc(q.ch)}장 관련</span><span class="st">${a.status==="answered"?"답함":a.status==="later"?"나중에":"아직"}</span></div>
+    <div class="body"><h3>${esc(q.h)}</h3></div><div class="qbox">${esc(q.q)}</div>
+    <textarea id="a-${q.id}" data-id="${q.id}" data-f="answer" placeholder="여기에 답을 적어 주세요">${esc(drafts["a-"+q.id] ?? a.answer ?? "")}</textarea>
+    <div class="acts"><button class="${a.status==="answered"?"on-ok":""}" data-a="answer" data-id="${q.id}">답 저장</button><button class="${a.status==="later"?"on-ask":""}" data-a="later" data-id="${q.id}">나중에</button></div></article>`;
+}
+
+function chBlocks(n){ return DATA.blocks.filter(b => b.ch === n); }
+function renderMain(){
+  let h = "";
+  if (cur === "Q"){
+    h += `<div class="chhead"><h2>원장님 답이 필요한 것</h2></div><p class="howto">경험값이 들어가야 해서 제가 채우지 않은 9가지예요. 아는 만큼만 적어 주셔도 돼요.</p>`;
+    h += QUESTIONS.map(qHtml).join("");
+  } else {
+    const ch = DATA.chapters.find(c => c.n === cur), list = chBlocks(cur);
+    const done = list.filter(b => stOf(b.id)).length;
+    h += `<div class="chhead"><h2>${cur==="요약"?"":esc(cur)+" "}${esc(ch.t)}</h2><label><input type="checkbox" id="todo" ${onlyTodo?"checked":""}>아직 안 본 것만 · ${done}/${list.length}</label></div>`;
+    if (cur === "01") h += `<p class="howto"><b>그대로 좋아요</b>는 지금 글 확정, <b>직접 고치기</b>는 그 자리에서 글을 바꿔 저장, <b>Claude에게 부탁</b>은 "더 짧게", "비유 하나 더"처럼 적어 두면 제가 고쳐요. 파란 표시는 지난번(v3)에 제가 바꾼 곳이에요.</p>`;
+    const shown = list.filter(b => !onlyTodo || !stOf(b.id) || open[b.id]);
+    h += shown.map(blockHtml).join("") || `<p class="howto">이 장은 다 보셨어요. 위 탭에서 다음 장으로 넘어가세요.</p>`;
+    const idx = DATA.chapters.findIndex(c => c.n === cur);
+    const next = DATA.chapters[idx+1];
+    h += `<div class="acts" style="margin-top:22px"><button class="primary" data-go="${next?next.n:"Q"}">다음: ${next?esc(next.t):"답이 필요한 것"} →</button></div>`;
+  }
+  $("#main").innerHTML = h;
+}
+function renderTop(){
+  const all = DATA.blocks, c = {done:0,ok:0,edited:0,ask:0};
+  all.forEach(b => { const s = stOf(b.id); if (s){ c.done++; c[s]++; } });
+  const qa = QUESTIONS.filter(q => (answers[q.id]||{}).status === "answered").length;
+  $("#nums").innerHTML = `<div class="num"><b>${c.done}/${all.length}</b><span>본 블록</span></div><div class="num ed"><b>${c.edited}</b><span>직접 고침</span></div><div class="num ask"><b>${c.ask}</b><span>부탁</span></div><div class="num ok"><b>${qa}/9</b><span>질문 답</span></div>`;
+  $("#board").innerHTML = DATA.chapters.map(ch => `<div class="grp"><em>${esc(ch.n)}</em>${chBlocks(ch.n).map(b => `<button class="${stOf(b.id)}" data-jump="${b.id}" data-ch="${esc(ch.n)}" aria-label="${esc(ch.n+" "+b.label)}" title="${esc(b.label)}"></button>`).join("")}</div>`).join("");
+  $("#tabs").innerHTML = DATA.chapters.map(ch => { const l = chBlocks(ch.n), d = l.filter(b => stOf(b.id)).length; return `<button data-tab="${esc(ch.n)}" aria-pressed="${cur===ch.n}" class="${d===l.length?"done":""}">${ch.n==="요약"?"요약표":esc(ch.n)}<small>${d}/${l.length}</small></button>`; }).join("") + `<button data-tab="Q" aria-pressed="${cur==="Q"}">질문<small>${qa}/9</small></button>`;
+}
+function render(){ renderTop(); renderMain(); }
+
+function keepDrafts(){ document.querySelectorAll("textarea[id]").forEach(t => { drafts[t.id] = t.value; }); }
+document.addEventListener("input", (e) => { if (e.target.tagName === "TEXTAREA") drafts[e.target.id] = e.target.value; });
+document.addEventListener("change", (e) => { if (e.target.id === "todo"){ onlyTodo = e.target.checked; renderMain(); } });
+
+async function put(colRef, store, id, body){
+  const prev = store[id]; store[id] = body; render();
+  if (!colRef){ try{ localStorage.setItem("permEdit", JSON.stringify({edits, answers})); }catch(e){} note("이 브라우저에만 저장됐어요 (claude.ai에서 열면 저에게도 전달돼요)."); return true; }
+  note("저장 중…");
+  try { await colRef.doc(id).set(body); note("저장됐어요 · " + new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})); return true; }
+  catch(e){ if (prev === undefined) delete store[id]; else store[id] = prev; render(); note(e && e.code === "invalid_argument" ? "이 화면은 보기 전용이라 저장할 수 없어요." : "저장이 안 됐어요. 잠시 뒤 다시 눌러 주세요."); return false; }
+}
+const now = () => new Date().toISOString();
+function blk(id){ return DATA.blocks.find(b => b.id === id); }
+
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest("button"); if (!btn) return;
+  if (btn.dataset.tab || btn.dataset.go){ keepDrafts(); cur = btn.dataset.tab || btn.dataset.go; render(); window.scrollTo({top: document.querySelector("nav").offsetTop, behavior:"smooth"}); return; }
+  if (btn.dataset.jump){ keepDrafts(); cur = btn.dataset.ch; onlyTodo = false; render(); const el = document.getElementById("c-"+btn.dataset.jump); el && el.scrollIntoView({behavior:"smooth",block:"start"}); return; }
+  const a = btn.dataset.a, id = btn.dataset.id; if (!a) return;
+  keepDrafts();
+  const e0 = edits[id] || {}, base = {label: blk(id) ? blk(id).label : "", ch: blk(id) ? blk(id).ch : ""};
+  if (a === "edit" || a === "ask"){ open[id] = a; renderMain(); const t = document.getElementById((a==="edit"?"t-":"m-")+id); t && t.focus(); return; }
+  if (a === "close"){ delete open[id]; delete drafts["t-"+id]; delete drafts["m-"+id]; renderMain(); return; }
+  if (a === "ok"){ const body = {...base, status:"ok", at:now()}; if (e0.text) body.text = e0.text; await put(coll, edits, id, body); return; }
+  if (a === "saveEdit"){
+    const t = (drafts["t-"+id] ?? "").replace(/\s+$/,"");
+    if (t === blk(id).text){ delete open[id]; await put(coll, edits, id, {...base, status:"ok", at:now()}); return; }
+    if (!t.trim()){ note("글이 비어 있어요. 이 블록을 빼고 싶으면 'Claude에게 부탁'에 적어 주세요."); return; }
+    if (await put(coll, edits, id, {...base, status:"edited", text:t, original:blk(id).text, at:now()})){ delete open[id]; delete drafts["t-"+id]; renderMain(); } return;
+  }
+  if (a === "revert"){ if (await put(coll, edits, id, {...base, status:"ok", at:now()})){ delete open[id]; delete drafts["t-"+id]; renderMain(); } return; }
+  if (a === "saveAsk"){
+    const m = (drafts["m-"+id] ?? "").trim(); if (!m){ note("무엇을 고쳐 달라는지 적어 주세요."); return; }
+    const body = {...base, status:"ask", memo:m, at:now()}; if (e0.text) body.text = e0.text;
+    if (await put(coll, edits, id, body)){ delete open[id]; delete drafts["m-"+id]; renderMain(); } return;
+  }
+  if (a === "answer" || a === "later"){
+    const v = (drafts["a-"+id] ?? (answers[id]||{}).answer ?? "").trim();
+    if (a === "answer" && !v){ note("답을 먼저 적어 주세요."); return; }
+    const q = QUESTIONS.find(x => x.id === id);
+    if (await put(acoll, answers, id, {status: a === "answer" ? "answered" : "later", answer: v, question: q.h, at: now()})) delete drafts["a-"+id];
+  }
+});
+
+function watch(colRef, store){
+  return colRef.onSnapshot((snap) => {
+    let changed = false;
+    snap.docs.forEach(d => { const v = d.data(); if (v && JSON.stringify(store[d.id]) !== JSON.stringify(v)){ store[d.id] = v; changed = true; } });
+    if (changed){ keepDrafts(); const f = document.activeElement, fid = f && f.tagName === "TEXTAREA" ? f.id : null; render(); if (fid){ const t = document.getElementById(fid); t && t.focus(); } }
+  }, () => note("저장된 내용을 불러오지 못했어요."));
+}
+
+(async () => {
+  try { DATA = await (await fetch("content.json")).json(); }
+  catch(e){ $("#main").innerHTML = '<p class="howto">글을 불러오지 못했어요. 새로고침해 주세요.</p>'; return; }
+  try { const l = JSON.parse(localStorage.getItem("permEdit") || "{}"); Object.assign(edits, l.edits || {}); Object.assign(answers, l.answers || {}); } catch(e){}
+  render(); note("저장된 내용을 불러오는 중…");
+  let db = null;
+  try { db = await window.claude?.use?.("db"); } catch(e){}
+  if (!db){ note("저장 기능을 쓸 수 없는 화면이에요. 정한 건 이 브라우저에만 남아요."); return; }
+  coll = db.collection("edits"); acoll = db.collection("answers");
+  const timer = setTimeout(() => note("저장된 내용을 아직 못 불러왔어요. 연결되면 자동으로 채워져요."), 10000);
+  watch(coll, edits); watch(acoll, answers);
+  coll.get().then(() => { clearTimeout(timer); if ($("#save").textContent.startsWith("저장된 내용을 불러오는")) note(""); }).catch(() => {});
+})();
+}
+</script>
