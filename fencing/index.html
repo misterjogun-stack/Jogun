@@ -266,6 +266,11 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
       <button type="button" data-v="hard">상급<small>거리 싸움 · 심리전</small></button>
     </div>
 
+    <div class="label">경기장</div>
+    <div class="seg" data-key="look" style="grid-template-columns:1fr 1fr">
+      <button type="button" data-v="cinema">시네마틱<small>어두운 배경 · 칼끝 궤적</small></button>
+      <button type="button" data-v="arena">관중석<small>관중 · 배너 · 대형 스크린</small></button>
+    </div>
     <div class="label">조작 방식</div>
     <div class="seg" data-key="ctrl" style="grid-template-columns:1fr 1fr">
       <button type="button" data-v="easy">간편 (추천)<small>라인 자동 · 버튼 5개 · 한 걸음 자동</small></button>
@@ -391,7 +396,7 @@ const isTouch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches)
    설정 (브라우저에 저장)
    ===================================================================== */
 const SKEY = 'engarde3d.settings.v1';
-const settings = { fx: true, replay: true, ctrl: 'easy', mode: 'cpu', weapon: 'epee', diff: 'normal', touchSize: 'm', btnHeight: 'mid', bgm: true, sfx: true };
+const settings = { look: 'cinema', fx: true, replay: true, ctrl: 'easy', mode: 'cpu', weapon: 'epee', diff: 'normal', touchSize: 'm', btnHeight: 'mid', bgm: true, sfx: true };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (_) {}
 function saveSettings() { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (_) {} }
 let bestStreak = 0;
@@ -422,7 +427,7 @@ const WEAPONS = {
            valid: n => n === 'torso' || n === 'head' || n.includes('arm'), off: () => false },
 };
 let WEAPON = settings.weapon in WEAPONS ? settings.weapon : 'epee';
-let simClock = 0;
+let simClock = 0, fxClock = 0;   // fxClock: 효과(칼끝 궤적)용 시계, 슬로모션·리플레이에서 느려짐
 
 /* =====================================================================
    렌더러 / 씬
@@ -494,23 +499,27 @@ const FONT = '"Oswald","Arial Narrow",system-ui,sans-serif';
 
 const pisteTex = canvasTex(4096, 432, (g, W, H) => {
   const len = 17, ppm = W / len, X = x => (x + len / 2) * ppm;
+  // 경기 구역: 파란 바탕 / 경고 구역(마지막 2m): 밝은 파랑에 사선 / 런오프: 밝은 회백색
+  g.fillStyle = '#e9eef5'; g.fillRect(0, 0, W, H);
   const gr = g.createLinearGradient(0, 0, 0, H);
-  gr.addColorStop(0, '#76808d'); gr.addColorStop(0.5, '#98a1ac'); gr.addColorStop(1, '#76808d');
-  g.fillStyle = gr; g.fillRect(0, 0, W, H);
-  for (let i = 0; i < 2200; i++) {
+  gr.addColorStop(0, '#1f5fb8'); gr.addColorStop(0.5, '#2a72cf'); gr.addColorStop(1, '#1f5fb8');
+  g.fillStyle = gr; g.fillRect(X(-7), 0, X(7) - X(-7), H);
+  for (const [a, b] of [[-7, -5], [5, 7]]) {
+    g.fillStyle = '#8fb6e6'; g.fillRect(X(a), 0, X(b) - X(a), H);
+    g.save(); g.beginPath(); g.rect(X(a), 0, X(b) - X(a), H); g.clip();
+    g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 16;
+    for (let x = X(a) - H; x < X(b) + H; x += 46) { g.beginPath(); g.moveTo(x, H); g.lineTo(x + H, 0); g.stroke(); }
+    g.restore();
+  }
+  for (let i = 0; i < 1600; i++) {   // 은은한 표면 결
     const v = Math.random() < 0.5 ? 255 : 0;
-    g.fillStyle = `rgba(${v},${v},${v},${Math.random() * 0.06})`;
+    g.fillStyle = `rgba(${v},${v},${v},${Math.random() * 0.04})`;
     g.fillRect(Math.random() * W, Math.random() * H, 60 + Math.random() * 900, 1 + Math.random() * 1.4);
   }
-  g.fillStyle = 'rgba(255,96,40,0.28)';
-  g.fillRect(X(-7), 0, X(-5) - X(-7), H); g.fillRect(X(5), 0, X(7) - X(5), H);
-  g.fillStyle = 'rgba(10,16,26,0.5)';
-  g.fillRect(0, 0, X(-7), H); g.fillRect(X(7), 0, W - X(7), H);
-  g.fillStyle = 'rgba(255,255,255,0.95)';
+  g.fillStyle = 'rgba(255,255,255,0.97)';
   const line = (x, w = 0.05) => g.fillRect(X(x) - w * ppm / 2, 0, w * ppm, H);
   line(0); line(-2); line(2); line(-7, 0.07); line(7, 0.07);
-  g.fillRect(0, 0, W, 9); g.fillRect(0, H - 9, W, 9);
-  for (let x = -8; x <= 8; x++) { g.fillRect(X(x) - 3, 9, 6, 22); g.fillRect(X(x) - 3, H - 31, 6, 22); }
+  g.fillRect(0, 0, W, 10); g.fillRect(0, H - 10, W, 10);
 });
 
 const maskTex = canvasTex(64, 64, (g, W, H) => {
@@ -601,8 +610,8 @@ boardTex.anisotropy = 4;
    ===================================================================== */
 const mats = {
   floor: new THREE.MeshStandardMaterial({ color: 0x1b2230, roughness: 0.32, metalness: 0.5 }),
-  podium: new THREE.MeshStandardMaterial({ color: 0x1f2a3c, roughness: 0.35, metalness: 0.55 }),
-  piste: new THREE.MeshStandardMaterial({ map: pisteTex, metalness: 0.65, roughness: 0.36 }),
+  podium: new THREE.MeshStandardMaterial({ color: 0xc5ceda, roughness: 0.55, metalness: 0.15 }),
+  piste: new THREE.MeshStandardMaterial({ map: pisteTex, metalness: 0.25, roughness: 0.42 }),
   pisteSide: new THREE.MeshStandardMaterial({ color: 0x4a525e, metalness: 0.8, roughness: 0.35 }),
   led: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.7, 2.0) }),
   tier: new THREE.MeshStandardMaterial({ color: 0x1d2330, roughness: 0.9 }),
@@ -626,6 +635,7 @@ function buildArena() {
   for (const x of [10, -10]) box(0.022, 0.022, 3.4, mats.led, x, ph, 0);
   const piste = new THREE.Mesh(new THREE.BoxGeometry(17, 0.03, 1.8), [mats.pisteSide, mats.pisteSide, mats.piste, mats.pisteSide, mats.pisteSide, mats.pisteSide]);
   piste.position.y = PY - 0.015; piste.receiveShadow = true; scene.add(piste);
+  const mark = scene.children.length;
   const lb = new THREE.Mesh(new THREE.PlaneGeometry(18, 0.75), mats.ledBoard); lb.position.set(0, 0.42, -3.9); scene.add(lb);
   box(18.2, 0.85, 0.12, mats.machine, 0, 0.42, -3.97);
 
@@ -714,16 +724,24 @@ function buildArena() {
     for (let ix = 0; ix < 14; ix++) for (let iz = 0; iz < 7; iz++) { dm.makeTranslation(-19.5 + ix * 3, 15.95, -12 + iz * 3.6); dots.setMatrixAt(di++, dm); }
     scene.add(dots);
   }
-  return { flashB: br, flashAttr: fg.getAttribute('aB') };
+  const deco = new THREE.Group(); deco.add(...scene.children.slice(mark)); scene.add(deco);
+  // 시네마틱 배경: 멀리 떠 있는 작은 파란 불빛
+  const N2 = 110, bp = new Float32Array(N2 * 3);
+  for (let i = 0; i < N2; i++) { const a = rand(-Math.PI * 0.95, Math.PI * 0.95) - Math.PI / 2, r = rand(14, 26); bp[i * 3] = Math.cos(a) * r * 1.25; bp[i * 3 + 1] = rand(0.7, 3.8); bp[i * 3 + 2] = Math.sin(a) * r; }
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(bp, 3));
+  const bokeh = new THREE.Points(bg, new THREE.PointsMaterial({ color: new THREE.Color(0.45, 0.65, 2.4), size: 0.16, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }));
+  scene.add(bokeh);
+  return { flashB: br, flashAttr: fg.getAttribute('aB'), deco, bokeh };
 }
 const arena = buildArena();
 
 /* ---------- 조명 (밝게) ---------- */
-scene.add(new THREE.HemisphereLight(0x8aa2c8, 0x262a33, 1.25));
+const hemi = new THREE.HemisphereLight(0x8aa2c8, 0x262a33, 1.25); scene.add(hemi);
 const rim = new THREE.DirectionalLight(0x9db8ff, 1.0); rim.position.set(-2, 6, -9); scene.add(rim);
 const fill = new THREE.DirectionalLight(0xfff0de, 0.85); fill.position.set(4, 6, 9); scene.add(fill);
 const house = new THREE.DirectionalLight(0xdde6ff, 0.5); house.position.set(0, 12, 2); scene.add(house);
 
+const beamMats = [];
 function addSpot(x, z, intensity, shadow) {
   const sp = new THREE.SpotLight(0xfff3e4, intensity, 32, 0.4, 0.55, 2);
   sp.position.set(x, 10.3, z); sp.target.position.set(x, PY, 0);
@@ -737,12 +755,14 @@ function addSpot(x, z, intensity, shadow) {
   lens.rotation.x = Math.PI / 2; lens.position.set(x, 10.32, z); scene.add(lens);
   const h = 10.3 - PY;
   const geo = new THREE.CylinderGeometry(0.3, 3.9, h, 48, 1, true); geo.translate(0, -h / 2, 0);
+  beamMats.push(null);
   const mat = new THREE.ShaderMaterial({
     uniforms: { uC: { value: new THREE.Color(1, 0.94, 0.84) }, uO: { value: 0.07 }, uH: { value: h } },
     vertexShader: 'varying float vH; varying vec3 vN; varying vec3 vV; uniform float uH; void main(){ vH=-position.y/uH; vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }',
     fragmentShader: 'varying float vH; varying vec3 vN; varying vec3 vV; uniform vec3 uC; uniform float uO; void main(){ float f=pow(abs(dot(vN,vV)),2.2); float a=uO*f*(1.0-vH*0.7)*smoothstep(0.0,0.05,vH)*smoothstep(1.0,0.86,vH); gl_FragColor=vec4(uC*a,a); }',
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
   });
+  beamMats[beamMats.length - 1] = mat;
   const beam = new THREE.Mesh(geo, mat); beam.position.set(x, 10.3, z); beam.renderOrder = 5; scene.add(beam);
 }
 addSpot(-2.7, 0.5, 520, true);
@@ -755,7 +775,7 @@ const dust = (() => {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
   const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff0dd, size: 0.022, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
   scene.add(pts);
-  return { update(dt) { const a = g.getAttribute('position'); for (let i = 0; i < N; i++) { let y = a.getY(i) + v[i] * dt * 0.4; if (y > 9.5) y = PY + 0.3; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(y * 1.7 + i) * 0.002); } a.needsUpdate = true; } };
+  return { pts, update(dt) { const a = g.getAttribute('position'); for (let i = 0; i < N; i++) { let y = a.getY(i) + v[i] * dt * 0.4; if (y > 9.5) y = PY + 0.3; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(y * 1.7 + i) * 0.002); } a.needsUpdate = true; } };
 })();
 
 /* ---------- 전자 심판기 ---------- */
@@ -778,8 +798,8 @@ const machine = (() => {
   const lamps = { pC: mkLamp(-0.45, 0xff1a1a, 0.48), pW: mkLamp(-0.88, 0xffffff, 0.22), aC: mkLamp(0.45, 0x18ff5a, 0.48), aW: mkLamp(0.88, 0xffffff, 0.22) };
   for (const sx of [-1, 1]) {
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 2.0), mats.board);
-    scr.position.set(sx * 13.5, 4.6, 0); scr.rotation.y = -sx * Math.PI / 2; scene.add(scr);
-    box(0.2, 2.2, 6.6, mats.machine, sx * 13.62, 4.6, 0);
+    scr.position.set(sx * 13.5, 4.6, 0); scr.rotation.y = -sx * Math.PI / 2; arena.deco.add(scr);
+    box(0.2, 2.2, 6.6, mats.machine, sx * 13.62, 4.6, 0, arena.deco);
   }
   return lamps;
 })();
@@ -1087,8 +1107,8 @@ function makeBladeLines() {
     return l;
   };
   const outer = mk(0x070a10, 5.5, 0.6, 6), inner = mk(0xf4f8ff, 2.4, 1, 7);
-  const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(4.5, 4.2, 3.6), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  dot.scale.setScalar(0.07); dot.renderOrder = 8; scene.add(dot);
+  const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(1.6, 1.55, 1.45), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  dot.scale.setScalar(0.05); dot.renderOrder = 8; scene.add(dot);
   const arr = new Array(24).fill(0), v = new V3(), d = new V3();
   return {
     update(points) {
@@ -1101,6 +1121,33 @@ function makeBladeLines() {
     }
   };
 }
+/* 칼끝 빛 궤적: 칼끝이 지나간 길을 선수 색 빛줄기로 잠시 남긴다 */
+function makeTipTrail(hex) {
+  const N = 56, pos = new Array(N * 3).fill(0), col = new Array(N * 3).fill(0);
+  const m = new LineMaterial({ linewidth: 3.4, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  m.resolution.set(innerWidth, innerHeight); lineMats.push(m);
+  const g = new LineGeometry(); g.setPositions(pos); g.setColors(col);
+  const line = new Line2(g, m); line.frustumCulled = false; line.renderOrder = 9; scene.add(line);
+  const base = new THREE.Color(hex), ring = Array.from({ length: N }, () => ({ p: new V3(), t: -99, s: 0 }));
+  let head = 0, count = 0;
+  return {
+    update(tip, now) {
+      const last = ring[(head + N - 1) % N];
+      if (!count || last.p.distanceToSquared(tip) > 0.00004) {
+        const v = count ? last.p.distanceTo(tip) / Math.max(1e-3, now - last.t) : 0;   // 빠르게 지나간 곳만 빛나게
+        ring[head].p.copy(tip); ring[head].t = now; ring[head].s = clamp((v - 1.2) / 3, 0, 1); head = (head + 1) % N; count = Math.min(N, count + 1);
+      }
+      for (let i = 0; i < N; i++) {
+        const e = ring[(head - 1 - Math.min(i, count - 1) + N * 2) % N];
+        const age = now - e.t, f = Math.pow(Math.max(0, 1 - age / 0.85), 1.6) * (i < count ? 2.6 * e.s : 0);
+        pos[i * 3] = e.p.x; pos[i * 3 + 1] = e.p.y; pos[i * 3 + 2] = e.p.z;
+        col[i * 3] = base.r * f; col[i * 3 + 1] = base.g * f; col[i * 3 + 2] = base.b * f;
+      }
+      g.setPositions(pos); g.setColors(col);
+    },
+    reset() { count = 0; }
+  };
+}
 /* 칼 잔상: 칼날 바깥쪽이 지나간 자리를 잠깐 남긴다 */
 function makeTrail(tint) {
   const N = 12, pos = new Float32Array(N * 6), col = new Float32Array(N * 6), idx = [];
@@ -1108,7 +1155,7 @@ function makeTrail(tint) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx);
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-  m.frustumCulled = false; scene.add(m);
+  m.frustumCulled = false; m.visible = false; scene.add(m);
   const hb = Array.from({ length: N }, () => new V3()), ht = Array.from({ length: N }, () => new V3());
   const c = new THREE.Color(tint).lerp(new THREE.Color(1, 1, 1), 0.65);
   let str = 0, init = false;
@@ -1244,6 +1291,7 @@ class Fencer {
     this.tip = new V3(); this.prevTip = new V3(); this.bladeBase = new V3(); this.cutA = new V3();
     this.trail = makeTrail(color);
     this.bladeLines = makeBladeLines(); this.bladePts = Array.from({ length: 8 }, () => new V3());
+    this.tipTrail = makeTipTrail(dir > 0 ? new THREE.Color(1.0, 0.16, 0.22) : new THREE.Color(0.18, 1.0, 0.45)); this.prevBd = new V3(1, 0, 0);
     this.assist = false;
     this.caps = ['torso', 'head', 'thighR', 'shinR', 'thighL', 'shinL', 'uarmR', 'farmR', 'uarmL', 'farmL', 'footF', 'footB']
       .map(n => ({ name: n, a: new V3(), b: new V3(), r: 0.06 }));
@@ -1429,8 +1477,8 @@ class Fencer {
     for (let i = 0; i < n; i++) {
       const bendT = this.contact && (this.state === 'lunge' || this.state === 'fleche') ? (WEAPONS[WEAPON].cut ? 0.25 : 0.62) : 0;
       this.bendV += (220 * (bendT - this.bend) - 20 * this.bendV) * h; this.bend += this.bendV * h;
-      this.vibV += (-1500 * this.vib - 7 * this.vibV) * h; this.vib += this.vibV * h;
-      this.wobV += (-1100 * this.wob - 8 * this.wobV) * h; this.wob += this.wobV * h;
+      this.vibV += (-700 * this.vib - 6 * this.vibV) * h; this.vib += this.vibV * h;
+      this.wobV += (-650 * this.wob - 6 * this.wobV) * h; this.wob += this.wobV * h;
       this.defYawV += (150 * (this.defYawT - this.defYaw) - 12 * this.defYawV) * h; this.defYaw += this.defYawV * h;
       this.defPitchV += (150 * (this.defPitchT - this.defPitch) - 12 * this.defPitchV) * h; this.defPitch += this.defPitchV * h;
       this.flinchV += (-90 * this.flinch - 11 * this.flinchV) * h; this.flinch += this.flinchV * h;
@@ -1512,6 +1560,7 @@ class Fencer {
     const yv = t0.copy(UP).addScaledVector(bd, -UP.dot(bd)).normalize();
     const zv = ax.crossVectors(bd, yv);
     _m.makeBasis(bd, yv, zv); S.group.quaternion.setFromRotationMatrix(_m);
+    { const c = _whip.crossVectors(this.prevBd, bd); this.vibV -= c.dot(zv) * 55; this.wobV += c.dot(yv) * 55; this.prevBd.copy(bd); }
     const b = (this.bend + this.vib) / NSEG, w = this.wob / NSEG;
     for (const j of S.joints) j.rotation.set(0, w, b);
     S.group.updateMatrixWorld(true);
@@ -1520,6 +1569,7 @@ class Fencer {
     { const P = this.bladePts; S.group.getWorldPosition(P[0]); for (let i = 0; i < NSEG; i++) S.joints[i].getWorldPosition(P[i + 1]); P[7].copy(this.tip); this.bladeLines.update(P); }
     this.cutA.lerpVectors(this.bladeBase, this.tip, 0.35);
     if (this.tipInit) { this.prevTip.copy(this.tip); this.tipInit = false; }
+    this.tipTrail.update(this.tip, fxClock);
     this.updateWire();
   }
   updateWire() {
@@ -1547,7 +1597,7 @@ class Fencer {
     return c;
   }
 }
-const _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _whip = new V3();
 
 const player = new Fencer(1, 0xd62828, 'KOR');
 const foe = new Fencer(-1, 0x16a34a, 'CPU');
@@ -2099,7 +2149,7 @@ function setFade(on) { netEmit('fade', [on ? 1 : 0]); $('fade').classList.toggle
 function schedule(list) { game.seq = list.map(([t, fn]) => ({ t, fn })); game.seqT = 0; }
 function showMsg(main, sub = '', cls = '', dur = 1.1) { netEmit('msg', [main, sub, cls, dur]); $('msgMain').textContent = main; $('msgSub').textContent = sub; $('msg').className = 'show ' + cls; game.msgT = dur; }
 function placeEnGarde() {
-  player.reset(-(2 + FF)); foe.reset(2 + FF);
+  player.reset(-(2 + FF)); foe.reset(2 + FF); player.tipTrail.reset(); foe.tipTrail.reset();
   ctrlA.reset(); ctrlB.reset(); humans[1].reset(); humans[2].reset();
   setLamp('p', null); setLamp('a', null);
 }
@@ -2617,6 +2667,7 @@ let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   const rdt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+  if (!game.paused) fxClock += rdt * (game.phase === 'replay' ? 0.42 : game.timeScale);
   if (net.live && net.role === 'guest') guestStep(rdt);
   else if (!game.paused) step(rdt);
   updateCamera(game.paused ? 0 : rdt);
@@ -2696,6 +2747,16 @@ function updateHudLive() {
 /* =====================================================================
    메뉴 UI
    ===================================================================== */
+function applyLook() {
+  const cin = settings.look !== 'arena';
+  arena.deco.visible = !cin; arena.bokeh.visible = cin;
+  scene.background.set(cin ? 0x010206 : 0x111a29); scene.fog.color.set(cin ? 0x010206 : 0x111a29); scene.fog.density = cin ? 0.045 : 0.02;
+  hemi.intensity = cin ? 0.5 : 1.25; mats.floor.color.set(cin ? 0x020306 : 0x1b2230);
+  rim.intensity = cin ? 1.5 : 1.0;
+  mats.floor.metalness = cin ? 0.0 : 0.5; mats.floor.roughness = cin ? 1 : 0.32; mats.floor.needsUpdate = true;
+  beamMats.forEach(m => { m.uniforms.uO.value = cin ? 0.035 : 0.07; });
+  dust.pts.visible = !cin;
+}
 function refreshMenu() {
   document.querySelectorAll('.seg[data-key]').forEach(seg => {
     const k = seg.dataset.key;
@@ -2706,7 +2767,7 @@ function refreshMenu() {
   const sum = [settings.mode === 'cpu' ? AI_PRESETS[settings.diff].name : null, settings.ctrl === 'easy' ? '간편 조작' : '상세 조작', '터치 ' + { s: '작게', m: '보통', l: '크게' }[settings.touchSize], settings.bgm ? 'BGM 켜짐' : 'BGM 꺼짐', settings.sfx ? '효과음 켜짐' : '효과음 꺼짐'].filter(Boolean);
   $('setSum').textContent = sum.join(' · ');
   $('tBgm').setAttribute('aria-pressed', String(settings.bgm)); $('tFx').setAttribute('aria-pressed', String(settings.fx)); $('tReplay').setAttribute('aria-pressed', String(settings.replay)); $('tSfx').setAttribute('aria-pressed', String(settings.sfx));
-  applyTouchPrefs();
+  applyTouchPrefs(); applyLook();
 }
 document.querySelectorAll('.seg[data-key] button').forEach(b => b.addEventListener('click', () => {
   const k = b.parentElement.dataset.key; settings[k] = b.dataset.v; saveSettings(); sfx.init(); sfx.ui(); refreshMenu();
