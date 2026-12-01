@@ -15,7 +15,7 @@
   --glass:rgba(14,22,36,.7); --glass2:rgba(20,30,48,.82); --line:rgba(255,255,255,.16);
   --text:#f0f4fa; --muted:#a3b0c4; --accent:#62b0ff;
   --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
-  --uBase:58px; --u:min(var(--uBase), calc((100vw - 64px) / 6.3)); --lift:40px;
+  --u:58px; --lz:107px; --lift:40px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#0b1220;color:var(--text);
@@ -82,7 +82,10 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .pad.l{left:calc(12px + env(safe-area-inset-left,0px))}
 .pad.r{right:calc(12px + env(safe-area-inset-right,0px))}
 .pad.move{grid-template-columns:repeat(2,calc(var(--u)*1.3));grid-auto-rows:var(--u)}
-.pad.act{grid-template-columns:repeat(3,calc(var(--u)*.98));grid-template-rows:calc(var(--u)*.74) calc(var(--u)*1.95);align-items:end}
+.pad.act{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.pad.act .row3,.pad.act .row2{display:flex;gap:8px;align-items:flex-end}
+.pad.act .row3 .tb{width:calc(var(--u)*.98);height:calc(var(--u)*.74);flex:0 0 auto}
+.pad.act .row2 .tb.parry{width:calc(var(--u)*1.05);height:calc(var(--u)*1.45);flex:0 0 auto}
 .pad.duo{grid-template-columns:repeat(3,var(--u));grid-auto-rows:var(--u)}
 .tb{border:1px solid rgba(255,255,255,.24);background:rgba(18,26,42,.68);border-radius:calc(var(--u)*.26);font-weight:700;
   font-size:calc(var(--u)*.235);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.1;padding:0;
@@ -94,8 +97,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .tb.sm{font-size:calc(var(--u)*.2)}
 .tb.parry{background:rgba(34,70,124,.62)}
 .tb.lunge{background:radial-gradient(circle at 40% 35%,rgba(255,130,90,.62),rgba(160,36,24,.66));border-color:rgba(255,170,140,.65)}
-.tb.lunge.big{grid-column:2/4;width:calc(var(--u)*1.95);height:calc(var(--u)*1.95);border-radius:50%;justify-self:end;font-size:calc(var(--u)*.3)}
-.pad.act .tb.parry{height:calc(var(--u)*1.45)}
+.tb.lunge.big{width:var(--lz);height:var(--lz);min-width:var(--lz);max-width:var(--lz);flex:0 0 var(--lz);aspect-ratio:1/1;border-radius:50%;font-size:calc(var(--u)*.3)}
 .tb.lunge.on{background:radial-gradient(circle at 40% 35%,rgba(255,180,130,.9),rgba(210,56,36,.85))}
 .tb.parry.on{background:rgba(98,176,255,.62)}
 .tb.rip{animation:pulse .5s ease-in-out infinite alternate}
@@ -201,9 +203,9 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
     </button>
   </div>
   <div id="lines">
-    <span><i id="lineLabelL" style="font-style:normal">내 가드</i> <b id="lineL">상단</b></span>
+    <span><i id="lineLabelL" style="font-style:normal">내 라인</i> <b id="lineL">상단</b></span>
     <span id="distTag">원거리</span>
-    <span><i id="lineLabelR" style="font-style:normal">상대 가드</i> <b id="lineR">상단</b></span>
+    <span><i id="lineLabelR" style="font-style:normal">상대 라인</i> <b id="lineR">상단</b></span>
   </div>
   <div id="msg"><div id="msgMain"></div><div id="msgSub"></div></div>
   <div id="keys"></div>
@@ -264,22 +266,22 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
     <div class="ctrls">
       <div class="p1">
         <h4>RED · P1</h4>
-        <kbd>A</kbd><kbd>D</kbd> 스텝 &nbsp; <kbd>W</kbd><kbd>S</kbd> 상단/하단<br>
+        <kbd>A</kbd><kbd>D</kbd> 스텝 &nbsp; <kbd>W</kbd><kbd>S</kbd> 상단/하단 라인<br>
         <kbd>E</kbd> 찌르기 &nbsp; <kbd>Q</kbd> 패리<br>
-        <kbd>F</kbd> 페인트 &nbsp; <kbd>R</kbd> 플레쉬(돌진)<br>
+        <kbd>F</kbd> 페인트 &nbsp; <kbd>R</kbd> 플레슈(돌진) · 사브르는 플런지<br>
         <kbd>C</kbd> 백스텝 (뒤로 두 번도 가능)<br>
         <span class="alt">1P일 때 <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> · <kbd>Space</kbd> 찌르기 · <kbd>Shift</kbd> 패리도 가능</span>
       </div>
       <div class="p2">
         <h4>GREEN · P2</h4>
-        <kbd>J</kbd><kbd>L</kbd> 스텝 &nbsp; <kbd>I</kbd><kbd>K</kbd> 상단/하단<br>
+        <kbd>J</kbd><kbd>L</kbd> 스텝 &nbsp; <kbd>I</kbd><kbd>K</kbd> 상단/하단 라인<br>
         <kbd>O</kbd> 찌르기 &nbsp; <kbd>U</kbd> 패리<br>
-        <kbd>;</kbd> 페인트 &nbsp; <kbd>'</kbd> 플레쉬(돌진)<br>
+        <kbd>;</kbd> 페인트 &nbsp; <kbd>'</kbd> 플레슈(돌진)<br>
         <kbd>,</kbd> 백스텝 (뒤로 두 번도 가능)<br>
         <span class="alt"><kbd>V</kbd> 카메라 시점 전환 · <kbd>Esc</kbd> 일시정지</span>
       </div>
     </div>
-    <p class="rules">페인트로 상대 패리를 유도하면 상대가 휘청이며 빈틈이 생깁니다. 플레쉬는 빠른 돌진 공격이지만 빗나가면 큰 후딜. 백스텝은 상대 찌르기를 피하는 회피기. 상대와 같은 라인으로 타이밍 패리 → 리포스트. 사브르는 머리·몸통·팔 유효에 베기도 됩니다. 플뢰레는 몸통만 유효(흰 램프는 무효)이고, 둘 다 찔렀을 때는 먼저 공격을 시작한 쪽(우선권)이 점수를 얻습니다. 에페는 0.05초 안 동시타면 둘 다 득점. Esc 일시정지</p>
+    <p class="rules">페인트로 상대 패리를 유도하면 상대가 휘청이며 빈틈이 생깁니다. 플레슈는 빠른 돌진 공격이지만 빗나가면 큰 후딜(사브르는 규정상 플레슈가 금지라 뛰어드는 플런지로 바뀝니다). 백스텝은 상대 찌르기를 피하는 회피기. 상대와 같은 라인으로 타이밍 패리 → 리포스트. 사브르는 머리·몸통·팔 유효에 베기도 됩니다. 플뢰레는 몸통만 유효(흰 램프는 무효)이고, 둘 다 찔렀을 때는 먼저 공격을 시작한 쪽(우선권)이 점수를 얻습니다. 에페는 0.05초 안 동시타면 둘 다 득점. Esc 일시정지</p>
   </div>
 </div>
 
@@ -1182,8 +1184,13 @@ class Fencer {
         const k = (t - W) / R, c = k * 2.2;
         ext = 0.62 + 0.38 * smooth(k * 4); lp = 0.4; l2 = 0.28;
         const ramp = smooth(k * 4);
-        ff = 0.26 * Math.sin(TAU * c) * ramp; bf = (0.5 + 0.32 * Math.sin(TAU * c + Math.PI)) * ramp;
-        fl = Math.max(0, Math.sin(TAU * c)) * 0.13 * ramp; bl = Math.max(0, Math.sin(TAU * c + Math.PI)) * 0.13 * ramp;
+        if (WEAPON === 'sabre') {   // 플런지: 다리를 교차하지 않고 뛰어드는 런지
+          lp = 0.85; l2 = 0.12; ff = 0.5 * ramp; bf = 0.22 * ramp;
+          fl = Math.sin(Math.PI * clamp(k * 1.2, 0, 1)) * 0.16; bl = Math.sin(Math.PI * clamp(k * 1.2, 0, 1)) * 0.1;
+        } else {
+          ff = 0.26 * Math.sin(TAU * c) * ramp; bf = (0.5 + 0.32 * Math.sin(TAU * c + Math.PI)) * ramp;
+          fl = Math.max(0, Math.sin(TAU * c)) * 0.13 * ramp; bl = Math.max(0, Math.sin(TAU * c + Math.PI)) * 0.13 * ramp;
+        }
         if (!this.whooshed) { this.whooshed = true; sfx.whoosh(1.6); }
         if (!this.contact && !this.flStop) {
           const v = FL_DIST / (R * 0.9) * clamp(k / 0.12, 0, 1);
@@ -1193,7 +1200,7 @@ class Fencer {
         this.rFF = ff; this.rBF = bf;
       } else if (t < W + R + FL_REC) {
         const k = (t - W - R) / FL_REC, f = 1 - smooth(k);
-        ext = f; lp = 0.4 * f; l2 = 0.28 * f; ff = (this.rFF || 0) * f; bf = (this.rBF || 0) * f;
+        ext = f; lp = (WEAPON === 'sabre' ? 0.85 : 0.4) * f; l2 = (WEAPON === 'sabre' ? 0.12 : 0.28) * f; ff = (this.rFF || 0) * f; bf = (this.rBF || 0) * f;
         if (!this.landed) { this.landed = true; sfx.stomp(); }
         if (!this.recNoted && !this.contact) { this.recNoted = true; this.vulnId++; }
       } else { this.state = 'guard'; this.t = 0; this.contact = false; }
@@ -1552,25 +1559,31 @@ addEventListener('contextmenu', e => e.preventDefault());
 /* ---------- 터치 패드 ---------- */
 const TOUCH_SIZE = { s: 48, m: 58, l: 70 }, BTN_LIFT = { low: 4, mid: 40, high: 96 };
 function applyTouchPrefs() {
-  document.documentElement.style.setProperty('--uBase', (TOUCH_SIZE[settings.touchSize] || 58) + 'px');
-  document.documentElement.style.setProperty('--lift', (BTN_LIFT[settings.btnHeight] ?? 40) + 'px');
+  // 화면 폭에 맞춰 버튼 단위를 px로 직접 계산 (두 패드가 절대 겹치지 않게)
+  const base = TOUCH_SIZE[settings.touchSize] || 58, W = innerWidth;
+  const fit = settings.mode === '2p' ? (W - 64) / 6 : (W - 60) / 5.6;
+  const u = Math.max(40, Math.min(base, fit));
+  const st = document.documentElement.style;
+  st.setProperty('--u', u.toFixed(1) + 'px');
+  st.setProperty('--lz', (u * 1.85).toFixed(1) + 'px');
+  st.setProperty('--lift', (BTN_LIFT[settings.btnHeight] ?? 40) + 'px');
 }
 function tb(p, act, label, sub, cls = '') { return `<button type="button" class="tb ${cls}" data-p="${p}" data-act="${act}">${label}${sub ? `<small>${sub}</small>` : ''}</button>`; }
 function buildTouch() {
-  const T = $('touch');
+  const T = $('touch'); applyTouchPrefs();
   if (settings.mode === '2p') {
     T.innerHTML =
-      `<div class="pad l duo"><span class="tag2">P1</span>${tb(1, 'high', '▲', '상단', 'sm')}${tb(1, 'feint', '페인트', '', 'sm')}${tb(1, 'fleche', '플레쉬', '', 'sm')}` +
+      `<div class="pad l duo"><span class="tag2">P1</span>${tb(1, 'high', '▲', '상단', 'sm')}${tb(1, 'feint', '페인트', '', 'sm')}${tb(1, 'fleche', flecheName(), '', 'sm')}` +
       `${tb(1, 'back', '◀', '뒤로')}${tb(1, 'fwd', '▶', '앞으로')}${tb(1, 'parry', '패리', '', 'parry')}` +
       `${tb(1, 'low', '▼', '하단', 'sm')}${tb(1, 'lunge', '찌르기', '', 'lunge s2')}</div>` +
-      `<div class="pad r duo"><span class="tag2">P2</span>${tb(2, 'fleche', '플레쉬', '', 'sm')}${tb(2, 'feint', '페인트', '', 'sm')}${tb(2, 'high', '▲', '상단', 'sm')}` +
+      `<div class="pad r duo"><span class="tag2">P2</span>${tb(2, 'fleche', flecheName(), '', 'sm')}${tb(2, 'feint', '페인트', '', 'sm')}${tb(2, 'high', '▲', '상단', 'sm')}` +
       `${tb(2, 'parry', '패리', '', 'parry')}${tb(2, 'fwd', '◀', '앞으로')}${tb(2, 'back', '▶', '뒤로')}` +
       `${tb(2, 'lunge', '찌르기', '', 'lunge s2')}${tb(2, 'low', '▼', '하단', 'sm')}</div>`;
   } else {
     T.innerHTML =
-      `<div class="pad l move">${tb(1, 'high', '▲ 상단 가드', '', 's2')}${tb(1, 'back', '◀', '뒤로')}${tb(1, 'fwd', '▶', '앞으로')}${tb(1, 'low', '▼ 하단 가드', '', 's2')}</div>` +
-      `<div class="pad r act">${tb(1, 'feint', '페인트', '', 'sm')}${tb(1, 'fleche', '플레쉬', '', 'sm')}${tb(1, 'backstep', '백스텝', '', 'sm')}` +
-      `${tb(1, 'parry', '패리', '막기', 'parry')}${tb(1, 'lunge', '찌르기', '런지', 'lunge big')}</div>`;
+      `<div class="pad l move">${tb(1, 'high', '▲ 상단 라인', '', 's2')}${tb(1, 'back', '◀', '뒤로')}${tb(1, 'fwd', '▶', '앞으로')}${tb(1, 'low', '▼ 하단 라인', '', 's2')}</div>` +
+      `<div class="pad r act"><div class="row3">${tb(1, 'feint', '페인트', '', 'sm')}${tb(1, 'fleche', flecheName(), '', 'sm')}${tb(1, 'backstep', '백스텝', '', 'sm')}</div>` +
+      `<div class="row2">${tb(1, 'parry', '패리', '막기', 'parry')}${tb(1, 'lunge', '찌르기', '런지', 'lunge big')}</div></div>`;
   }
   for (const k of Object.keys(hudCache)) if (/^(rip|ln)/.test(k)) delete hudCache[k];
   T.querySelectorAll('.tb').forEach(btn => {
@@ -1583,10 +1596,15 @@ function buildTouch() {
   requestAnimationFrame(placeMsgAbovePads);
 }
 function placeMsgAbovePads() {
-  if (!document.body.classList.contains('touchui')) { $('msg').style.bottom = ''; return; }
+  const msg = $('msg');
+  if (innerHeight > innerWidth * 1.1 && !$('hud').classList.contains('hidden')) {   // 세로 화면: 경기장 위 빈 공간
+    msg.style.top = ($('lines').getBoundingClientRect().bottom + 22) + 'px'; msg.style.bottom = 'auto'; return;
+  }
+  msg.style.top = '';
+  if (!document.body.classList.contains('touchui')) { msg.style.bottom = ''; return; }
   let top = innerHeight;
   $('touch').querySelectorAll('.pad').forEach(p => { top = Math.min(top, p.getBoundingClientRect().top); });
-  $('msg').style.bottom = Math.max(64, innerHeight - top + 16) + 'px';
+  msg.style.bottom = Math.max(64, innerHeight - top + 16) + 'px';
 }
 function enableTouchUI() {
   if (document.body.classList.contains('touchui')) return;
@@ -1640,6 +1658,7 @@ const game = {
 let ctrlA = new AIController(player, AI_PRESETS.demo), ctrlB = new AIController(foe, AI_PRESETS.demo);
 player.reset(-(2 + FF) - 0.4); foe.reset(2 + FF + 0.4);
 
+const flecheName = () => WEAPON === 'sabre' ? '플런지' : '플레슈';
 const nameOf = s => settings.mode === '2p' ? (s === 'p' ? 'P1' : 'P2') : (s === 'p' ? '나' : '상대');
 function schedule(list) { game.seq = list.map(([t, fn]) => ({ t, fn })); game.seqT = 0; }
 function showMsg(main, sub = '', cls = '', dur = 1.1) { $('msgMain').textContent = main; $('msgSub').textContent = sub; $('msg').className = 'show ' + cls; game.msgT = dur; }
@@ -1651,7 +1670,7 @@ function placeEnGarde() {
 function engardeSequence(first) {
   game.phase = 'engarde';
   schedule([
-    [first ? 0.3 : 0.15, () => { showMsg('EN GARDE', '앙 가르드', 'blue', 0.9); say('En garde'); }],
+    [first ? 0.3 : 0.15, () => { showMsg('EN GARDE', '앙가르드', 'blue', 0.9); say('En garde'); }],
     [1.05, () => { showMsg('PRÊTS ?', '준비', 'blue', 0.8); say('Prêts ?'); }],
     [1.85, () => { showMsg('ALLEZ !', '시작', 'amber', 0.7); say('Allez !'); sfx.tick(); }],
     [1.95, () => { game.phase = 'fight'; }],
@@ -1663,13 +1682,13 @@ function applyNames() {
   $('nameL').textContent = two ? 'P1' : '나'; $('tagL').textContent = two ? 'RED' : 'KOR';
   $('nameR').textContent = two ? 'P2' : '상대';
   $('tagR').textContent = two ? 'GREEN' : 'CPU · ' + (m === 'streak' ? ctrlB.P.name : AI_PRESETS[settings.diff].name);
-  $('lineLabelL').textContent = two ? 'P1 가드' : '내 가드'; $('lineLabelR').textContent = two ? 'P2 가드' : '상대 가드';
+  $('lineLabelL').textContent = two ? 'P1 라인' : '내 라인'; $('lineLabelR').textContent = two ? 'P2 라인' : '상대 라인';
   player.setCode(two ? 'P1' : 'KOR'); foe.setCode(two ? 'P2' : 'CPU');
   boardState.ln = two ? 'P1' : 'KOR'; boardState.rn = two ? 'P2' : m === 'streak' ? 'LV ' + (game.streak + 1) : 'CPU';
   boardState.sub = W.name + '  ·  ' + game.target + ' TOUCHES';
   $('keys').innerHTML = two
-    ? 'P1 <kbd>A</kbd><kbd>D</kbd> <kbd>W</kbd><kbd>S</kbd> <kbd>E</kbd>찌르기 <kbd>Q</kbd>패리 <kbd>F</kbd>페인트 <kbd>R</kbd>플레쉬 <kbd>C</kbd>백스텝 · P2 <kbd>J</kbd><kbd>L</kbd> <kbd>I</kbd><kbd>K</kbd> <kbd>O</kbd> <kbd>U</kbd> <kbd>;</kbd> <kbd>\'</kbd> <kbd>,</kbd> · <kbd>V</kbd>카메라 <kbd>Esc</kbd>'
-    : '<kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> 스텝 · <kbd>W</kbd><kbd>S</kbd>/<kbd>↑</kbd><kbd>↓</kbd> 상·하단 · <kbd>E</kbd>/<kbd>Space</kbd> 찌르기 · <kbd>Q</kbd>/<kbd>Shift</kbd> 패리 · <kbd>F</kbd> 페인트 · <kbd>R</kbd> 플레쉬 · <kbd>C</kbd> 백스텝 · <kbd>V</kbd> 카메라 · <kbd>Esc</kbd>';
+    ? 'P1 <kbd>A</kbd><kbd>D</kbd> <kbd>W</kbd><kbd>S</kbd> <kbd>E</kbd>찌르기 <kbd>Q</kbd>패리 <kbd>F</kbd>페인트 <kbd>R</kbd>' + flecheName() + ' <kbd>C</kbd>백스텝 · P2 <kbd>J</kbd><kbd>L</kbd> <kbd>I</kbd><kbd>K</kbd> <kbd>O</kbd> <kbd>U</kbd> <kbd>;</kbd> <kbd>\'</kbd> <kbd>,</kbd> · <kbd>V</kbd>카메라 <kbd>Esc</kbd>'
+    : '<kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> 스텝 · <kbd>W</kbd><kbd>S</kbd>/<kbd>↑</kbd><kbd>↓</kbd> 상·하단 · <kbd>E</kbd>/<kbd>Space</kbd> 찌르기 · <kbd>Q</kbd>/<kbd>Shift</kbd> 패리 · <kbd>F</kbd> 페인트 · <kbd>R</kbd> ' + flecheName() + ' · <kbd>C</kbd> 백스텝 · <kbd>V</kbd> 카메라 · <kbd>Esc</kbd>';
 }
 function startBout(continueStreak = false) {
   sfx.init();
@@ -1686,7 +1705,8 @@ function startBout(continueStreak = false) {
   $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('pause').classList.add('hidden');
   $('hud').classList.remove('hidden');
   buildTouch();
-  if (isTouch) enableTouchUI(); else placeMsgAbovePads();
+  if (isTouch) enableTouchUI();
+  placeMsgAbovePads();
   cam.pos.set(0, PY + 2.6, 12);
   placeEnGarde(); syncBoard(); engardeSequence(true);
   if (m === 'streak' && continueStreak) showMsg('LV ' + (game.streak + 1), game.streak + '연승 중 · 다음 상대는 더 강합니다', 'amber', 1.0);
@@ -1744,7 +1764,7 @@ function resolveTouch() {
   const W = WEAPONS[WEAPON], hp = L.h.p, ha = L.h.a;
   setLamp('p', hp ? (hp.valid ? 'c' : 'w') : null); setLamp('a', ha ? (ha.valid ? 'c' : 'w') : null);
   sfx.beep();
-  let gp = 0, ga = 0, main = 'TOUCHÉ !', sub = '', cls = '';
+  let gp = 0, ga = 0, main = 'TOUCHE !', sub = '', cls = '';
   const who = s => settings.mode === '2p' ? nameOf(s) + ' 득점' : s === 'p' ? '나의 득점' : '상대 득점';
   if (!W.priority) {
     if (hp && ha) {
@@ -1766,7 +1786,7 @@ function resolveTouch() {
   if ((gp || ga) && !(gp && ga)) {
     const s = gp ? 'p' : 'a', h = gp ? hp : ha;
     cls = gp ? 'red' : 'green';
-    sub += (h.rip ? '리포스트! ' : h.kind === 'fleche' ? '플레쉬! ' : '') + who(s) + ' · ' + (PART_KO[h.part] || '유효');
+    sub += (h.rip ? '리포스트! ' : h.kind === 'fleche' ? flecheName() + '! ' : '') + who(s) + ' · ' + (PART_KO[h.part] || '유효');
     if (gp && h.rip) game.stats.ripostes++;
     if (gp && h.kind === 'fleche') game.stats.fleches++;
   }
@@ -1824,7 +1844,7 @@ function endBout(w, why = '') {
   $('againBtn').textContent = again;
   $('againBtn').dataset.cont = m === 'streak' && w === 'p' ? '1' : '';
   const nm = m === '2p' ? 'P1 ' : '';
-  $('stats').innerHTML = `<div>${nm}패리 성공<b>${S.parries}</b></div><div>${nm}리포스트 득점<b>${S.ripostes}</b></div><div>${nm}페인트 성공(휘청)<b>${S.baits}</b></div><div>${WEAPON === 'epee' ? '동시타' : nm + '플레쉬 득점'}<b>${WEAPON === 'epee' ? S.doubles : S.fleches}</b></div>`;
+  $('stats').innerHTML = `<div>${nm}패리 성공<b>${S.parries}</b></div><div>${nm}리포스트 득점<b>${S.ripostes}</b></div><div>${nm}페인트 성공(휘청)<b>${S.baits}</b></div><div>${WEAPON === 'epee' ? '동시타' : nm + flecheName() + ' 득점'}<b>${WEAPON === 'epee' ? S.doubles : S.fleches}</b></div>`;
   if (w === 'p' || m === '2p') { sfx.cheer(1.3); triggerFlashes(60); }
   setTimeout(() => { if (game.phase === 'over') $('over').classList.remove('hidden'); }, 1300);
 }
@@ -1973,7 +1993,7 @@ $('menuBtn').addEventListener('click', toMenu);
 $('againBtn').addEventListener('click', () => startBout($('againBtn').dataset.cont === '1'));
 $('overMenuBtn').addEventListener('click', toMenu);
 addEventListener('pointerdown', () => sfx.init(), { passive: true });
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); placeMsgAbovePads(); });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); applyTouchPrefs(); placeMsgAbovePads(); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { redrawTex(boardTex); redrawTex(ledTex); });
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
 
