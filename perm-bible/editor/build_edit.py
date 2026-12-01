@@ -23,7 +23,8 @@ rep("  function openStep(i, push) {\n",
     "    if (current >= 0) renderStep(current);\n"
     "    else if (current === -2) { el('cheatBody').innerHTML = renderCheat(); cheatBuilt = true; }\n"
     "    else cheatBuilt = false;\n"
-    "  };\n\n"
+    "  };\n"
+    "  window.__permHome = function () { buildHome(); cheatBuilt = false; };\n\n"
     "  function openStep(i, push) {\n", "다시 그리기 고리")
 
 # 3) 아티팩트 페이지 형식: 문서 껍데기 벗기기 + 글꼴

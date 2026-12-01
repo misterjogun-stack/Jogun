@@ -10,6 +10,12 @@
 .ed-ask>.ed-pill{background:#C2410C;border-color:#C2410C;color:#fff}
 .ed-edited{outline:2px solid rgba(4,120,87,.45);outline-offset:6px}
 .ed-ask{outline:2px dashed rgba(194,65,12,.6);outline-offset:6px}
+[contenteditable=true]{cursor:text;-webkit-user-select:text;user-select:text}
+[contenteditable=true]:hover{background-color:rgba(29,78,216,.035)}
+[contenteditable=true]:focus{outline:2px solid #1D4ED8;outline-offset:5px;background-color:rgba(29,78,216,.04)}
+.ed-pill[contenteditable=false]{-webkit-user-select:none;user-select:none}
+#edToast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:460;background:#047857;color:#fff;font:700 13px var(--sans);padding:8px 14px;pointer-events:none;opacity:0;transition:opacity .25s}
+#edToast.on{opacity:1}
 .ed-flash{animation:edFlash 1.2s ease}
 @keyframes edFlash{0%{background-color:rgba(4,120,87,.14)}100%{background-color:transparent}}
 body.ed-clean .ed-pill{display:none}
@@ -51,10 +57,11 @@ body.ed-clean .ed-tap{cursor:auto}
 </style>
 
 <div id="edBar" role="region" aria-label="편집 모드">
-  <div class="eb-t"><b>편집 모드</b><span id="edCount">불러오는 중…</span></div>
+  <div class="eb-t"><b>글을 누르면 바로 고쳐져요</b><span id="edCount">불러오는 중…</span></div>
   <button type="button" id="edQBtn">질문 9</button>
-  <button type="button" id="edCleanBtn" aria-pressed="false">표시 끄기</button>
+  <button type="button" id="edCleanBtn" aria-pressed="false">읽기만</button>
 </div>
+<div id="edToast" role="status" aria-live="polite"></div>
 <div id="edShade" hidden></div>
 <div id="edSheet" hidden><div class="eds" id="edsBody" role="dialog" aria-modal="true" aria-label="블록 고치기"></div></div>
 
@@ -123,13 +130,90 @@ body.ed-clean .ed-tap{cursor:auto}
     var k = id.match(/^cheat-(\d\d)$/);
     if (k) { var card = ch.cards.filter(function (x) { return x.n === k[1]; })[0]; if (card) parseCard(card, t); }
   }
-  function applyAll() {
+  function applyAll(noRender) {
     var st = JSON.parse(JSON.stringify(PRISTINE.steps)), ch = JSON.parse(JSON.stringify(PRISTINE.cheat));
     Object.keys(edits).forEach(function (id) { var e = edits[id]; if (e && e.text) { try { applyOne(st, ch, id, e.text); } catch (x) {} } });
     STEPS.length = 0; st.forEach(function (x) { STEPS.push(x); });
     Object.keys(CHEAT).forEach(function (k) { delete CHEAT[k]; }); Object.keys(ch).forEach(function (k) { CHEAT[k] = ch[k]; });
-    if (window.__permRerender) window.__permRerender();
+    if (!noRender && window.__permRerender) window.__permRerender();
+    else if (noRender && window.__permHome) window.__permHome();
     tagAll(); paintBar();
+  }
+
+  /* ---------- 화면 글 → 편집 형식 (바로 고친 글을 읽어 저장) ---------- */
+  function inl(node) {
+    var out = '';
+    (function walk(n) {
+      for (var c = n.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === 3) out += c.nodeValue;
+        else if (c.nodeType === 1) {
+          if (c.classList.contains('ed-pill')) continue;
+          if (c.tagName === 'BR') { out += ' '; continue; }
+          if (c.tagName === 'MARK') { var save = out; out = ''; walk(c); var inner = out.trim(); out = save + (inner ? '**' + inner + '**' : ''); continue; }
+          if (/^(DIV|P|LI)$/.test(c.tagName) && out && !/\s$/.test(out)) out += ' ';
+          walk(c);
+        }
+      }
+    })(node);
+    return out.replace(/ /g, ' ').replace(/\s+/g, ' ').replace(/\*\*\s*\*\*/g, '').trim();
+  }
+  function q(root, sel) { return root ? root.querySelector(sel) : null; }
+  function serSec(sec) {
+    var parts = [];
+    Array.prototype.forEach.call(sec.childNodes, function (c) {
+      if (c.nodeType === 3) { var tx = c.nodeValue.trim(); if (tx) parts.push(tx); return; }
+      if (c.nodeType !== 1 || c.classList.contains('ed-pill')) return;
+      if (c.tagName === 'H3') { parts.push('## ' + inl(c)); return; }
+      if (c.classList.contains('spec')) {
+        var rows = Array.prototype.map.call(c.querySelectorAll('.sp-row'), function (r) { return inl(q(r, '.sp-k')) + ' | ' + inl(q(r, '.sp-v')); });
+        parts.push('[표] ' + inl(q(c, '.sp-h') || document.createElement('i')) + '\n' + rows.join('\n')); return;
+      }
+      if (c.classList.contains('conv')) {
+        var trs = Array.prototype.map.call(c.querySelectorAll('tr'), function (r) { return Array.prototype.map.call(r.children, inl).join(' | '); });
+        var nt = q(c, '.cv-n');
+        parts.push('[표] ' + inl(q(c, '.cv-h') || document.createElement('i')) + (nt ? '\n메모: ' + inl(nt) : '') + '\n' + trs.join('\n')); return;
+      }
+      var tx2 = inl(c); if (tx2) parts.push(tx2);
+    });
+    return parts.join('\n\n');
+  }
+  function serList(el) { return el ? Array.prototype.map.call(el.querySelectorAll('li'), function (li) { return '- ' + inl(li); }).filter(function (l) { return l !== '- '; }).join('\n') : ''; }
+  function serialize(id) {
+    var rb = $('readerBody'), cb = $('cheatBody'), m;
+    if ((m = id.match(/^s\d\d-sec\d\d$/))) { var s = document.querySelector('section[data-ed="' + id + '"]'); return s ? serSec(s) : null; }
+    if (/-head$/.test(id) && id[0] === 's') {
+      var old = kv(textOf(id));
+      return '제목: ' + inl(q(rb, '.reader-head h1')) + '\n부제: ' + inl(q(rb, '.reader-head .rsub')) + '\n핵심 문장: ' + inl(q(rb, '.core p')) + '\n시그니처 설명: ' + (old['시그니처 설명'] || '');
+    }
+    if (/-apply$/.test(id)) return serList(q(rb, '.apply ul'));
+    if (/-check$/.test(id)) return serList(q(rb, '.checklist ol'));
+    if (/-videos$/.test(id)) {
+      var v = [];
+      if (q(rb, '.vid')) v.push('- ' + inl(q(rb, '.vid .vt')) + ' / ' + inl(q(rb, '.vid .vd')));
+      Array.prototype.forEach.call(rb.querySelectorAll('.vlist .vrow'), function (r) { v.push('- ' + inl(q(r, 'b')) + ' / ' + inl(q(r, 'em'))); });
+      return v.join('\n');
+    }
+    if (id === 'cheat-head') return '제목: ' + inl(q(cb, '.ch-title')) + '\n설명: ' + inl(q(cb, '.ch-sub'));
+    if ((m = id.match(/^cheat-(\d\d)$/))) {
+      var card = document.querySelector('.ch-card[data-ed="' + id + '"]'), cd = CHEAT.cards.filter(function (x) { return x.n === m[1]; })[0];
+      if (!card || !cd) return null;
+      if (cd.kind === 'steps') return Array.prototype.map.call(card.querySelectorAll('.ch-row'), function (r) { return inl(q(r, '.s')) + ' ' + inl(q(r, '.t')) + ' | ' + inl(q(r, '.d')); }).join('\n');
+      if (cd.kind === 'scale') { var L = Array.prototype.map.call(card.querySelectorAll('.ch-cell'), function (r) { return inl(q(r, 'b')) + ' | ' + inl(q(r, 'span')); }); var nt = q(card, '.ch-note'); if (nt) L.push('메모: ' + inl(nt)); return L.join('\n'); }
+      if (cd.kind === 'conv') return Array.prototype.map.call(card.querySelectorAll('tr'), function (r) { return Array.prototype.map.call(r.children, inl).join(' | '); }).join('\n');
+      return Array.prototype.map.call(card.querySelectorAll('.sp-row'), function (r) { return inl(q(r, '.sp-k')) + ' | ' + inl(q(r, '.sp-v')); }).join('\n');
+    }
+    return null;
+  }
+  var toastT = 0;
+  function toast(t) { var el = $('edToast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 1600); }
+  function commit(id) {
+    if (!BLOCKS[id] || document.body.classList.contains('ed-clean')) return;
+    var txt = serialize(id); if (txt == null) return;
+    if (txt === textOf(id).replace(/\s+$/, '')) return;
+    var b = BLOCKS[id], e0 = edits[id] || {};
+    var body = txt === b.text ? {label: b.label, ch: b.ch, status: 'ok', at: now()} : {label: b.label, ch: b.ch, status: 'edited', text: txt, original: b.text, at: now()};
+    if (e0.memo) { body.memo = e0.memo; body.status = 'ask'; }
+    save(coll, edits, id, body).then(function (ok) { toast(ok ? '저장됐어요' : '저장이 안 됐어요 — 다시 눌러 고쳐 주세요'); if (ok) applyAll(true); });
   }
 
   /* ---------- 화면 블록에 고치기 표시 ---------- */
@@ -137,13 +221,20 @@ body.ed-clean .ed-tap{cursor:auto}
     if (!el || !BLOCKS[id]) return;
     opt = opt || {};
     el.classList.add('ed-blk'); el.setAttribute('data-ed', id);
-    if (!opt.hud) el.classList.add('ed-tap');
     el.classList.remove('ed-ok', 'ed-edited', 'ed-ask');
     var s = (edits[id] || {}).status; if (s) el.classList.add('ed-' + s);
     if (opt.noPill) return;
     var pill = el.querySelector(':scope > .ed-pill');
-    if (!pill) { pill = document.createElement('button'); pill.type = 'button'; pill.className = 'ed-pill' + (opt.inside ? ' in' : ''); pill.setAttribute('data-ed', id); el.appendChild(pill); }
-    pill.textContent = s ? ST[s] : (opt.hud ? '문구 고치기' : '고치기');
+    if (!pill) { pill = document.createElement('button'); pill.type = 'button'; pill.className = 'ed-pill' + (opt.inside ? ' in' : ''); pill.setAttribute('data-ed', id); pill.setAttribute('contenteditable', 'false'); el.appendChild(pill); }
+    pill.textContent = s ? ST[s] : (opt.hud ? '문구 고치기' : '확인');
+  }
+  function editable(els) {
+    var on = !document.body.classList.contains('ed-clean');
+    Array.prototype.forEach.call(els && els.length != null ? els : [els], function (el) {
+      if (!el) return;
+      if (on) { el.setAttribute('contenteditable', 'true'); el.setAttribute('spellcheck', 'false'); }
+      else el.removeAttribute('contenteditable');
+    });
   }
   function tagAll() {
     var rb = $('readerBody'), cb = $('cheatBody');
@@ -160,11 +251,16 @@ body.ed-clean .ed-tap{cursor:auto}
       mark(rb.querySelector('.hudfig-preview'), 'hud-preview', {hud: true, inside: true});
       mark(rb.querySelector('.hudfig-formula'), 'hud-rod', {hud: true, inside: true});
       var cl = rb.querySelector('figure.clock');
-      if (cl) { mark(cl.querySelector('.clock-head'), 'clock', {inside: true}); mark(cl.querySelector('.clock-defs'), 'clock', {noPill: true}); mark(cl.querySelector('.hud[data-hud]'), 'hud-wheel', {hud: true, inside: true}); }
+      if (cl) { mark(cl.querySelector('.clock-head'), 'clock', {hud: true, inside: true}); mark(cl.querySelector('.clock-defs'), 'clock', {noPill: true}); mark(cl.querySelector('.hud[data-hud]'), 'hud-wheel', {hud: true, inside: true}); }
+      editable(rb.querySelectorAll('section.sec[data-ed]'));
+      editable([q(rb, '.reader-head h1'), q(rb, '.reader-head .rsub'), q(rb, '.core p'), q(rb, '.apply ul'), q(rb, '.checklist ol'), q(rb, '.vid .vt'), q(rb, '.vid .vd')]);
+      editable(rb.querySelectorAll('.vlist .vrow b, .vlist .vrow em'));
     }
     if (cb && cb.firstChild) {
       mark(cb.querySelector('.ch-lead'), 'cheat-head', {inside: true});
       Array.prototype.forEach.call(cb.querySelectorAll('.ch-card'), function (e, i) { mark(e, 'cheat-' + pad(i + 1), {inside: true}); });
+      editable([q(cb, '.ch-title'), q(cb, '.ch-sub')]);
+      editable(cb.querySelectorAll('.ch-card .s, .ch-card .t, .ch-card .d, .ch-cell b, .ch-cell span, .ch-note, .ch-card td, .ch-card th, .ch-card .sp-k, .ch-card .sp-v'));
     }
   }
   var tagQueued = false;
@@ -185,7 +281,8 @@ body.ed-clean .ed-tap{cursor:auto}
     curId = id; sheetMode = 'block';
     var b = BLOCKS[id], e = edits[id] || {}, t = textOf(id);
     var h = '<div class="eds-top"><div class="lb"><small>' + esc(b.ch === '요약' ? '현장 요약표' : b.ch + '장') + ' · ' + (e.status ? esc(ST[e.status]) : '아직') + '</small><b>' + esc(b.label) + '</b></div><button type="button" class="eds-x" data-eds="close">닫기</button></div>';
-    if (b.kind === 'hud') h += '<p class="hint">계기판 문구는 저장만 되고, 화면 반영은 다음 버전 파일에서 돼요.</p>';
+    if (b.kind === 'hud') h += '<p class="hint">계기판 문구는 여기서 고쳐요. 저장만 되고, 화면 반영은 다음 버전 파일에서 돼요.</p>';
+    else h += '<p class="hint">글은 화면에서 바로 눌러 고치면 돼요. 여기서는 이 블록을 확정하거나 Claude에게 부탁을 남겨요. 아래 칸에서 통째로 고쳐도 돼요.</p>';
     h += '<textarea id="edsText" rows="' + Math.min(18, t.split('\n').length + 3) + '">' + esc(t) + '</textarea>';
     h += '<p class="hint">## 는 소제목 · **글자** 는 형광펜 · 문단 사이는 빈 줄 · [표] 아래는 "왼쪽 | 오른쪽" 한 줄씩 · "- " 로 시작하면 목록</p>';
     if (e.text) h += '<details><summary>원래 글(v3) 보기</summary><pre>' + esc(b.text) + '</pre></details>';
@@ -229,11 +326,6 @@ body.ed-clean .ed-tap{cursor:auto}
     var t = ev.target;
     var pill = t.closest && t.closest('.ed-pill');
     if (pill && !document.body.classList.contains('ed-clean')) { ev.preventDefault(); ev.stopPropagation(); openSheet(pill.getAttribute('data-ed')); return; }
-    var blk = t.closest && t.closest('.ed-tap');
-    if (blk && !document.body.classList.contains('ed-clean') && !t.closest('button, a, input, .hud-btns') && BLOCKS[blk.getAttribute('data-ed')]) {
-      var sel = window.getSelection && String(window.getSelection()); if (sel) return;
-      openSheet(blk.getAttribute('data-ed')); return;
-    }
     if (t === $('edShade')) { hide(); return; }
     var act = t.closest && t.closest('[data-eds]');
     if (act) {
@@ -270,11 +362,40 @@ body.ed-clean .ed-tap{cursor:auto}
       save(acoll, answers, qid, {status: 'answered', answer: v, question: q.h, at: now()}).then(function (ok) { if (ok) { say('"' + q.h + '" 답을 저장했어요.'); paintBar(); var s = qb.closest('.q').querySelector('b'); if (s && !qb.closest('.q').querySelector('.st')) s.insertAdjacentHTML('afterend', '<span class="st">답함</span>'); } });
     }
   }, true);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('edSheet').hidden) hide(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !$('edSheet').hidden) { hide(); return; }
+    var t = e.target;
+    if (e.key === 'Enter' && t.isContentEditable) {
+      var c = window.getSelection && window.getSelection().anchorNode;
+      var el = c && (c.nodeType === 1 ? c : c.parentNode);
+      /* 제목·표 칸·목록 한 줄에서 엔터는 줄바꿈 대신 저장 */
+      if (el && el.closest && el.closest('h1, h3, .rsub, .core p, .sp-k, .sp-v, .sp-h, td, th, .vt, .vd, .vrow b, .vrow em, .ch-card .s, .ch-card .t, .ch-card .d, .ch-cell b, .ch-cell span, .ch-note, .ch-title, .ch-sub')) { e.preventDefault(); t.blur(); }
+    }
+  });
+  /* 붙여넣기는 글자만 */
+  document.addEventListener('paste', function (e) {
+    if (!e.target.isContentEditable) return;
+    var tx = (e.clipboardData || window.clipboardData).getData('text/plain');
+    e.preventDefault();
+    document.execCommand('insertText', false, tx.replace(/\r?\n+/g, ' '));
+  });
+  /* 고친 블록에서 손을 떼면 자동 저장 */
+  document.addEventListener('focusout', function (e) {
+    var t = e.target; if (!t.isContentEditable && !(t.getAttribute && t.getAttribute('contenteditable') === 'true')) return;
+    var blk = t.closest('[data-ed]'); if (!blk) return;
+    var id = blk.getAttribute('data-ed');
+    setTimeout(function () {
+      var a = document.activeElement, same = a && a.closest && a.closest('[data-ed="' + id + '"]');
+      if (!same) commit(id);
+    }, 0);
+  });
+  try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) {}
   $('edQBtn').addEventListener('click', function () { openQuestions(); });
   $('edCleanBtn').addEventListener('click', function () {
     var on = document.body.classList.toggle('ed-clean');
-    this.classList.toggle('on', on); this.setAttribute('aria-pressed', on); this.textContent = on ? '표시 켜기' : '표시 끄기';
+    this.classList.toggle('on', on); this.setAttribute('aria-pressed', on); this.textContent = on ? '고치기 켜기' : '읽기만';
+    if (on && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    tagAll();
   });
 
   new MutationObserver(queueTag).observe($('readerBody'), {childList: true});
@@ -284,7 +405,8 @@ body.ed-clean .ed-tap{cursor:auto}
     colRef.onSnapshot(function (snap) {
       var changed = false;
       snap.docs.forEach(function (d) { var v = d.data(); if (v && JSON.stringify(store[d.id]) !== JSON.stringify(v)) { store[d.id] = v; changed = true; } });
-      if (changed && !curId) applyAll(); else if (changed) paintBar();
+      var typing = document.activeElement && document.activeElement.isContentEditable;
+      if (changed && !curId && !typing) applyAll(); else if (changed) paintBar();
     }, function () { $('edCount').textContent = '저장된 내용을 불러오지 못했어요'; });
   }
 
