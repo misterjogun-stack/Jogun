@@ -258,7 +258,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
     <p class="setSum" id="setSum"></p>
 
     <details class="fold" id="foldSettings">
-    <summary>설정 <span>난이도 · 조작 · 버튼 · 소리</span></summary>
+    <summary>설정 <span>난이도 · 조작 · 버튼 · 소리 · 화면</span></summary>
     <div class="label">난이도<i id="diffNote"></i></div>
     <div class="seg" data-key="diff" id="diffSeg">
       <button type="button" data-v="easy">초급<small>천천히 · 실수 많음</small></button>
@@ -287,10 +287,12 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
       </div>
     </div>
 
-    <div class="label">SOUND</div>
+    <div class="label">소리 · 화면</div>
     <div class="toggles">
       <button type="button" id="tBgm" aria-pressed="true">♪ BGM</button>
       <button type="button" id="tSfx" aria-pressed="true">≋ 효과음</button>
+      <button type="button" id="tFx" aria-pressed="true">✦ 빛 효과</button>
+      <button type="button" id="tReplay" aria-pressed="true">▶ 리플레이</button>
     </div>
 
     </details>
@@ -365,6 +367,10 @@ import { edgeTable, triTable } from 'three/addons/objects/MarchingCubes.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 /* =====================================================================
    유틸
@@ -385,7 +391,7 @@ const isTouch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches)
    설정 (브라우저에 저장)
    ===================================================================== */
 const SKEY = 'engarde3d.settings.v1';
-const settings = { ctrl: 'easy', mode: 'cpu', weapon: 'epee', diff: 'normal', touchSize: 'm', btnHeight: 'mid', bgm: true, sfx: true };
+const settings = { fx: true, replay: true, ctrl: 'easy', mode: 'cpu', weapon: 'epee', diff: 'normal', touchSize: 'm', btnHeight: 'mid', bgm: true, sfx: true };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (_) {}
 function saveSettings() { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (_) {} }
 let bestStreak = 0;
@@ -443,6 +449,12 @@ scene.background = new THREE.Color(0x111a29);
 scene.fog = new THREE.FogExp2(0x111a29, 0.02);
 const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.05, 160);
 camera.position.set(0, 3, 12);
+/* 빛 번짐: 램프·조명·LED·칼끝·불꽃이 실제 조명처럼 번지게 (밝은 부분만) */
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: LOW ? 2 : 4 }));
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.45, 3.2);
+composer.addPass(bloom); composer.addPass(new OutputPass());
+composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
 
 function buildEnvironment() {
   const s = new THREE.Scene();
@@ -597,13 +609,14 @@ const mats = {
   truss: new THREE.MeshStandardMaterial({ color: 0x2a303b, roughness: 0.5, metalness: 0.7 }),
   fixture: new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 5.6, 5) }),
   machine: new THREE.MeshStandardMaterial({ color: 0x232833, roughness: 0.45, metalness: 0.6 }),
-  board: new THREE.MeshBasicMaterial({ map: boardTex, toneMapped: false }),
-  ledBoard: new THREE.MeshBasicMaterial({ map: ledTex, color: new THREE.Color(1.2, 1.2, 1.2) }),
+  board: new THREE.MeshBasicMaterial({ map: boardTex, color: new THREE.Color(1.7, 1.7, 1.7) }),
+  ledBoard: new THREE.MeshBasicMaterial({ map: ledTex, color: new THREE.Color(1.6, 1.6, 1.6) }),
 };
 const box = (w, h, d, mat, x = 0, y = 0, z = 0, parent = scene) => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); parent.add(m); return m;
 };
 
+const crowdU = { uTime: { value: 0 }, uEx: { value: 0 } };
 function buildArena() {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), mats.floor);
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
@@ -632,15 +645,24 @@ function buildArena() {
     }
   };
   addTiers(34, 0, 6.6); addTiers(34, Math.PI, 13); addTiers(16, Math.PI / 2, 14.5); addTiers(16, -Math.PI / 2, 14.5);
-  const bodyGeo = new THREE.BoxGeometry(0.42, 0.56, 0.3); bodyGeo.translate(0, 0.28, 0);
-  const headGeo = new THREE.SphereGeometry(0.11, 10, 8); headGeo.translate(0, 0.7, 0);
-  const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x0b0e14 }), people.length);
-  const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x0b0b0b }), people.length);
+  const bodyGeo = new THREE.CapsuleGeometry(0.16, 0.3, 4, 10); bodyGeo.scale(1.15, 1, 0.8); bodyGeo.translate(0, 0.34, 0);
+  const headGeo = new THREE.SphereGeometry(0.105, 12, 10); headGeo.translate(0, 0.74, 0);
+  const wob = m => { m.onBeforeCompile = sh => {   // 관중 들썩임 (득점 때 크게)
+    sh.uniforms.uTime = crowdU.uTime; sh.uniforms.uEx = crowdU.uEx;
+    sh.vertexShader = 'uniform float uTime;\nuniform float uEx;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  #ifdef USE_INSTANCING
+    float sd = instanceMatrix[3].x * 1.73 + instanceMatrix[3].z * 2.31;
+    transformed.y += (0.012 + uEx * 0.16 * step(0.35, fract(sd * 3.7))) * max(0.0, sin(uTime * (2.5 + fract(sd) * 3.0) + sd * 6.0));
+  #endif`); }; return m; };
+  const bodies = new THREE.InstancedMesh(bodyGeo, wob(new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x0b0e14 })), people.length);
+  const heads = new THREE.InstancedMesh(headGeo, wob(new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x0b0b0b })), people.length);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new V3(1, 1, 1), col = new THREE.Color();
   people.forEach((p, i) => {
     q.setFromAxisAngle(UP, p.ry + Math.PI + rand(-0.25, 0.25)); s.set(1, rand(0.9, 1.08), 1);
     m4.compose(new V3(p.x, p.y, p.z), q, s); bodies.setMatrixAt(i, m4); heads.setMatrixAt(i, m4);
-    col.setHSL(Math.random(), rand(0.1, 0.4), rand(0.08, 0.2)); bodies.setColorAt(i, col);
+    const r = Math.random();
+    if (r < 0.1) col.setHSL(0.0, 0.55, rand(0.1, 0.17)); else if (r < 0.2) col.setHSL(0.37, 0.45, rand(0.08, 0.14)); else col.setHSL(Math.random(), rand(0.08, 0.3), rand(0.05, 0.13));
+    bodies.setColorAt(i, col);
     col.setHSL(rand(0.04, 0.09), rand(0.2, 0.35), rand(0.12, 0.26)); heads.setColorAt(i, col);
   });
   scene.add(bodies, heads);
@@ -660,6 +682,38 @@ function buildArena() {
   const ty = 10.6;
   box(16, 0.25, 0.25, mats.truss, 0, ty, 2.2); box(16, 0.25, 0.25, mats.truss, 0, ty, -1.6);
   box(0.25, 0.25, 4.0, mats.truss, -8, ty, 0.3); box(0.25, 0.25, 4.0, mats.truss, 8, ty, 0.3);
+  {
+    const backZ = -(6.6 + 9 * 0.9) - 1.3;
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x0c111b, roughness: 0.92 });
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(48, 18), wallMat); wall.position.set(0, 9, backZ); scene.add(wall);
+    for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(36, 18), wallMat); w.position.set(sx * 23.5, 9, 0); w.rotation.y = -sx * Math.PI / 2; scene.add(w); }
+    const banTex = canvasTex(2048, 512, (g, W, H) => {
+      const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#0a1a3c'); gr.addColorStop(0.5, '#123a78'); gr.addColorStop(1, '#2a0f4a');
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      g.strokeStyle = 'rgba(150,200,255,0.25)'; g.lineWidth = 3;
+      for (let i = -8; i < 30; i++) { g.beginPath(); g.moveTo(i * 90, 0); g.lineTo(i * 90 + 300, H); g.stroke(); }
+      g.shadowColor = 'rgba(140,200,255,0.95)'; g.shadowBlur = 40; g.fillStyle = '#f2f8ff';
+      g.font = `700 230px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('EN GARDE', W / 2, H * 0.44);
+      g.shadowBlur = 16; g.font = `500 64px ${FONT}`; g.fillStyle = '#a9d2ff'; g.fillText('ÉPÉE  ·  FLEURET  ·  SABRE', W / 2, H * 0.83);
+      g.strokeStyle = '#ff4d4d'; g.lineWidth = 10; g.beginPath(); g.moveTo(140, 400); g.lineTo(420, 120); g.stroke();
+      g.strokeStyle = '#38f08a'; g.beginPath(); g.moveTo(W - 140, 400); g.lineTo(W - 420, 120); g.stroke();
+    });
+    const ban = new THREE.Mesh(new THREE.PlaneGeometry(24, 6), new THREE.MeshBasicMaterial({ map: banTex, color: new THREE.Color(1.35, 1.35, 1.35) }));
+    ban.position.set(0, 9.4, backZ + 0.06); scene.add(ban);
+    // 팀 깃발
+    for (const [sx, c] of []) {
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 6.5, 1, 8), new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, emissive: c, emissiveIntensity: 0.25, side: THREE.DoubleSide }));
+      fl.position.set(sx * 15.5, 9.2, backZ + 0.08); scene.add(fl);
+    }
+    // 천장과 조명 점
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(48, 36), new THREE.MeshStandardMaterial({ color: 0x080b12, roughness: 1 }));
+    ceil.rotation.x = Math.PI / 2; ceil.position.y = 16; scene.add(ceil);
+    const dotGeo = new THREE.CircleGeometry(0.16, 12); dotGeo.rotateX(Math.PI / 2);
+    const dots = new THREE.InstancedMesh(dotGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 3.0, 2.7) }), 14 * 7);
+    const dm = new THREE.Matrix4(); let di = 0;
+    for (let ix = 0; ix < 14; ix++) for (let iz = 0; iz < 7; iz++) { dm.makeTranslation(-19.5 + ix * 3, 15.95, -12 + iz * 3.6); dots.setMatrixAt(di++, dm); }
+    scene.add(dots);
+  }
   return { flashB: br, flashAttr: fg.getAttribute('aB') };
 }
 const arena = buildArena();
@@ -980,7 +1034,7 @@ const sparks = (() => {
         const sp = s.v.length(); dv.copy(s.v).divideScalar(sp || 1);
         q.setFromUnitVectors(Z, dv); sc.set(1, 1, clamp(sp * 0.016, 0.006, 0.09));
         m4.compose(s.p, q, sc); mesh.setMatrixAt(i, m4);
-        const k = clamp(s.life / s.max, 0, 1); col.setRGB(k + 0.1, 0.78 * k * k, 0.35 * k * k * k); mesh.setColorAt(i, col);
+        const k = clamp(s.life / s.max, 0, 1); col.setRGB((k + 0.1) * 5, 0.78 * k * k * 5, 0.35 * k * k * k * 5); mesh.setColorAt(i, col);
       }
       mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       flashT += dt; const f = clamp(1 - flashT / 0.16, 0, 1);
@@ -1033,7 +1087,7 @@ function makeBladeLines() {
     return l;
   };
   const outer = mk(0x070a10, 5.5, 0.6, 6), inner = mk(0xf4f8ff, 2.4, 1, 7);
-  const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(4.5, 4.2, 3.6), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   dot.scale.setScalar(0.07); dot.renderOrder = 8; scene.add(dot);
   const arr = new Array(24).fill(0), v = new V3(), d = new V3();
   return {
@@ -1890,6 +1944,7 @@ function mapKey(code) {
 }
 addEventListener('keydown', e => {
   sfx.init();
+  if (game.phase === 'replay' && !(net.live && net.role === 'guest')) { endReplay(); return; }
   if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); togglePause(); return; }
   if (!$('online').classList.contains('hidden')) { if (e.code === 'Enter' && document.activeElement === $('onCode')) onJoin(); return; }
   if (e.code === 'KeyV') { toggleCam(); return; }
@@ -1999,6 +2054,12 @@ function updateCamera(rdt) {
     const r = aspect < 1 ? 13 : 9.5;
     _cp.set(Math.sin(cam.orbit) * r, PY + 2.4 + Math.sin(cam.orbit * 0.7) * 0.6, Math.cos(cam.orbit) * r);
     _cl.set(0, PY + 1.0, 0); fov = aspect < 1 ? 50 : 38;
+  } else if (game.phase === 'replay') {   // 리플레이: 낮고 가까운 각도에서 천천히 돌아가며
+    const mid = (player.x + foe.x) / 2, gap = Math.abs(foe.x - player.x);
+    const F = replay.frames, sw = F ? replay.t / Math.max(0.1, F[F.length - 1].t - F[0].t) : 0.5;
+    fov = aspect < 1 ? 52 : 30;
+    _cp.set(mid + lerp(-1.4, 1.4, sw), PY + 1.05, 2.4 + gap * 0.4 + (aspect < 1 ? 1.2 : 0));
+    _cl.set(mid, PY + 1.15, 0);
   } else if (cam.mode === 0) {
     const mid = (player.x + foe.x) / 2, gap = Math.abs(foe.x - player.x);
     fov = aspect < 1 ? 62 : 34;
@@ -2013,7 +2074,7 @@ function updateCamera(rdt) {
     _cp.set(px - me.dir * 2.05, PY + 1.95, 0.8 * me.dir);
     _cl.set(lerp(px, op.x, 0.78), PY + 1.12, -0.05 * me.dir);
   }
-  const k = 1 - Math.exp(-rdt * 3.6);
+  const k = 1 - Math.exp(-rdt * (game.phase === 'replay' ? 7 : 3.6));
   cam.pos.lerp(_cp, k); cam.look.lerp(_cl, k); cam.fov = lerp(cam.fov, fov, k);
   camera.position.copy(cam.pos);
   if (cam.shake > 0) { cam.shake = Math.max(0, cam.shake - rdt); const s = cam.shake * 0.12; camera.position.x += rand(-s, s); camera.position.y += rand(-s, s) * 0.6; }
@@ -2193,9 +2254,38 @@ function resolveTouch() {
   syncBoard();
   showMsg(main, sub, cls, 1.7);
   game.phase = 'touch'; game.slowT = gp || ga ? 0.5 : 0.25; cam.shake = 0.22;
-  sfx.cheer(gp || ga ? 1 : 0.5); if (gp || ga) triggerFlashes(26);
+  sfx.cheer(gp || ga ? 1 : 0.5); if (gp || ga) { triggerFlashes(26); crowdU.uEx.value = 1; }
   say('Halte');
-  schedule([[2.3, afterTouch]]);
+  replay.touchT = simClock - W.lockout;
+  schedule([[gp || ga ? 1.35 : 2.3, gp || ga ? startReplay : afterTouch]]);
+}
+/* 득점 리플레이: 직전 장면을 가까운 각도에서 슬로모션으로 */
+const replay = { buf: [], frames: null, t: 0, touchT: 0 };
+function recordReplay() {
+  replay.buf.push({ t: simClock, f: [packF(player), packF(foe)] });
+  while (replay.buf.length && replay.buf[0].t < simClock - 3) replay.buf.shift();
+}
+function startReplay() {
+  const T = replay.touchT, fr = replay.buf.filter(e => e.t >= T - 1.2 && e.t <= T + 0.35);
+  if (!settings.replay || fr.length < 10) return afterTouch();
+  replay.frames = fr; replay.t = 0; game.phase = 'replay';
+  showMsg('REPLAY', '다시 보기 · 화면을 누르면 건너뜁니다', 'white', 4);
+}
+function replayStep(rdt) {
+  const F = replay.frames, t0 = F[0].t, dur = F[F.length - 1].t - t0;
+  replay.t += rdt * 0.42;
+  if (replay.t >= dur) { endReplay(); return; }
+  const rt = t0 + replay.t; let i = 1; while (i < F.length - 1 && F[i].t < rt) i++;
+  const a = F[i - 1], b = F[i], al = b.t > a.t ? clamp((rt - a.t) / (b.t - a.t), 0, 1) : 1;
+  unpackF(player, a.f[0], b.f[0], al); unpackF(foe, a.f[1], b.f[1], al);
+  player.pose(foe); foe.pose(player);
+  if (rdt > 0) for (const f of [player, foe]) f.trail.update(f.cutA, f.tip, f.tip.distanceTo(f.prevTip) / (rdt * 0.42), rdt);
+  player.prevTip.copy(player.tip); foe.prevTip.copy(foe.tip);
+}
+function endReplay() {
+  if (game.phase !== 'replay') return;
+  game.phase = 'touch'; $('msg').className = ''; game.msgT = 0; replay.frames = null;
+  afterTouch();
 }
 function awardPenalty(loser, text) {
   const win = loser === player ? 'a' : 'p';
@@ -2309,7 +2399,7 @@ const NET_CFG = {
 const net = { role: null, live: false, peer: false, tr: null, code: '', snaps: [], events: [], off: 0, offSet: false, sendAcc: 0, joinedAt: 0, lamps: '' };
 const NF = ['x', 't', 'lp', 'ext', 'ffOff', 'bfOff', 'ffLift', 'bfLift', 'hipShift', 'lean2', 'parryE', 'lineBlend', 'bend', 'vib', 'wob', 'defYaw', 'defPitch', 'flinch', 'bob', 'clock', 'riposteT'];
 const STATES = ['guard', 'step', 'lunge', 'fleche', 'feint', 'parry', 'stun', 'stagger'];
-const PHASES = ['menu', 'engarde', 'fight', 'lockout', 'touch', 'reset', 'over'];
+const PHASES = ['menu', 'engarde', 'fight', 'lockout', 'touch', 'reset', 'over', 'replay'];
 const netLocal = () => new URLSearchParams(location.search).get('net') === 'local';
 function netUsable() {
   if (netLocal()) return true;
@@ -2530,7 +2620,8 @@ function frame(now) {
   if (net.live && net.role === 'guest') guestStep(rdt);
   else if (!game.paused) step(rdt);
   updateCamera(game.paused ? 0 : rdt);
-  renderer.render(scene, camera);
+  crowdU.uTime.value = game.clock; crowdU.uEx.value = damp(crowdU.uEx.value, 0, 0.9, rdt);
+  if (settings.fx) composer.render(); else renderer.render(scene, camera);
 }
 function step(rdt) {
   game.clock += rdt;
@@ -2538,6 +2629,11 @@ function step(rdt) {
   const dt = rdt * game.timeScale;
   if (game.seq.length) { game.seqT += rdt; while (game.seq.length && game.seq[0].t <= game.seqT) game.seq.shift().fn(); }
   if (game.msgT > 0) { game.msgT -= rdt; if (game.msgT <= 0) $('msg').className = ''; }
+  if (game.phase === 'replay') {
+    replayStep(rdt); sparks.update(rdt * 0.42); dust.update(rdt); updateLamps(rdt, game.clock); updateFlashes(rdt); updateHudLive();
+    if (net.live && net.role === 'host') netHostTick(rdt);
+    return;
+  }
   const ph = game.phase;
   if (ph === 'menu') { ctrlA.update(dt); ctrlB.update(dt); }
   if (ph === 'fight') {
@@ -2550,6 +2646,7 @@ function step(rdt) {
   const gap = foe.x - player.x;
   if (gap < MIN_GAP) { const c = (MIN_GAP - gap) / 2; player.x -= c; foe.x += c; }
   player.pose(foe); foe.pose(player);
+  if (ph === 'fight' || ph === 'lockout' || ph === 'touch') recordReplay();
   if (ph === 'fight' || ph === 'lockout') {
     for (const [att, def] of [[player, foe], [foe, player]]) {
       const r = checkAttack(att, def);
@@ -2608,7 +2705,7 @@ function refreshMenu() {
   $('diffNote').textContent = settings.mode === '2p' || settings.mode === 'online' ? '2P·온라인에서는 사용하지 않음' : settings.mode === 'streak' ? `이길 때마다 자동으로 강해짐 · 최고 ${bestStreak}연승` : '';
   const sum = [settings.mode === 'cpu' ? AI_PRESETS[settings.diff].name : null, settings.ctrl === 'easy' ? '간편 조작' : '상세 조작', '터치 ' + { s: '작게', m: '보통', l: '크게' }[settings.touchSize], settings.bgm ? 'BGM 켜짐' : 'BGM 꺼짐', settings.sfx ? '효과음 켜짐' : '효과음 꺼짐'].filter(Boolean);
   $('setSum').textContent = sum.join(' · ');
-  $('tBgm').setAttribute('aria-pressed', String(settings.bgm)); $('tSfx').setAttribute('aria-pressed', String(settings.sfx));
+  $('tBgm').setAttribute('aria-pressed', String(settings.bgm)); $('tFx').setAttribute('aria-pressed', String(settings.fx)); $('tReplay').setAttribute('aria-pressed', String(settings.replay)); $('tSfx').setAttribute('aria-pressed', String(settings.sfx));
   applyTouchPrefs();
 }
 document.querySelectorAll('.seg[data-key] button').forEach(b => b.addEventListener('click', () => {
@@ -2616,6 +2713,8 @@ document.querySelectorAll('.seg[data-key] button').forEach(b => b.addEventListen
   if (k === 'weapon' && game.phase === 'menu') applyWeapon(settings.weapon);
 }));
 $('tBgm').addEventListener('click', () => { settings.bgm = !settings.bgm; saveSettings(); sfx.init(); sfx.setBgm(settings.bgm); refreshMenu(); });
+$('tFx').addEventListener('click', () => { settings.fx = !settings.fx; saveSettings(); refreshMenu(); });
+$('tReplay').addEventListener('click', () => { settings.replay = !settings.replay; saveSettings(); refreshMenu(); });
 $('tSfx').addEventListener('click', () => { settings.sfx = !settings.sfx; saveSettings(); sfx.init(); sfx.setSfx(settings.sfx); refreshMenu(); });
 $('startBtn').addEventListener('click', () => settings.mode === 'online' ? openOnline() : startBout());
 $('onCreate').addEventListener('click', onCreate);
@@ -2631,8 +2730,8 @@ $('againBtn').addEventListener('click', () => {
   startBout($('againBtn').dataset.cont === '1');
 });
 $('overMenuBtn').addEventListener('click', toMenu);
-addEventListener('pointerdown', () => sfx.init(), { passive: true });
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); lineMats.forEach(m => m.resolution.set(innerWidth, innerHeight)); applyTouchPrefs(); placeMsgAbovePads(); });
+addEventListener('pointerdown', () => { sfx.init(); if (game.phase === 'replay' && !(net.live && net.role === 'guest')) endReplay(); }, { passive: true });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight); lineMats.forEach(m => m.resolution.set(innerWidth, innerHeight)); applyTouchPrefs(); placeMsgAbovePads(); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { redrawTex(boardTex); redrawTex(ledTex); });
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
 
