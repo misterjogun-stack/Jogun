@@ -101,6 +101,11 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .tb.lunge.on{background:radial-gradient(circle at 40% 35%,rgba(255,180,130,.9),rgba(210,56,36,.85))}
 .tb.parry.on{background:rgba(98,176,255,.62)}
 .tb.rip{animation:pulse .5s ease-in-out infinite alternate}
+.tb.lunge.ready{box-shadow:0 0 0 3px rgba(255,222,130,.95),0 0 20px 4px rgba(255,170,70,.55)}
+.pad.move.easy{grid-auto-rows:auto}
+.pad.move.easy .tb{height:calc(var(--u)*1.55)}
+.pad .hint{grid-column:1/-1;font-size:11px;color:#c9d3e2;text-align:center;line-height:1.4;padding:5px 6px;background:rgba(0,0,0,.4);border-radius:8px}
+#lines.easy .lineChip{display:none}
 .pad .tag2{position:absolute;top:calc(var(--u)*-.42);font-size:11px;font-weight:800;letter-spacing:.08em;padding:2px 8px;border-radius:6px}
 .pad.l .tag2{left:0;background:rgba(255,69,69,.85)} .pad.r .tag2{right:0;background:rgba(40,190,100,.85)}
 @keyframes pulse{from{box-shadow:0 0 0 0 rgba(255,200,80,0)}to{box-shadow:0 0 22px 6px rgba(255,200,80,.85)}}
@@ -144,6 +149,13 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ctrls .p1 h4{color:var(--red)} .ctrls .p2 h4{color:var(--green)}
 .ctrls kbd{font-family:inherit;font-weight:700;color:#fff;background:rgba(255,255,255,.1);border-radius:4px;padding:0 4px}
 .ctrls .alt{color:#8e9bb0;font-size:11.5px}
+.setSum{margin:10px 0 2px;text-align:center;font-size:12.5px;color:var(--muted)}
+.fold{margin-top:12px;border-top:1px solid var(--line);padding-top:4px}
+.fold summary{list-style:none;cursor:pointer;padding:10px 2px;font-weight:800;font-size:14px;letter-spacing:.04em;display:flex;align-items:center;gap:8px}
+.fold summary::-webkit-details-marker{display:none}
+.fold summary::before{content:'';width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;margin-right:2px}
+.fold[open] summary::before{transform:rotate(45deg)}
+.fold summary span{font-weight:500;font-size:12px;color:var(--muted);letter-spacing:0}
 .rules{margin-top:12px;font-size:12.5px;color:var(--muted);line-height:1.65}
 .result{font-family:Oswald,system-ui,sans-serif;font-size:56px;font-weight:700;margin:0;letter-spacing:.04em}
 .final{font-size:40px;margin:6px 0 10px}
@@ -211,9 +223,9 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
     </button>
   </div>
   <div id="lines">
-    <span><i id="lineLabelL" style="font-style:normal">내 라인</i> <b id="lineL">상단</b></span>
+    <span class="lineChip"><i id="lineLabelL" style="font-style:normal">내 라인</i> <b id="lineL">상단</b></span>
     <span id="distTag">원거리</span>
-    <span><i id="lineLabelR" style="font-style:normal">상대 라인</i> <b id="lineR">상단</b></span>
+    <span class="lineChip"><i id="lineLabelR" style="font-style:normal">상대 라인</i> <b id="lineR">상단</b></span>
   </div>
   <div id="msg"><div id="msgMain"></div><div id="msgSub"></div></div>
   <div id="keys"></div>
@@ -242,11 +254,22 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
       <button type="button" data-v="sabre">SABRE<small>상체 · 베기</small></button>
     </div>
 
+    <div class="row" style="margin-top:16px"><button class="big" id="startBtn" type="button">START BOUT</button></div>
+    <p class="setSum" id="setSum"></p>
+
+    <details class="fold" id="foldSettings">
+    <summary>설정 <span>난이도 · 조작 · 버튼 · 소리</span></summary>
     <div class="label">난이도<i id="diffNote"></i></div>
     <div class="seg" data-key="diff" id="diffSeg">
       <button type="button" data-v="easy">초급<small>천천히 · 실수 많음</small></button>
       <button type="button" data-v="normal">중급<small>페인트 · 반격</small></button>
       <button type="button" data-v="hard">상급<small>거리 싸움 · 심리전</small></button>
+    </div>
+
+    <div class="label">조작 방식</div>
+    <div class="seg" data-key="ctrl" style="grid-template-columns:1fr 1fr">
+      <button type="button" data-v="easy">간편 (추천)<small>라인 자동 · 버튼 5개 · 한 걸음 자동</small></button>
+      <button type="button" data-v="full">상세<small>상·하단 라인과 기술을 직접</small></button>
     </div>
 
     <div class="two">
@@ -270,8 +293,10 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
       <button type="button" id="tSfx" aria-pressed="true">≋ 효과음</button>
     </div>
 
-    <div class="row"><button class="big" id="startBtn" type="button">START BOUT</button></div>
+    </details>
 
+    <details class="fold">
+    <summary>조작법 · 규칙</summary>
     <div class="ctrls">
       <div class="p1">
         <h4>RED · P1</h4>
@@ -290,7 +315,8 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
         <span class="alt"><kbd>V</kbd> 카메라 시점 전환 · <kbd>Esc</kbd> 일시정지</span>
       </div>
     </div>
-    <p class="rules">페인트로 상대 패리를 유도하면 상대가 휘청이며 빈틈이 생깁니다. 플레슈는 빠른 돌진 공격이지만 빗나가면 큰 후딜(사브르는 규정상 플레슈가 금지라 뛰어드는 플런지로 바뀝니다). 백스텝은 상대 찌르기를 피하는 회피기. 상대와 같은 라인으로 타이밍 패리 → 리포스트. 사브르는 머리·몸통·팔 유효에 베기도 됩니다. 플뢰레는 몸통만 유효(흰 램프는 무효)이고, 둘 다 찔렀을 때는 먼저 공격을 시작한 쪽(우선권)이 점수를 얻습니다. 에페는 0.05초 안 동시타면 둘 다 득점. Esc 일시정지</p>
+    <p class="rules"><b style="color:#dfe9f7">간편 조작</b>: 상·하단은 자동(찌르기는 상대가 막지 않는 쪽으로, 패리는 높이 상관없이), 한 걸음 모자라면 찌르기 한 번에 들어가며 찌르고, 앞으로를 누른 채 찌르기 = 플레슈, 뒤로 두 번 = 백스텝. 찌르기 버튼이 빛나면 닿는 거리입니다. 아래 키 안내는 상세 조작 기준입니다.<br>페인트로 상대 패리를 유도하면 상대가 휘청이며 빈틈이 생깁니다. 플레슈는 빠른 돌진 공격이지만 빗나가면 큰 후딜(사브르는 규정상 플레슈가 금지라 뛰어드는 플런지로 바뀝니다). 백스텝은 상대 찌르기를 피하는 회피기. 상대와 같은 라인으로 타이밍 패리 → 리포스트. 사브르는 머리·몸통·팔 유효에 베기도 됩니다. 플뢰레는 몸통만 유효(흰 램프는 무효)이고, 둘 다 찔렀을 때는 먼저 공격을 시작한 쪽(우선권)이 점수를 얻습니다. 에페는 0.05초 안 동시타면 둘 다 득점. Esc 일시정지</p>
+    </details>
   </div>
 </div>
 
@@ -336,6 +362,9 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 <script type="module">
 import * as THREE from 'three';
 import { edgeTable, triTable } from 'three/addons/objects/MarchingCubes.js';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 
 /* =====================================================================
    유틸
@@ -356,7 +385,7 @@ const isTouch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches)
    설정 (브라우저에 저장)
    ===================================================================== */
 const SKEY = 'engarde3d.settings.v1';
-const settings = { mode: 'cpu', weapon: 'epee', diff: 'normal', touchSize: 'm', btnHeight: 'mid', bgm: true, sfx: true };
+const settings = { ctrl: 'easy', mode: 'cpu', weapon: 'epee', diff: 'normal', touchSize: 'm', btnHeight: 'mid', bgm: true, sfx: true };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (_) {}
 function saveSettings() { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (_) {} }
 let bestStreak = 0;
@@ -993,6 +1022,31 @@ function limbGeo(L, rs, seg = 22) {
   return new THREE.LatheGeometry(pts, seg);
 }
 const lathe = (prof, seg = 30) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(Math.max(0.0001, r), y)), seg);
+/* 칼 윤곽선: 화면 기준 일정 두께로 그려 어디서든 칼이 또렷하게 보이게 한다 (어두운 테두리 + 밝은 심) */
+const lineMats = [];
+function makeBladeLines() {
+  const mk = (color, width, opacity, order) => {
+    const m = new LineMaterial({ color, linewidth: width, transparent: true, opacity, depthWrite: false });
+    m.resolution.set(innerWidth, innerHeight); lineMats.push(m);
+    const g = new LineGeometry(); g.setPositions(new Array(24).fill(0));
+    const l = new Line2(g, m); l.frustumCulled = false; l.renderOrder = order; scene.add(l);
+    return l;
+  };
+  const outer = mk(0x070a10, 5.5, 0.6, 6), inner = mk(0xf4f8ff, 2.4, 1, 7);
+  const dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  dot.scale.setScalar(0.07); dot.renderOrder = 8; scene.add(dot);
+  const arr = new Array(24).fill(0), v = new V3(), d = new V3();
+  return {
+    update(points) {
+      points.forEach((p, i) => {   // 칼 표면보다 살짝 카메라 쪽으로 띄워 칼 본체에 가려지지 않게
+        d.subVectors(camera.position, p).normalize(); v.copy(p).addScaledVector(d, 0.014);
+        arr[i * 3] = v.x; arr[i * 3 + 1] = v.y; arr[i * 3 + 2] = v.z;
+      });
+      outer.geometry.setPositions(arr); inner.geometry.setPositions(arr);
+      dot.position.copy(points[points.length - 1]);
+    }
+  };
+}
 /* 칼 잔상: 칼날 바깥쪽이 지나간 자리를 잠깐 남긴다 */
 function makeTrail(tint) {
   const N = 12, pos = new Float32Array(N * 6), col = new Float32Array(N * 6), idx = [];
@@ -1135,6 +1189,8 @@ class Fencer {
     this.wire = new THREE.Line(wg, FM.wire); this.wire.frustumCulled = false; scene.add(this.wire);
     this.tip = new V3(); this.prevTip = new V3(); this.bladeBase = new V3(); this.cutA = new V3();
     this.trail = makeTrail(color);
+    this.bladeLines = makeBladeLines(); this.bladePts = Array.from({ length: 8 }, () => new V3());
+    this.assist = false;
     this.caps = ['torso', 'head', 'thighR', 'shinR', 'thighL', 'shinL', 'uarmR', 'farmR', 'uarmL', 'farmL', 'footF', 'footB']
       .map(n => ({ name: n, a: new V3(), b: new V3(), r: 0.06 }));
     this.tmp = Array.from({ length: 14 }, () => new V3());
@@ -1181,8 +1237,10 @@ class Fencer {
     this.t = 0; this.contact = false; this.attackLine = this.line; this.attackT = simClock;
     this.actId++; this.actKind = kind; this.whooshed = false; this.landed = false; this.tipInit = true; this.recNoted = false;
   }
+  autoLine() { if (this.assist && this.opp) this.line = this.opp.line === 'high' ? 'low' : 'high'; }   // 간편: 상대가 막지 않는 쪽으로
   startLunge(windup) {
     const rip = this.riposteT > 0;
+    if (this.state === 'guard' || (this.state === 'parry' && rip)) this.autoLine();
     if (!(this.state === 'guard' || (this.state === 'parry' && rip))) return false;
     this.state = 'lunge'; this.beginAttack('lunge');
     this.isRiposte = rip; this.riposteT = 0;
@@ -1191,6 +1249,7 @@ class Fencer {
   }
   startFleche() {
     if (this.state !== 'guard') return false;
+    this.autoLine();
     this.state = 'fleche'; this.beginAttack('fleche'); this.isRiposte = false;
     this.wT = FL_WIND; this.runT = FL_RUN; this.flStop = false;
     return true;
@@ -1205,7 +1264,7 @@ class Fencer {
     this.state = 'parry'; this.t = 0; this.parryLine = this.line; this.baited = false; sfx.swish();
     return true;
   }
-  isParrying() { return this.state === 'parry' && this.t >= PARRY_ON && this.t <= PARRY_OFF; }
+  isParrying() { return this.state === 'parry' && this.t >= PARRY_ON && this.t <= (this.assist ? 0.33 : PARRY_OFF); }
   attackActive() {
     if (this.contact) return false;
     if (this.state === 'lunge') return this.t >= this.wT * 0.7 && this.t <= this.wT + this.eT + T_HOLD;
@@ -1302,6 +1361,7 @@ class Fencer {
       const k = this.t; l2 = -0.16 * Math.sin(Math.PI * clamp(k / T_STAGGER, 0, 1)); bl = Math.max(0, Math.sin(k * 14)) * 0.03;
       if (k >= T_STAGGER) { this.state = 'guard'; this.t = 0; this.defYawT = this.defPitchT = 0; }
     } else if (st === 'parry') {
+      if (this.assist && this.opp && (this.opp.state === 'lunge' || this.opp.state === 'fleche')) this.parryLine = this.opp.attackLine;
       const k = this.t;
       this.parryE = k < 0.06 ? smooth(k / 0.06) : (k < 0.24 ? 1 : 1 - smooth((k - 0.24) / (T_PARRY - 0.24)));
       if (k >= T_PARRY) { this.state = 'guard'; this.t = 0; this.parryE = 0; }
@@ -1403,6 +1463,7 @@ class Fencer {
     S.group.updateMatrixWorld(true);
     S.joints[NSEG - 1].localToWorld(this.tip.set(S.tipX, 0, 0));
     S.joints[0].getWorldPosition(this.bladeBase);
+    { const P = this.bladePts; S.group.getWorldPosition(P[0]); for (let i = 0; i < NSEG; i++) S.joints[i].getWorldPosition(P[i + 1]); P[7].copy(this.tip); this.bladeLines.update(P); }
     this.cutA.lerpVectors(this.bladeBase, this.tip, 0.35);
     if (this.tipInit) { this.prevTip.copy(this.tip); this.tipInit = false; }
     this.updateWire();
@@ -1774,23 +1835,35 @@ class AIController {
    ===================================================================== */
 class Human {
   constructor(f) { this.f = f; this.held = { fwd: false, back: false }; this.buf = null; this.lastBack = 0; }
-  reset() { this.held.fwd = this.held.back = false; this.buf = null; }
+  reset() { this.held.fwd = this.held.back = false; this.buf = null; this.pend = false; }
+  /* 간편 공격: 닿으면 런지, 한 걸음 모자라면 들어가며 런지, 앞으로를 누른 채 멀리서면 플레슈 */
+  assistAttack(fwd) {
+    const f = this.f, gap = f.gap(), r = reachOf(f.opp.line === 'high' ? 'low' : 'high');
+    if (f.state !== 'guard') return f.startLunge(0.05);
+    if (fwd && gap > r + STEP_LEN * 0.6) return f.startFleche();
+    if (gap > r + 0.02 && gap <= r + STEP_LEN + 0.06) { if (f.startStep(1)) { this.pend = true; return true; } return false; }
+    return f.startLunge(0.05);
+  }
   press(a, down, repeat) {
     if (a === 'fwd' || a === 'back') {
       if (down && !repeat && a === 'back') { const now = performance.now(); if (now - this.lastBack < 280) this.buf = { a: 'backstep', t: game.clock }; this.lastBack = now; }
       this.held[a] = !!down; return;
     }
     if (!down || repeat || !playable()) return;
-    if (a === 'high' || a === 'low') { this.f.setLine(a); return; }
-    this.buf = { a, t: game.clock };
+    if (a === 'high' || a === 'low') { if (!this.f.assist) this.f.setLine(a); return; }
+    this.buf = { a, t: game.clock, fwd: this.held.fwd };
   }
   update() {
     const f = this.f;
-    if (this.buf && game.clock - this.buf.t > (this.buf.a === 'backstep' ? 0.38 : 0.22)) this.buf = null;
+    if (this.buf && game.clock - this.buf.t > (this.buf.a === 'backstep' ? 0.38 : f.assist && this.buf.a === 'lunge' ? 0.34 : 0.22)) this.buf = null;
     if (this.buf) {
       const a = this.buf.a;
-      const ok = a === 'lunge' ? f.startLunge(0.05) : a === 'parry' ? f.startParry() : a === 'feint' ? f.startFeint() : a === 'fleche' ? f.startFleche() : a === 'backstep' ? f.startBackstep() : true;
+      const ok = a === 'lunge' ? (f.assist ? this.assistAttack(this.buf.fwd || this.held.fwd) : f.startLunge(0.05)) : a === 'parry' ? f.startParry() : a === 'feint' ? f.startFeint() : a === 'fleche' ? f.startFleche() : a === 'backstep' ? f.startBackstep() : true;
       if (ok) this.buf = null;
+    }
+    if (this.pend) {   // 간편: 한 걸음 들어간 뒤 바로 찌르기
+      if (f.state === 'guard') { this.pend = false; f.startLunge(0.04); return; }
+      if (f.state !== 'step') this.pend = false;
     }
     if (f.state === 'guard' && !this.buf) {
       if (this.held.fwd && !this.held.back) f.startStep(1);
@@ -1847,7 +1920,21 @@ function applyTouchPrefs() {
 function tb(p, act, label, sub, cls = '') { return `<button type="button" class="tb ${cls}" data-p="${p}" data-act="${act}">${label}${sub ? `<small>${sub}</small>` : ''}</button>`; }
 function buildTouch() {
   const T = $('touch'); applyTouchPrefs();
-  if (settings.mode === '2p') {
+  const easy = settings.ctrl === 'easy';
+  if (settings.mode === '2p' && easy) {
+    T.innerHTML =
+      `<div class="pad l duo"><span class="tag2">P1</span>${tb(1, 'back', '◀', '뒤로')}${tb(1, 'fwd', '▶', '앞으로')}${tb(1, 'feint', '페인트', '', 'sm')}` +
+      `${tb(1, 'parry', '패리', '', 'parry')}${tb(1, 'lunge', '찌르기', '', 'lunge s2')}</div>` +
+      `<div class="pad r duo"><span class="tag2">P2</span>${tb(2, 'feint', '페인트', '', 'sm')}${tb(2, 'fwd', '◀', '앞으로')}${tb(2, 'back', '▶', '뒤로')}` +
+      `${tb(2, 'lunge', '찌르기', '', 'lunge s2')}${tb(2, 'parry', '패리', '', 'parry')}</div>`;
+  } else if (easy) {
+    const P = net.live && net.role === 'guest' ? 2 : 1;
+    const lr = P === 2 ? tb(P, 'fwd', '◀', '앞으로') + tb(P, 'back', '▶', '뒤로') : tb(P, 'back', '◀', '뒤로') + tb(P, 'fwd', '▶', '앞으로');
+    T.innerHTML =
+      `<div class="pad l move easy"><div class="hint">앞으로+찌르기 = ${flecheName()}<br>뒤로 두 번 = 백스텝</div>${lr}</div>` +
+      `<div class="pad r act"><div class="row3">${tb(P, 'feint', '페인트', '', 'sm')}</div>` +
+      `<div class="row2">${tb(P, 'parry', '패리', '막기', 'parry')}${tb(P, 'lunge', '찌르기', '런지', 'lunge big')}</div></div>`;
+  } else if (settings.mode === '2p') {
     T.innerHTML =
       `<div class="pad l duo"><span class="tag2">P1</span>${tb(1, 'high', '▲', '상단', 'sm')}${tb(1, 'feint', '페인트', '', 'sm')}${tb(1, 'fleche', flecheName(), '', 'sm')}` +
       `${tb(1, 'back', '◀', '뒤로')}${tb(1, 'fwd', '▶', '앞으로')}${tb(1, 'parry', '패리', '', 'parry')}` +
@@ -1863,7 +1950,8 @@ function buildTouch() {
       `<div class="pad r act"><div class="row3">${tb(P, 'feint', '페인트', '', 'sm')}${tb(P, 'fleche', flecheName(), '', 'sm')}${tb(P, 'backstep', '백스텝', '', 'sm')}</div>` +
       `<div class="row2">${tb(P, 'parry', '패리', '막기', 'parry')}${tb(P, 'lunge', '찌르기', '런지', 'lunge big')}</div></div>`;
   }
-  for (const k of Object.keys(hudCache)) if (/^(rip|ln)/.test(k)) delete hudCache[k];
+  for (const k of Object.keys(hudCache)) if (/^(rip|ln|rdy)/.test(k)) delete hudCache[k];
+  $('lines').classList.toggle('easy', easy);
   T.querySelectorAll('.tb').forEach(btn => {
     const a = btn.dataset.act, h = { press: (x, d, r) => humans[btn.dataset.p].press(x, d, r) };
     const down = e => { e.preventDefault(); sfx.init(); btn.classList.add('on'); try { btn.setPointerCapture(e.pointerId); } catch (_) {} h.press(a, true, false); };
@@ -1974,7 +2062,7 @@ function applyNames() {
     player.setCode('RED'); foe.setCode('GRN');
     boardState.ln = 'RED'; boardState.rn = 'GREEN'; boardState.sub = W.name + '  ·  5 TOUCHES  ·  ONLINE';
     $('keys').innerHTML = (g ? '<kbd>A</kbd>/<kbd>←</kbd> 앞으로 · <kbd>D</kbd>/<kbd>→</kbd> 뒤로' : '<kbd>A</kbd>/<kbd>←</kbd> 뒤로 · <kbd>D</kbd>/<kbd>→</kbd> 앞으로')
-      + ' · <kbd>W</kbd><kbd>S</kbd> 상·하단 · <kbd>E</kbd>/<kbd>Space</kbd> 찌르기 · <kbd>Q</kbd>/<kbd>Shift</kbd> 패리 · <kbd>F</kbd> 페인트 · <kbd>R</kbd> ' + flecheName() + ' · <kbd>C</kbd> 백스텝 · <kbd>V</kbd> 카메라';
+      + (settings.ctrl === 'easy' ? '' : ' · <kbd>W</kbd><kbd>S</kbd> 상·하단') + ' · <kbd>E</kbd>/<kbd>Space</kbd> 찌르기 · <kbd>Q</kbd>/<kbd>Shift</kbd> 패리 · <kbd>F</kbd> 페인트 · <kbd>R</kbd> ' + flecheName() + ' · <kbd>C</kbd> 백스텝 · <kbd>V</kbd> 카메라';
     return;
   }
   $('nameL').textContent = two ? 'P1' : '나'; $('tagL').textContent = two ? 'RED' : 'KOR';
@@ -1986,6 +2074,8 @@ function applyNames() {
   boardState.sub = W.name + '  ·  ' + game.target + ' TOUCHES';
   $('keys').innerHTML = two
     ? 'P1 <kbd>A</kbd><kbd>D</kbd> <kbd>W</kbd><kbd>S</kbd> <kbd>E</kbd>찌르기 <kbd>Q</kbd>패리 <kbd>F</kbd>페인트 <kbd>R</kbd>' + flecheName() + ' <kbd>C</kbd>백스텝 · P2 <kbd>J</kbd><kbd>L</kbd> <kbd>I</kbd><kbd>K</kbd> <kbd>O</kbd> <kbd>U</kbd> <kbd>;</kbd> <kbd>\'</kbd> <kbd>,</kbd> · <kbd>V</kbd>카메라 <kbd>Esc</kbd>'
+    : settings.ctrl === 'easy'
+    ? '<kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> 이동 · <kbd>Space</kbd>/<kbd>E</kbd> 찌르기 (앞으로 누른 채: ' + flecheName() + ') · <kbd>Shift</kbd>/<kbd>Q</kbd> 패리 · <kbd>F</kbd> 페인트 · 뒤로 두 번: 백스텝 · <kbd>V</kbd> 카메라 · <kbd>Esc</kbd>'
     : '<kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> 스텝 · <kbd>W</kbd><kbd>S</kbd>/<kbd>↑</kbd><kbd>↓</kbd> 상·하단 · <kbd>E</kbd>/<kbd>Space</kbd> 찌르기 · <kbd>Q</kbd>/<kbd>Shift</kbd> 패리 · <kbd>F</kbd> 페인트 · <kbd>R</kbd> ' + flecheName() + ' · <kbd>C</kbd> 백스텝 · <kbd>V</kbd> 카메라 · <kbd>Esc</kbd>';
 }
 function startBout(continueStreak = false) {
@@ -1998,6 +2088,8 @@ function startBout(continueStreak = false) {
   game.stats = { parries: 0, ripostes: 0, doubles: 0, foeParries: 0, baits: 0, fleches: 0 };
   game.paused = false; game.timeScale = 1; game.slowT = 0;
   ctrlA = humans[1];
+  player.assist = settings.ctrl === 'easy';
+  foe.assist = m === '2p' ? settings.ctrl === 'easy' : false;
   ctrlB = (m === '2p' || m === 'online') ? humans[2] : new AIController(foe, m === 'streak' ? streakPreset(game.streak) : AI_PRESETS[settings.diff]);
   applyNames();
   $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('pause').classList.add('hidden');
@@ -2012,6 +2104,7 @@ function startBout(continueStreak = false) {
 }
 function toMenu() {
   netLeave();
+  player.assist = foe.assist = false;
   game.phase = 'menu'; game.paused = false;
   $('online').classList.add('hidden'); $('againBtn').classList.remove('hidden'); $('overMenuBtn').textContent = '처음 화면';
   $('hud').classList.add('hidden'); $('over').classList.add('hidden'); $('pause').classList.add('hidden'); $('menu').classList.remove('hidden');
@@ -2171,7 +2264,7 @@ let clashCool = 0;
 function checkAttack(att, def) {
   if (!att.attackActive()) return null;
   const d = attackDistances(att, def);
-  if (d.any < 0.36 && def.isParrying() && def.parryLine === att.attackLine) return { type: 'parry' };
+  if (d.any < 0.36 && def.isParrying() && (def.assist || def.parryLine === att.attackLine)) return { type: 'parry' };
   if (d.valid <= 0) return { type: 'hit', part: d.vPart, valid: true };
   if (d.off <= 0) return { type: 'hit', part: d.oPart, valid: false };
   return null;
@@ -2295,6 +2388,7 @@ function netOnMessage(m) {
     humans[2].press(m.a, !!m.d, !!m.r);
   } else if (m.k === 'c') {
     if (m.t === 'start' && net.role === 'guest') startGuest(m.w);
+    else if (m.t === 'prefs' && net.role === 'host') foe.assist = !!m.assist;
     else if (m.t === 'over' && net.role === 'guest') showGuestOver(m);
     else if (m.t === 'bye') netPeerLost();
   }
@@ -2403,6 +2497,8 @@ function hostStartMatch() {
 function startGuest(w) {
   net.live = true; net.snaps = []; net.offSet = false; net.lamps = '';
   humans[2] = remoteHuman;
+  foe.assist = settings.ctrl === 'easy'; player.assist = false;
+  netSend({ k: 'c', t: 'prefs', assist: foe.assist });
   applyWeapon(w in WEAPONS ? w : 'epee');
   game.target = 5; game.boutTime = 180; game.time = 180; game.score = { p: 0, a: 0 }; game.ot = false; game.pri = null; game.paused = false;
   game.stats = { parries: 0, ripostes: 0, doubles: 0, foeParries: 0, baits: 0, fleches: 0 };
@@ -2489,6 +2585,8 @@ function updateHudLive() {
   }
   for (const [p, f] of [[1, player], [2, foe]]) {
     const rip = f.riposteT > 0;
+    const ready = f.state === 'guard' && f.gap() <= reachOf(f.assist ? (f.opp.line === 'high' ? 'low' : 'high') : f.line) + (f.assist ? STEP_LEN + 0.05 : 0);
+    if (hudCache['rdy' + p] !== ready) { hudCache['rdy' + p] = ready; $('touch').querySelectorAll(`.tb.lunge[data-p="${p}"]`).forEach(b => b.classList.toggle('ready', ready)); }
     if (hudCache['rip' + p] !== rip) { hudCache['rip' + p] = rip; $('touch').querySelectorAll(`.tb.lunge[data-p="${p}"]`).forEach(b => b.classList.toggle('rip', rip)); }
     if (hudCache['ln' + p] !== f.line) {
       hudCache['ln' + p] = f.line;
@@ -2508,6 +2606,8 @@ function refreshMenu() {
   });
   $('diffSeg').classList.toggle('dim', settings.mode !== 'cpu');
   $('diffNote').textContent = settings.mode === '2p' || settings.mode === 'online' ? '2P·온라인에서는 사용하지 않음' : settings.mode === 'streak' ? `이길 때마다 자동으로 강해짐 · 최고 ${bestStreak}연승` : '';
+  const sum = [settings.mode === 'cpu' ? AI_PRESETS[settings.diff].name : null, settings.ctrl === 'easy' ? '간편 조작' : '상세 조작', '터치 ' + { s: '작게', m: '보통', l: '크게' }[settings.touchSize], settings.bgm ? 'BGM 켜짐' : 'BGM 꺼짐', settings.sfx ? '효과음 켜짐' : '효과음 꺼짐'].filter(Boolean);
+  $('setSum').textContent = sum.join(' · ');
   $('tBgm').setAttribute('aria-pressed', String(settings.bgm)); $('tSfx').setAttribute('aria-pressed', String(settings.sfx));
   applyTouchPrefs();
 }
@@ -2532,7 +2632,7 @@ $('againBtn').addEventListener('click', () => {
 });
 $('overMenuBtn').addEventListener('click', toMenu);
 addEventListener('pointerdown', () => sfx.init(), { passive: true });
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); applyTouchPrefs(); placeMsgAbovePads(); });
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); lineMats.forEach(m => m.resolution.set(innerWidth, innerHeight)); applyTouchPrefs(); placeMsgAbovePads(); });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { redrawTex(boardTex); redrawTex(ledTex); });
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
 
