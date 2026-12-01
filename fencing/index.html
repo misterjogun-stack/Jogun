@@ -123,6 +123,12 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .seg button.sel{border-color:var(--accent);background:rgba(98,176,255,.18);box-shadow:inset 0 0 0 1px var(--accent)}
 .seg.dim{opacity:.4;pointer-events:none}
 .seg.mini button{padding:8px 4px;font-size:13px}
+.seg.four{grid-template-columns:repeat(4,1fr)}
+.onl input{flex:1;min-width:120px;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font-size:20px;letter-spacing:.3em;text-align:center;font-family:Oswald,system-ui,sans-serif;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+.onl .codeShow{margin:14px 0 4px;font-size:14px;color:var(--muted)}
+.onl .codeShow b{display:block;font-family:Oswald,system-ui,sans-serif;font-size:56px;letter-spacing:.25em;color:#fff;margin-top:4px}
+#onStatus{min-height:1.4em;color:#cfe4ff;font-size:14px;margin-top:12px}
+#onStatus.err{color:#ffb3a8}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .toggles{display:flex;gap:8px;flex-wrap:wrap}
 .toggles button{padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-weight:800}
@@ -161,6 +167,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   #lines{top:calc(104px + var(--safe-t));font-size:11px}
   .brand{font-size:38px}
   .two,.ctrls{grid-template-columns:1fr}
+  .seg.four{grid-template-columns:repeat(2,1fr)}
 }
 @media (max-height:460px){
   #toolbar{top:calc(8px + var(--safe-t));left:auto;right:12px;transform:none}
@@ -221,9 +228,10 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
     <p class="tag">3D FENCING · 펜싱</p>
 
     <div class="label">MODE</div>
-    <div class="seg" data-key="mode">
+    <div class="seg four" data-key="mode">
       <button type="button" data-v="cpu">1P vs CPU<small>AI와 대전</small></button>
       <button type="button" data-v="2p">2P LOCAL<small>한 기기에서 둘이</small></button>
+      <button type="button" data-v="online">ONLINE<small>방 코드로 친구와</small></button>
       <button type="button" data-v="streak">연승 도전<small>끝까지 버텨라</small></button>
     </div>
 
@@ -294,6 +302,21 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
       <button class="big ghost" id="restartBtn" type="button">다시 시작</button>
       <button class="big ghost" id="menuBtn" type="button">처음 화면</button>
     </div>
+  </div>
+</div>
+
+<div id="online" class="overlay hidden">
+  <div class="card narrow onl" style="text-align:center">
+    <h2 class="result" style="font-size:38px">ONLINE</h2>
+    <p style="color:var(--muted);font-size:14px;margin:6px 0 0">방을 만든 사람이 빨강, 코드로 들어온 사람이 초록입니다. 무기는 방장이 고른 것으로 합니다.</p>
+    <div id="onLobby">
+      <div class="row"><button class="big" id="onCreate" type="button">방 만들기</button></div>
+      <div class="row"><input id="onCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="0000" aria-label="방 코드 4자리"><button class="big ghost" id="onJoin" type="button" style="flex:0 0 auto;min-width:110px">참가</button></div>
+    </div>
+    <div id="onCodeBox" class="codeShow hidden">상대에게 이 코드를 알려 주세요<b id="onCodeVal" class="num">0000</b></div>
+    <div id="onStatus"></div>
+    <div id="onLink" class="hidden" style="margin-top:12px;font-size:14px;color:#cfe4ff"></div>
+    <div class="row"><button class="big ghost" id="onBack" type="button">처음 화면</button></div>
   </div>
 </div>
 
@@ -876,7 +899,13 @@ class Audio3 {
   }
 }
 const sfx = new Audio3();
+const sfxRaw = {};
+for (const name of ['beep', 'clash', 'tick', 'whoosh', 'swish', 'step', 'stomp', 'wobble', 'cheer']) {
+  const o = sfx[name].bind(sfx); sfxRaw[name] = o;
+  sfx[name] = (...a) => { netEmit('sfx', [name, ...a]); return o(...a); };
+}
 function say(text) {
+  netEmit('say', [text]);
   if (!settings.sfx || !('speechSynthesis' in window)) return;
   try {
     speechSynthesis.cancel();
@@ -905,6 +934,7 @@ const sparks = (() => {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V3(), Z = new V3(0, 0, 1), dv = new V3();
   return {
     burst(at, count = 40, power = 1) {
+      netEmit('spk', [Math.round(at.x * 1e3) / 1e3, Math.round(at.y * 1e3) / 1e3, Math.round(at.z * 1e3) / 1e3, count, power]);
       for (let k = 0; k < count; k++) {
         const s = P[head]; head = (head + 1) % N;
         s.p.copy(at); s.v.set(rand(-1, 1), rand(-0.3, 1.2), rand(-1, 1)).normalize().multiplyScalar(rand(1.5, 6.5) * power);
@@ -1768,13 +1798,18 @@ class Human {
     }
   }
 }
-const humans = { 1: new Human(player), 2: new Human(foe) };
+const humanFoe = new Human(foe);
+const humans = { 1: new Human(player), 2: humanFoe };
 function playable() { return !game.paused && (game.phase === 'fight' || game.phase === 'engarde'); }
 
 const KEYS1 = { KeyA: 'back', KeyD: 'fwd', KeyW: 'high', KeyS: 'low', KeyE: 'lunge', KeyQ: 'parry', KeyF: 'feint', KeyR: 'fleche', KeyC: 'backstep' };
 const KEYS1ALT = { ArrowLeft: 'back', ArrowRight: 'fwd', ArrowUp: 'high', ArrowDown: 'low', Space: 'lunge', ShiftLeft: 'parry', ShiftRight: 'parry' };
 const KEYS2 = { KeyJ: 'fwd', KeyL: 'back', KeyI: 'high', KeyK: 'low', KeyO: 'lunge', KeyU: 'parry', Semicolon: 'feint', Quote: 'fleche', Comma: 'backstep' };
 function mapKey(code) {
+  if (net.live && net.role === 'guest') {   // 참가자(초록)는 화면 방향 그대로: 왼쪽 = 앞으로
+    const a = KEYS1[code] || KEYS1ALT[code]; if (!a) return null;
+    return [2, a === 'fwd' ? 'back' : a === 'back' ? 'fwd' : a];
+  }
   if (KEYS1[code]) return [1, KEYS1[code]];
   if (settings.mode !== '2p' && KEYS1ALT[code]) return [1, KEYS1ALT[code]];
   if (settings.mode === '2p' && KEYS2[code]) return [2, KEYS2[code]];
@@ -1783,8 +1818,9 @@ function mapKey(code) {
 addEventListener('keydown', e => {
   sfx.init();
   if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); togglePause(); return; }
+  if (!$('online').classList.contains('hidden')) { if (e.code === 'Enter' && document.activeElement === $('onCode')) onJoin(); return; }
   if (e.code === 'KeyV') { toggleCam(); return; }
-  if (e.code === 'Enter' && (game.phase === 'menu' || game.phase === 'over')) { e.preventDefault(); game.phase === 'over' ? $('againBtn').click() : startBout(); return; }
+  if (e.code === 'Enter' && (game.phase === 'menu' || game.phase === 'over')) { e.preventDefault(); game.phase === 'over' ? $('againBtn').click() : $('startBtn').click(); return; }
   if (game.phase === 'menu' || game.phase === 'over') return;
   const m = mapKey(e.code); if (!m) return;
   e.preventDefault();
@@ -1820,14 +1856,16 @@ function buildTouch() {
       `${tb(2, 'parry', '패리', '', 'parry')}${tb(2, 'fwd', '◀', '앞으로')}${tb(2, 'back', '▶', '뒤로')}` +
       `${tb(2, 'lunge', '찌르기', '', 'lunge s2')}${tb(2, 'low', '▼', '하단', 'sm')}</div>`;
   } else {
+    const P = net.live && net.role === 'guest' ? 2 : 1;
+    const lr = P === 2 ? tb(P, 'fwd', '◀', '앞으로') + tb(P, 'back', '▶', '뒤로') : tb(P, 'back', '◀', '뒤로') + tb(P, 'fwd', '▶', '앞으로');
     T.innerHTML =
-      `<div class="pad l move">${tb(1, 'high', '▲ 상단 라인', '', 's2')}${tb(1, 'back', '◀', '뒤로')}${tb(1, 'fwd', '▶', '앞으로')}${tb(1, 'low', '▼ 하단 라인', '', 's2')}</div>` +
-      `<div class="pad r act"><div class="row3">${tb(1, 'feint', '페인트', '', 'sm')}${tb(1, 'fleche', flecheName(), '', 'sm')}${tb(1, 'backstep', '백스텝', '', 'sm')}</div>` +
-      `<div class="row2">${tb(1, 'parry', '패리', '막기', 'parry')}${tb(1, 'lunge', '찌르기', '런지', 'lunge big')}</div></div>`;
+      `<div class="pad l move">${tb(P, 'high', '▲ 상단 라인', '', 's2')}${lr}${tb(P, 'low', '▼ 하단 라인', '', 's2')}</div>` +
+      `<div class="pad r act"><div class="row3">${tb(P, 'feint', '페인트', '', 'sm')}${tb(P, 'fleche', flecheName(), '', 'sm')}${tb(P, 'backstep', '백스텝', '', 'sm')}</div>` +
+      `<div class="row2">${tb(P, 'parry', '패리', '막기', 'parry')}${tb(P, 'lunge', '찌르기', '런지', 'lunge big')}</div></div>`;
   }
   for (const k of Object.keys(hudCache)) if (/^(rip|ln)/.test(k)) delete hudCache[k];
   T.querySelectorAll('.tb').forEach(btn => {
-    const h = humans[btn.dataset.p], a = btn.dataset.act;
+    const a = btn.dataset.act, h = { press: (x, d, r) => humans[btn.dataset.p].press(x, d, r) };
     const down = e => { e.preventDefault(); sfx.init(); btn.classList.add('on'); try { btn.setPointerCapture(e.pointerId); } catch (_) {} h.press(a, true, false); };
     const up = () => { btn.classList.remove('on'); h.press(a, false); };
     btn.addEventListener('pointerdown', down);
@@ -1882,9 +1920,10 @@ function updateCamera(rdt) {
     _cl.set(mid + dist * 0.02, PY + 1.12, 0);
   } else {
     fov = aspect < 1 ? 62 : 48;
-    const px = player.x + player.lp * 0.25;
-    _cp.set(px - 2.05, PY + 1.95, 0.8);
-    _cl.set(lerp(px, foe.x, 0.78), PY + 1.12, -0.05);
+    const me = net.live && net.role === 'guest' ? foe : player, op = me === player ? foe : player;
+    const px = me.x + me.dir * me.lp * 0.25;
+    _cp.set(px - me.dir * 2.05, PY + 1.95, 0.8 * me.dir);
+    _cl.set(lerp(px, op.x, 0.78), PY + 1.12, -0.05 * me.dir);
   }
   const k = 1 - Math.exp(-rdt * 3.6);
   cam.pos.lerp(_cp, k); cam.look.lerp(_cl, k); cam.fov = lerp(cam.fov, fov, k);
@@ -1905,9 +1944,11 @@ let ctrlA = new AIController(player, AI_PRESETS.demo), ctrlB = new AIController(
 player.reset(-(2 + FF) - 0.4); foe.reset(2 + FF + 0.4);
 
 const flecheName = () => WEAPON === 'sabre' ? '플런지' : '플레슈';
-const nameOf = s => settings.mode === '2p' ? (s === 'p' ? 'P1' : 'P2') : (s === 'p' ? '나' : '상대');
+const isDuo = () => settings.mode === '2p' || settings.mode === 'online';
+const nameOf = s => settings.mode === '2p' ? (s === 'p' ? 'P1' : 'P2') : settings.mode === 'online' ? (s === 'p' ? 'RED' : 'GREEN') : (s === 'p' ? '나' : '상대');
+function setFade(on) { netEmit('fade', [on ? 1 : 0]); $('fade').classList.toggle('on', on); }
 function schedule(list) { game.seq = list.map(([t, fn]) => ({ t, fn })); game.seqT = 0; }
-function showMsg(main, sub = '', cls = '', dur = 1.1) { $('msgMain').textContent = main; $('msgSub').textContent = sub; $('msg').className = 'show ' + cls; game.msgT = dur; }
+function showMsg(main, sub = '', cls = '', dur = 1.1) { netEmit('msg', [main, sub, cls, dur]); $('msgMain').textContent = main; $('msgSub').textContent = sub; $('msg').className = 'show ' + cls; game.msgT = dur; }
 function placeEnGarde() {
   player.reset(-(2 + FF)); foe.reset(2 + FF);
   ctrlA.reset(); ctrlB.reset(); humans[1].reset(); humans[2].reset();
@@ -1925,6 +1966,17 @@ function engardeSequence(first) {
 function applyWeapon(w) { WEAPON = w; player.setWeapon(w); foe.setWeapon(w); }
 function applyNames() {
   const m = settings.mode, W = WEAPONS[WEAPON], two = m === '2p';
+  if (m === 'online') {
+    const g = net.role === 'guest';
+    $('nameL').textContent = g ? '상대' : '나'; $('tagL').textContent = 'RED';
+    $('nameR').textContent = g ? '나' : '상대'; $('tagR').textContent = 'GREEN';
+    $('lineLabelL').textContent = g ? '상대 라인' : '내 라인'; $('lineLabelR').textContent = g ? '내 라인' : '상대 라인';
+    player.setCode('RED'); foe.setCode('GRN');
+    boardState.ln = 'RED'; boardState.rn = 'GREEN'; boardState.sub = W.name + '  ·  5 TOUCHES  ·  ONLINE';
+    $('keys').innerHTML = (g ? '<kbd>A</kbd>/<kbd>←</kbd> 앞으로 · <kbd>D</kbd>/<kbd>→</kbd> 뒤로' : '<kbd>A</kbd>/<kbd>←</kbd> 뒤로 · <kbd>D</kbd>/<kbd>→</kbd> 앞으로')
+      + ' · <kbd>W</kbd><kbd>S</kbd> 상·하단 · <kbd>E</kbd>/<kbd>Space</kbd> 찌르기 · <kbd>Q</kbd>/<kbd>Shift</kbd> 패리 · <kbd>F</kbd> 페인트 · <kbd>R</kbd> ' + flecheName() + ' · <kbd>C</kbd> 백스텝 · <kbd>V</kbd> 카메라';
+    return;
+  }
   $('nameL').textContent = two ? 'P1' : '나'; $('tagL').textContent = two ? 'RED' : 'KOR';
   $('nameR').textContent = two ? 'P2' : '상대';
   $('tagR').textContent = two ? 'GREEN' : 'CPU · ' + (m === 'streak' ? ctrlB.P.name : AI_PRESETS[settings.diff].name);
@@ -1946,7 +1998,7 @@ function startBout(continueStreak = false) {
   game.stats = { parries: 0, ripostes: 0, doubles: 0, foeParries: 0, baits: 0, fleches: 0 };
   game.paused = false; game.timeScale = 1; game.slowT = 0;
   ctrlA = humans[1];
-  ctrlB = m === '2p' ? humans[2] : new AIController(foe, m === 'streak' ? streakPreset(game.streak) : AI_PRESETS[settings.diff]);
+  ctrlB = (m === '2p' || m === 'online') ? humans[2] : new AIController(foe, m === 'streak' ? streakPreset(game.streak) : AI_PRESETS[settings.diff]);
   applyNames();
   $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('pause').classList.add('hidden');
   $('hud').classList.remove('hidden');
@@ -1959,7 +2011,9 @@ function startBout(continueStreak = false) {
   sfx.bgmDuck(false);
 }
 function toMenu() {
+  netLeave();
   game.phase = 'menu'; game.paused = false;
+  $('online').classList.add('hidden'); $('againBtn').classList.remove('hidden'); $('overMenuBtn').textContent = '처음 화면';
   $('hud').classList.add('hidden'); $('over').classList.add('hidden'); $('pause').classList.add('hidden'); $('menu').classList.remove('hidden');
   ctrlA = new AIController(player, AI_PRESETS.demo); ctrlB = new AIController(foe, AI_PRESETS.demo);
   player.reset(-(2 + FF) - 0.4); foe.reset(2 + FF + 0.4); setLamp('p', null); setLamp('a', null);
@@ -1967,12 +2021,17 @@ function toMenu() {
 }
 function togglePause(force) {
   if (game.phase === 'menu' || game.phase === 'over') return;
+  if (net.live) {   // 온라인은 경기를 멈출 수 없다: 나가기 메뉴만 연다
+    const show = force !== undefined ? force : $('pause').classList.contains('hidden');
+    $('pause').classList.toggle('hidden', !show); $('restartBtn').classList.add('hidden'); return;
+  }
+  $('restartBtn').classList.remove('hidden');
   game.paused = force !== undefined ? force : !game.paused;
   $('pause').classList.toggle('hidden', !game.paused);
   humans[1].reset(); humans[2].reset();
   sfx.bgmDuck(game.paused);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) togglePause(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !net.live) togglePause(true); });
 
 function syncBoard() {
   Object.assign(boardState, { l: game.score.p, r: game.score.a, time: game.time, ot: game.ot, pri: game.pri });
@@ -2011,7 +2070,7 @@ function resolveTouch() {
   setLamp('p', hp ? (hp.valid ? 'c' : 'w') : null); setLamp('a', ha ? (ha.valid ? 'c' : 'w') : null);
   sfx.beep();
   let gp = 0, ga = 0, main = 'TOUCHE !', sub = '', cls = '';
-  const who = s => settings.mode === '2p' ? nameOf(s) + ' 득점' : s === 'p' ? '나의 득점' : '상대 득점';
+  const who = s => isDuo() ? nameOf(s) + ' 득점' : s === 'p' ? '나의 득점' : '상대 득점';
   if (!W.priority) {
     if (hp && ha) {
       game.stats.doubles++; main = 'COUP DOUBLE'; cls = 'amber';
@@ -2058,8 +2117,8 @@ function afterTouch() {
   if (!w && game.ot && p !== a) w = p > a ? 'p' : 'a';
   if (w) return endBout(w);
   if (game.time <= 0) return timeUp();
-  $('fade').classList.add('on');
-  schedule([[0.32, placeEnGarde], [0.42, () => { $('fade').classList.remove('on'); engardeSequence(false); }]]);
+  setFade(true);
+  schedule([[0.32, placeEnGarde], [0.42, () => { setFade(false); engardeSequence(false); }]]);
   game.phase = 'reset';
 }
 function timeUp() {
@@ -2069,11 +2128,13 @@ function timeUp() {
   game.ot = true; game.time = 60; game.pri = Math.random() < 0.5 ? 'p' : 'a'; syncBoard();
   showMsg('PRIORITÉ', '동점! 1분 연장전 · 우선권: ' + nameOf(game.pri) + ' (시간이 끝나면 우선권 쪽 승리)', 'amber', 2.4);
   game.phase = 'reset';
-  $('fade').classList.add('on');
-  schedule([[0.35, placeEnGarde], [0.5, () => $('fade').classList.remove('on')], [2.5, () => engardeSequence(false)]]);
+  setFade(true);
+  schedule([[0.35, placeEnGarde], [0.5, () => setFade(false)], [2.5, () => engardeSequence(false)]]);
 }
 function endBout(w, why = '') {
   game.phase = 'over';
+  if (net.live && net.role === 'host') netSend({ k: 'c', t: 'over', w, why, s: [game.score.p, game.score.a] });
+  $('againBtn').classList.remove('hidden'); $('overMenuBtn').textContent = net.live ? '나가기' : '처음 화면';
   const S = game.stats, m = settings.mode;
   $('resultTitle').textContent = m === '2p' ? (w === 'p' ? 'P1 승리!' : 'P2 승리!') : (w === 'p' ? '승리!' : '패배');
   $('resultTitle').style.color = w === 'p' ? 'var(--red)' : 'var(--green)';
@@ -2096,7 +2157,7 @@ function endBout(w, why = '') {
 }
 
 let flashQueue = 0;
-function triggerFlashes(n) { flashQueue += n; }
+function triggerFlashes(n) { netEmit('fl', [n]); flashQueue += n; }
 function updateFlashes(dt) {
   const B = arena.flashB;
   if (flashQueue > 0 && Math.random() < 0.5) { flashQueue--; B[(Math.random() * B.length) | 0] = rand(0.7, 1.2); }
@@ -2120,9 +2181,9 @@ function doParry(att, def) {
   if (dd < 0.3) _h3.lerpVectors(_h1, _h2, 0.5); else _h3.lerpVectors(att.bladeBase, att.tip, 0.7);
   att.stun(); def.riposteT = RIPOSTE_WIN; def.vibV += 8; def.wobV -= 10;
   sparks.burst(_h3, 46, 1.1); sfx.clash(1); cam.shake = Math.max(cam.shake, 0.12);
-  const two = settings.mode === '2p';
-  if (def === player) { game.stats.parries++; showMsg('PARADE !', two ? 'P1 패리 성공 · 리포스트 찬스!' : '패리 성공 · 지금 찌르면 리포스트!', 'blue', 0.9); }
-  else { game.stats.foeParries++; showMsg('PARADE !', two ? 'P2 패리 성공 · 리포스트 찬스!' : '상대가 막았다 · 물러나거나 다시 막으세요', 'green', 0.9); }
+  const two = isDuo();
+  if (def === player) { game.stats.parries++; showMsg('PARADE !', two ? nameOf('p') + ' 패리 성공 · 리포스트 찬스!' : '패리 성공 · 지금 찌르면 리포스트!', 'blue', 0.9); }
+  else { game.stats.foeParries++; showMsg('PARADE !', two ? nameOf('a') + ' 패리 성공 · 리포스트 찬스!' : '상대가 막았다 · 물러나거나 다시 막으세요', 'green', 0.9); }
 }
 function checkFeintBait(att, def) {
   if (def.state === 'parry' && !def.baited && def.isParrying() && att.state === 'feint' && att.t > 0.05 && def.gap() <= reachMax() + 0.6) {
@@ -2140,6 +2201,229 @@ function checkBladeClash(dt) {
   if (d < 0.014) { clashCool = 0.25; _h3.lerpVectors(_h1, _h2, 0.5); sparks.burst(_h3, 16, 0.7); sfx.clash(0.55); player.vibV += 4; foe.vibV += 4; }
 }
 
+
+/* =====================================================================
+   온라인 대전 (방 코드)
+   방장(빨강)이 판정을 맡고 경기 상황을 초당 20번 보낸다. 참가자(초록)는 받은 상황을
+   부드럽게 이어 그리고, 자기 입력만 방장에게 보낸다.
+   ===================================================================== */
+// Supabase 실시간 채널 (공개용 anon 키: 브라우저에 노출돼도 되는 키이며, 이 프로젝트는 데이터베이스를 쓰지 않는다)
+const NET_CFG = {
+  url: 'https://lxsyddrwingcatkygwot.supabase.co',
+  key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx4c3lkZHJ3aW5nY2F0a3lnd290Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMDQ1OTQsImV4cCI6MjExMTY4MDU5NH0.L5Jy03yjdl_eki66vthUyFDg4ZSyUPFlUKdM-iVtZxM',
+  hosted: 'https://engarde-3d.vercel.app'
+};
+const net = { role: null, live: false, peer: false, tr: null, code: '', snaps: [], events: [], off: 0, offSet: false, sendAcc: 0, joinedAt: 0, lamps: '' };
+const NF = ['x', 't', 'lp', 'ext', 'ffOff', 'bfOff', 'ffLift', 'bfLift', 'hipShift', 'lean2', 'parryE', 'lineBlend', 'bend', 'vib', 'wob', 'defYaw', 'defPitch', 'flinch', 'bob', 'clock', 'riposteT'];
+const STATES = ['guard', 'step', 'lunge', 'fleche', 'feint', 'parry', 'stun', 'stagger'];
+const PHASES = ['menu', 'engarde', 'fight', 'lockout', 'touch', 'reset', 'over'];
+const netLocal = () => new URLSearchParams(location.search).get('net') === 'local';
+function netUsable() {
+  if (netLocal()) return true;
+  if (!NET_CFG.url) return false;
+  const h = location.hostname;
+  return location.protocol === 'file:' || h === 'localhost' || h === '127.0.0.1' || h.endsWith('.vercel.app') || (NET_CFG.hosted && h === new URL(NET_CFG.hosted).hostname);
+}
+function netEmit(type, args) { if (net.role === 'host' && net.live) net.events.push([type, args]); }
+function netSend(msg) { try { net.tr && net.tr.send(msg); } catch (e) { console.warn('[net] send', e); } }
+function loadScript(src) { return new Promise((res, rej) => { if (window.supabase) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('스크립트를 불러오지 못했습니다')); document.head.appendChild(s); }); }
+async function supaTransport(code, role, h) {
+  await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js');
+  const client = window.supabase.createClient(NET_CFG.url, NET_CFG.key, { realtime: { params: { eventsPerSecond: 60 } } });
+  const ch = client.channel('engarde3d-' + code, { config: { broadcast: { self: false, ack: false }, presence: { key: role + '-' + Math.random().toString(36).slice(2, 8) } } });
+  ch.on('broadcast', { event: 'm' }, ({ payload }) => h.onMessage(payload));
+  ch.on('presence', { event: 'sync' }, () => h.onPeers(Object.values(ch.presenceState()).flat().map(p => ({ role: p.role, t: p.t }))));
+  await new Promise((res, rej) => {
+    const to = setTimeout(() => rej(new Error('서버에 연결하지 못했습니다')), 9000);
+    ch.subscribe(async st => {
+      if (st === 'SUBSCRIBED') { clearTimeout(to); await ch.track({ role, t: net.joinedAt }); res(); }
+      else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { clearTimeout(to); rej(new Error('서버에 연결하지 못했습니다')); }
+    });
+  });
+  return { send: m => ch.send({ type: 'broadcast', event: 'm', payload: m }), leave: () => { try { ch.untrack(); ch.unsubscribe(); client.removeAllChannels(); } catch (_) {} } };
+}
+async function localTransport(code, role, h) {   // 시험용: 같은 브라우저의 다른 창과 통신
+  const bc = new BroadcastChannel('engarde3d-' + code), id = Math.random().toString(36).slice(2), peers = new Map();
+  const report = () => h.onPeers([{ role, t: net.joinedAt }, ...peers.values()]);
+  bc.onmessage = e => {
+    const m = e.data;
+    if (m.k === '_hi' || m.k === '_ack') { if (!peers.has(m.id)) { peers.set(m.id, { role: m.role, t: m.t }); if (m.k === '_hi') bc.postMessage({ k: '_ack', id, role, t: net.joinedAt }); report(); } return; }
+    if (m.k === '_bye') { peers.delete(m.id); report(); return; }
+    h.onMessage(m);
+  };
+  bc.postMessage({ k: '_hi', id, role, t: net.joinedAt }); report();
+  return { send: m => bc.postMessage(m), leave: () => { bc.postMessage({ k: '_bye', id }); bc.close(); } };
+}
+function onStatus(text, err) { const el = $('onStatus'); el.textContent = text; el.className = err ? 'err' : ''; }
+async function netConnect(role, code) {
+  netLeave();
+  Object.assign(net, { role, code, live: false, peer: false, snaps: [], events: [], offSet: false, sendAcc: 0, joinedAt: Date.now(), lamps: '' });
+  const h = { onMessage: netOnMessage, onPeers: netOnPeers };
+  net.tr = netLocal() ? await localTransport(code, role, h) : await supaTransport(code, role, h);
+}
+function netLeave() {
+  if (net.tr) { try { netSend({ k: 'c', t: 'bye' }); net.tr.leave(); } catch (_) {} }
+  net.tr = null; net.live = false; net.peer = false; net.role = null;
+  humans[2] = humanFoe;
+}
+function netOnPeers(list) {
+  const hosts = list.filter(p => p.role === 'host'), guests = list.filter(p => p.role === 'guest');
+  if (net.role === 'host') {
+    if (guests.length && !net.peer) { net.peer = true; hostStartMatch(); }
+    else if (!guests.length && net.peer) netPeerLost();
+  } else if (net.role === 'guest') {
+    if (guests.length > 1 && guests.some(g => g.t < net.joinedAt)) { onStatus('이미 두 사람이 대전 중인 방이에요', true); netLeave(); showLobby(); return; }
+    if (hosts.length) { if (!net.peer) { net.peer = true; onStatus('방에 들어왔어요 · 곧 시작합니다'); } }
+    else if (net.peer) netPeerLost();
+  }
+}
+function netPeerLost() {
+  const wasLive = net.live;
+  net.peer = false;
+  if (wasLive || game.phase === 'over') {
+    showMsg('연결 끊김', '상대가 나갔습니다', 'amber', 2.5);
+    setTimeout(() => { if (!net.peer) { netLeave(); $('online').classList.add('hidden'); toMenu(); } }, 2600);
+  } else if (net.role === 'host') onStatus('상대가 나갔어요 · 다시 기다리는 중');
+}
+function netOnMessage(m) {
+  if (m.k === 's' && net.role === 'guest') {
+    const sample = m.t - game.clock;
+    net.off = net.offSet ? net.off + (sample - net.off) * 0.08 : sample; net.offSet = true;
+    net.snaps.push(m); if (net.snaps.length > 40) net.snaps.shift();
+    if (m.e && m.e.length) applyNetEvents(m.e);
+  } else if (m.k === 'i' && net.role === 'host' && net.live) {
+    humans[2].press(m.a, !!m.d, !!m.r);
+  } else if (m.k === 'c') {
+    if (m.t === 'start' && net.role === 'guest') startGuest(m.w);
+    else if (m.t === 'over' && net.role === 'guest') showGuestOver(m);
+    else if (m.t === 'bye') netPeerLost();
+  }
+}
+function applyNetEvents(list) {
+  for (const [type, a] of list) {
+    if (type === 'msg') showMsg(a[0], a[1], a[2], a[3]);
+    else if (type === 'sfx') { const f = sfxRaw[a[0]]; if (f) f(...a.slice(1)); }
+    else if (type === 'spk') sparks.burst(new V3(a[0], a[1], a[2]), a[3], a[4]);
+    else if (type === 'say') say(a[0]);
+    else if (type === 'fl') triggerFlashes(a[0]);
+    else if (type === 'fade') $('fade').classList.toggle('on', !!a[0]);
+  }
+}
+function packF(f) {
+  const a = NF.map(k => Math.round(f[k] * 1e4) / 1e4);
+  a.push(STATES.indexOf(f.state), f.line === 'low' ? 1 : 0, f.attackLine === 'low' ? 1 : 0, f.parryLine === 'low' ? 1 : 0, f.contact ? 1 : 0);
+  return a;
+}
+function unpackF(f, a, b, al) {
+  NF.forEach((k, i) => { f[k] = (k === 'clock' || k === 't') ? b[i] : lerp(a[i], b[i], al); });
+  const n = NF.length;
+  f.state = STATES[b[n]] || 'guard'; f.line = b[n + 1] ? 'low' : 'high'; f.attackLine = b[n + 2] ? 'low' : 'high'; f.parryLine = b[n + 3] ? 'low' : 'high'; f.contact = !!b[n + 4];
+}
+function netHostTick(rdt) {
+  net.sendAcc += rdt;
+  if (net.sendAcc < 0.05) return;
+  net.sendAcc = 0;
+  netSend({ k: 's', t: Math.round(game.clock * 1000) / 1000, f: [packF(player), packF(foe)],
+    g: [PHASES.indexOf(game.phase), game.score.p, game.score.a, Math.round(game.time * 100) / 100, game.ot ? 1 : 0, game.pri === 'p' ? 1 : game.pri === 'a' ? 2 : 0,
+        machine.pC.level, machine.pW.level, machine.aC.level, machine.aW.level, Math.round(cam.shake * 100) / 100],
+    e: net.events.splice(0) });
+}
+function guestStep(rdt) {
+  game.clock += rdt;
+  if (game.msgT > 0) { game.msgT -= rdt; if (game.msgT <= 0) $('msg').className = ''; }
+  const S = net.snaps;
+  if (S.length) {
+    const rt = game.clock + net.off - 0.12;
+    let a = S[S.length - 1], b = a;
+    for (let i = S.length - 1; i > 0; i--) if (S[i - 1].t <= rt) { a = S[i - 1]; b = S[i]; break; }
+    if (rt < S[0].t) { a = b = S[0]; }
+    const al = b.t > a.t ? clamp((rt - a.t) / (b.t - a.t), 0, 1) : 1;
+    unpackF(player, a.f[0], b.f[0], al); unpackF(foe, a.f[1], b.f[1], al);
+    const g = b.g;
+    game.phase = PHASES[g[0]] || 'fight';
+    if (g[1] !== game.score.p || g[2] !== game.score.a || !!g[4] !== game.ot) { game.score.p = g[1]; game.score.a = g[2]; game.ot = !!g[4]; game.pri = g[5] === 1 ? 'p' : g[5] === 2 ? 'a' : null; game.time = g[3]; syncBoard(); }
+    game.time = g[3]; updateTimerText();
+    const lk = g.slice(6, 10).join('');
+    if (lk !== net.lamps) { net.lamps = lk; setLamp('p', g[6] ? 'c' : g[7] ? 'w' : null); setLamp('a', g[8] ? 'c' : g[9] ? 'w' : null); }
+    cam.shake = Math.max(cam.shake, g[10] || 0);
+    while (S.length > 2 && S[1].t < rt - 0.5) S.shift();
+  }
+  player.pose(foe); foe.pose(player);
+  if (rdt > 0) for (const f of [player, foe]) f.trail.update(f.cutA, f.tip, f.tip.distanceTo(f.prevTip) / rdt, rdt);
+  player.prevTip.copy(player.tip); foe.prevTip.copy(foe.tip);
+  sparks.update(rdt); dust.update(rdt); updateLamps(rdt, game.clock); updateFlashes(rdt);
+  updateHudLive();
+}
+/* 참가자 입력: 방장에게 보낸다 (뒤로 두 번은 여기서 백스텝으로 바꿔 보냄) */
+const remoteHuman = {
+  lastBack: 0,
+  press(a, d, r) {
+    if (a === 'back' && d && !r) { const now = performance.now(); if (now - this.lastBack < 280) netSend({ k: 'i', a: 'backstep', d: 1, r: 0 }); this.lastBack = now; }
+    netSend({ k: 'i', a, d: d ? 1 : 0, r: r ? 1 : 0 });
+  },
+  reset() {}, update() {}
+};
+function showLobby() { $('onLobby').classList.remove('hidden'); $('onCodeBox').classList.add('hidden'); }
+function openOnline() {
+  $('menu').classList.add('hidden'); $('online').classList.remove('hidden'); showLobby(); onStatus('');
+  const ok = netUsable();
+  $('onLobby').classList.toggle('hidden', !ok);
+  $('onLink').classList.toggle('hidden', ok);
+  if (!ok) $('onLink').innerHTML = NET_CFG.hosted
+    ? `이 화면에서는 온라인 연결이 막혀 있어요. 아래 주소에서 열어 주세요.<br><a href="${NET_CFG.hosted}" target="_blank" rel="noopener" style="color:#8cc4ff;word-break:break-all">${NET_CFG.hosted}</a>`
+    : '온라인 서버가 아직 설정되지 않았습니다.';
+}
+async function onCreate() {
+  sfx.init();
+  const code = String(Math.floor(1000 + Math.random() * 9000));
+  try {
+    onStatus('방을 만드는 중…');
+    await netConnect('host', code);
+    $('onLobby').classList.add('hidden'); $('onCodeBox').classList.remove('hidden'); $('onCodeVal').textContent = code;
+    onStatus('상대를 기다리는 중…');
+  } catch (e) { onStatus(e.message || '연결하지 못했습니다', true); netLeave(); }
+}
+async function onJoin() {
+  sfx.init();
+  const code = ($('onCode').value || '').replace(/\D/g, '');
+  if (code.length !== 4) { onStatus('방 코드 4자리를 입력해 주세요', true); return; }
+  try {
+    onStatus('방을 찾는 중…');
+    await netConnect('guest', code);
+    setTimeout(() => { if (net.role === 'guest' && !net.peer) { onStatus('그 코드의 방을 찾지 못했어요. 코드를 다시 확인해 주세요', true); netLeave(); } }, 3500);
+  } catch (e) { onStatus(e.message || '연결하지 못했습니다', true); netLeave(); }
+}
+function hostStartMatch() {
+  onStatus('상대가 들어왔어요!');
+  net.live = true;
+  $('online').classList.add('hidden');
+  startBout();
+  netSend({ k: 'c', t: 'start', w: WEAPON });
+}
+function startGuest(w) {
+  net.live = true; net.snaps = []; net.offSet = false; net.lamps = '';
+  humans[2] = remoteHuman;
+  applyWeapon(w in WEAPONS ? w : 'epee');
+  game.target = 5; game.boutTime = 180; game.time = 180; game.score = { p: 0, a: 0 }; game.ot = false; game.pri = null; game.paused = false;
+  game.stats = { parries: 0, ripostes: 0, doubles: 0, foeParries: 0, baits: 0, fleches: 0 };
+  applyNames();
+  $('online').classList.add('hidden'); $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('pause').classList.add('hidden');
+  $('hud').classList.remove('hidden');
+  buildTouch(); if (isTouch) enableTouchUI(); placeMsgAbovePads();
+  cam.pos.set(0, PY + 2.6, 12);
+  player.reset(-(2 + FF)); foe.reset(2 + FF); setLamp('p', null); setLamp('a', null);
+  game.phase = 'engarde'; syncBoard();
+}
+function showGuestOver(m) {
+  game.phase = 'over';
+  const win = m.w === 'a';
+  $('resultTitle').textContent = win ? '승리!' : '패배'; $('resultTitle').style.color = m.w === 'p' ? 'var(--red)' : 'var(--green)';
+  $('finalL').textContent = m.s[0]; $('finalR').textContent = m.s[1];
+  $('resultSub').textContent = (m.why ? m.why + ' · ' : '') + '방장이 다시 시작하면 바로 이어집니다';
+  $('stats').innerHTML = ''; $('againBtn').classList.add('hidden'); $('overMenuBtn').textContent = '나가기';
+  setTimeout(() => { if (game.phase === 'over') $('over').classList.remove('hidden'); }, 1300);
+}
+
 /* =====================================================================
    메인 루프
    ===================================================================== */
@@ -2147,7 +2431,8 @@ let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   const rdt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
-  if (!game.paused) step(rdt);
+  if (net.live && net.role === 'guest') guestStep(rdt);
+  else if (!game.paused) step(rdt);
   updateCamera(game.paused ? 0 : rdt);
   renderer.render(scene, camera);
 }
@@ -2179,8 +2464,8 @@ function step(rdt) {
     if (ph === 'fight') { checkFeintBait(player, foe); checkFeintBait(foe, player); }
     checkBladeClash(dt);
     if (game.phase === 'fight') {
-      if (player.backEdgeDist() < -0.03) awardPenalty(player, '후방 한계선 이탈 · ' + (settings.mode === '2p' ? 'P2' : '상대') + ' 득점');
-      else if (foe.backEdgeDist() < -0.03) awardPenalty(foe, (settings.mode === '2p' ? 'P2' : '상대') + ' 후방 한계선 이탈 · ' + (settings.mode === '2p' ? 'P1' : '나의') + ' 득점');
+      if (player.backEdgeDist() < -0.03) awardPenalty(player, '후방 한계선 이탈 · ' + (isDuo() ? nameOf('a') : '상대') + ' 득점');
+      else if (foe.backEdgeDist() < -0.03) awardPenalty(foe, (isDuo() ? nameOf('a') : '상대') + ' 후방 한계선 이탈 · ' + (isDuo() ? nameOf('p') : '나의') + ' 득점');
     }
   }
   if (game.phase === 'lockout') { game.lock.t += dt; if (game.lock.t >= WEAPONS[WEAPON].lockout) resolveTouch(); }
@@ -2188,6 +2473,7 @@ function step(rdt) {
   player.prevTip.copy(player.tip); foe.prevTip.copy(foe.tip);
   sparks.update(dt); dust.update(rdt); updateLamps(rdt, game.clock); updateFlashes(rdt);
   updateHudLive();
+  if (net.live && net.role === 'host') netHostTick(rdt);
 }
 const hudCache = {};
 function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
@@ -2195,7 +2481,7 @@ function updateHudLive() {
   if (game.phase === 'menu') return;
   setText('lineL', player.line === 'high' ? '상단' : '하단');
   setText('lineR', foe.line === 'high' ? '상단' : '하단');
-  const gap = foe.x - player.x, reach = reachOf(player.line);
+  const gap = foe.x - player.x, reach = reachOf((net.live && net.role === 'guest' ? foe : player).line);
   const st = gap <= reach ? 'in' : gap <= reach + STEP_LEN + 0.05 ? 'near' : 'far';
   if (hudCache.dist !== st) {
     hudCache.dist = st; const el = $('distTag'); el.className = st === 'far' ? '' : st;
@@ -2221,7 +2507,7 @@ function refreshMenu() {
     seg.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.v === settings[k]));
   });
   $('diffSeg').classList.toggle('dim', settings.mode !== 'cpu');
-  $('diffNote').textContent = settings.mode === '2p' ? '2P에서는 사용하지 않음' : settings.mode === 'streak' ? `이길 때마다 자동으로 강해짐 · 최고 ${bestStreak}연승` : '';
+  $('diffNote').textContent = settings.mode === '2p' || settings.mode === 'online' ? '2P·온라인에서는 사용하지 않음' : settings.mode === 'streak' ? `이길 때마다 자동으로 강해짐 · 최고 ${bestStreak}연승` : '';
   $('tBgm').setAttribute('aria-pressed', String(settings.bgm)); $('tSfx').setAttribute('aria-pressed', String(settings.sfx));
   applyTouchPrefs();
 }
@@ -2231,13 +2517,19 @@ document.querySelectorAll('.seg[data-key] button').forEach(b => b.addEventListen
 }));
 $('tBgm').addEventListener('click', () => { settings.bgm = !settings.bgm; saveSettings(); sfx.init(); sfx.setBgm(settings.bgm); refreshMenu(); });
 $('tSfx').addEventListener('click', () => { settings.sfx = !settings.sfx; saveSettings(); sfx.init(); sfx.setSfx(settings.sfx); refreshMenu(); });
-$('startBtn').addEventListener('click', () => startBout());
+$('startBtn').addEventListener('click', () => settings.mode === 'online' ? openOnline() : startBout());
+$('onCreate').addEventListener('click', onCreate);
+$('onJoin').addEventListener('click', onJoin);
+$('onBack').addEventListener('click', () => { netLeave(); toMenu(); });
 $('camBtn').addEventListener('click', () => { sfx.init(); toggleCam(); $('camBtn').blur(); });
 $('pauseBtn').addEventListener('click', () => { sfx.init(); togglePause(); $('pauseBtn').blur(); });
 $('resumeBtn').addEventListener('click', () => togglePause(false));
 $('restartBtn').addEventListener('click', () => startBout());
 $('menuBtn').addEventListener('click', toMenu);
-$('againBtn').addEventListener('click', () => startBout($('againBtn').dataset.cont === '1'));
+$('againBtn').addEventListener('click', () => {
+  if (net.live && net.role === 'host') { startBout(); netSend({ k: 'c', t: 'start', w: WEAPON }); return; }
+  startBout($('againBtn').dataset.cont === '1');
+});
 $('overMenuBtn').addEventListener('click', toMenu);
 addEventListener('pointerdown', () => sfx.init(), { passive: true });
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight, false); applyTouchPrefs(); placeMsgAbovePads(); });
@@ -2247,7 +2539,7 @@ if ('speechSynthesis' in window) speechSynthesis.getVoices();
 refreshMenu();
 applyWeapon(WEAPON);
 syncBoard();
-window.__game = { game, player, foe, REACH, cam, humans, settings, startBout, toMenu, get ctrlB() { return ctrlB; },
+window.__game = { game, player, foe, REACH, cam, humans, settings, startBout, toMenu, net, get ctrlB() { return ctrlB; },
   sim(sec) { for (let i = 0; i < sec * 60; i++) { step(1 / 60); updateCamera(1 / 60); } } };
 requestAnimationFrame(frame);
 </script>
