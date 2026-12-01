@@ -355,11 +355,11 @@ const T_STUN = 0.85, T_STAGGER = 0.75, RIPOSTE_WIN = 0.9, BODY_FREEZE = 0.045;
 const T_FEINT = 0.36, FL_WIND = 0.1, FL_RUN = 0.42, FL_REC = 0.78, FL_DIST = 1.55;
 
 const WEAPONS = {
-  epee:  { name: 'ÉPÉE',    ko: '에페',   blade: 0.9,  guardR: 0.068, guardTh: 0.95, r0: 0.0062, r1: 0.0028, sides: 3, lockout: 0.045, priority: false, cut: false,
+  epee:  { name: 'ÉPÉE',    ko: '에페',   blade: 0.9,  guardR: 0.068, guardTh: 0.95, r0: 0.0098, r1: 0.0046, sides: 3, lockout: 0.045, priority: false, cut: false,
            valid: () => true, off: () => false },
-  foil:  { name: 'FLEURET', ko: '플뢰레', blade: 0.9,  guardR: 0.05,  guardTh: 0.85, r0: 0.0046, r1: 0.0022, sides: 4, lockout: 0.3, priority: true, cut: false,
+  foil:  { name: 'FLEURET', ko: '플뢰레', blade: 0.9,  guardR: 0.05,  guardTh: 0.85, r0: 0.0078, r1: 0.0038, sides: 4, lockout: 0.3, priority: true, cut: false,
            valid: n => n === 'torso', off: n => n === 'head' || n.startsWith('thigh') || n.startsWith('shin') || n.startsWith('foot') },
-  sabre: { name: 'SABRE',   ko: '사브르', blade: 0.88, guardR: 0.062, guardTh: 0.8,  r0: 0.0062, r1: 0.003,  sides: 4, lockout: 0.17, priority: true, cut: true,
+  sabre: { name: 'SABRE',   ko: '사브르', blade: 0.88, guardR: 0.062, guardTh: 0.8,  r0: 0.0088, r1: 0.0044,  sides: 4, lockout: 0.17, priority: true, cut: true,
            valid: n => n === 'torso' || n === 'head' || n.includes('arm'), off: () => false },
 };
 let WEAPON = settings.weapon in WEAPONS ? settings.weapon : 'epee';
@@ -933,9 +933,10 @@ const sparks = (() => {
    선수
    ===================================================================== */
 const FM = {
-  jacket: new THREE.MeshStandardMaterial({ color: 0xf1f1ec, roughness: 0.78 }),
-  pants: new THREE.MeshStandardMaterial({ color: 0xe9e9e3, roughness: 0.8 }),
-  sock: new THREE.MeshStandardMaterial({ color: 0xf6f6f6, roughness: 0.86 }),
+  jacket: new THREE.MeshPhysicalMaterial({ color: 0xf2f1ec, roughness: 0.8, sheen: 1, sheenRoughness: 0.55, sheenColor: 0xffffff }),
+  pants: new THREE.MeshPhysicalMaterial({ color: 0xeceae3, roughness: 0.82, sheen: 1, sheenRoughness: 0.6, sheenColor: 0xffffff }),
+  sock: new THREE.MeshPhysicalMaterial({ color: 0xf7f7f7, roughness: 0.86, sheen: 0.8, sheenRoughness: 0.7, sheenColor: 0xffffff }),
+  lame: new THREE.MeshStandardMaterial({ color: 0xd2d6dc, metalness: 0.85, roughness: 0.32 }),
   shoe: new THREE.MeshStandardMaterial({ color: 0xdfe2e6, roughness: 0.5 }),
   sole: new THREE.MeshStandardMaterial({ color: 0x202329, roughness: 0.7 }),
   glove: new THREE.MeshStandardMaterial({ color: 0xe7e2d7, roughness: 0.7 }),
@@ -943,7 +944,7 @@ const FM = {
   mask: new THREE.MeshStandardMaterial({ map: maskTex, metalness: 0.65, roughness: 0.36 }),
   bib: new THREE.MeshStandardMaterial({ color: 0xefefea, roughness: 0.85, side: THREE.DoubleSide }),
   trim: new THREE.MeshStandardMaterial({ color: 0xcfd4da, metalness: 0.85, roughness: 0.28 }),
-  blade: new THREE.MeshStandardMaterial({ color: 0xd6dbe1, metalness: 1, roughness: 0.18, flatShading: true }),
+  blade: new THREE.MeshStandardMaterial({ color: 0xe8edf3, metalness: 0.9, roughness: 0.2, flatShading: true, emissive: 0x4a5464, emissiveIntensity: 0.7 }),
   chrome: new THREE.MeshStandardMaterial({ color: 0xeef1f4, metalness: 1, roughness: 0.1, side: THREE.DoubleSide }),
   grip: new THREE.MeshStandardMaterial({ color: 0x1a1b1e, roughness: 0.6 }),
   wire: new THREE.LineBasicMaterial({ color: 0x15171b }),
@@ -952,6 +953,41 @@ function mesh(geo, mat, parent, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
 }
 const capGeo = (r, len) => new THREE.CapsuleGeometry(r, Math.max(0.001, len), 5, 14);
+/* 팔다리: 뼈 방향(-Y)으로 굵기가 변하는 매끈한 회전체. rs = [[t(0~1), 반지름], ...] */
+function limbGeo(L, rs, seg = 22) {
+  const V2 = THREE.Vector2, pts = [], r0 = rs[0][1], rN = rs[rs.length - 1][1];
+  pts.push(new V2(0.0001, -L - rN * 0.6), new V2(rN * 0.72, -L - rN * 0.42));
+  for (let i = rs.length - 1; i >= 0; i--) pts.push(new V2(rs[i][1], -rs[i][0] * L));
+  pts.push(new V2(r0 * 0.72, r0 * 0.42), new V2(0.0001, r0 * 0.6));
+  return new THREE.LatheGeometry(pts, seg);
+}
+const lathe = (prof, seg = 30) => new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(Math.max(0.0001, r), y)), seg);
+/* 칼 잔상: 칼날 바깥쪽이 지나간 자리를 잠깐 남긴다 */
+function makeTrail(tint) {
+  const N = 12, pos = new Float32Array(N * 6), col = new Float32Array(N * 6), idx = [];
+  for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  m.frustumCulled = false; scene.add(m);
+  const hb = Array.from({ length: N }, () => new V3()), ht = Array.from({ length: N }, () => new V3());
+  const c = new THREE.Color(tint).lerp(new THREE.Color(1, 1, 1), 0.65);
+  let str = 0, init = false;
+  return {
+    update(base, tip, speed, dt) {
+      if (!init) { hb.forEach(v => v.copy(base)); ht.forEach(v => v.copy(tip)); init = true; }
+      for (let i = N - 1; i > 0; i--) { hb[i].copy(hb[i - 1]); ht[i].copy(ht[i - 1]); }
+      hb[0].copy(base); ht[0].copy(tip);
+      str = damp(str, clamp((speed - 1.2) / 3.5, 0, 1), 20, dt);
+      for (let i = 0; i < N; i++) {
+        const f = Math.pow(1 - i / (N - 1), 1.6) * str * 0.55;
+        pos.set([hb[i].x, hb[i].y, hb[i].z, ht[i].x, ht[i].y, ht[i].z], i * 6);
+        col.set([c.r * f * 0.2, c.g * f * 0.2, c.b * f * 0.2, c.r * f, c.g * f, c.b * f], i * 6);
+      }
+      g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;
+    }
+  };
+}
 
 function buildSword(w) {
   const W = WEAPONS[w], g = new THREE.Group(); scene.add(g);
@@ -992,13 +1028,17 @@ class Fencer {
     this.hips = new THREE.Group(); this.root.add(this.hips);
     this.torso = new THREE.Group(); this.hips.add(this.torso);
     const T = this.torso;
-    const pel = mesh(new THREE.SphereGeometry(1, 20, 14), FM.pants, T, 0, 0.02, 0); pel.scale.set(0.15, 0.13, 0.185);
-    const abd = mesh(capGeo(0.135, 0.12), FM.jacket, T, 0, 0.17, 0); abd.scale.set(0.8, 1, 1.12);
-    const chest = mesh(capGeo(0.15, 0.2), FM.jacket, T, 0, 0.36, 0); chest.scale.set(0.78, 1, 1.2);
+    // 엉덩이→허리→가슴→어깨로 이어지는 하나의 몸통
+    mesh(lathe([[0, -0.075], [0.07, -0.07], [0.125, -0.045], [0.152, 0], [0.158, 0.05], [0.152, 0.11], [0.146, 0.15]]), FM.pants, T).scale.set(0.76, 1, 1.16);
+    mesh(lathe([[0.16, 0.07], [0.158, 0.13], [0.142, 0.2], [0.144, 0.27], [0.155, 0.35], [0.164, 0.42], [0.167, 0.47], [0.157, 0.52], [0.122, 0.56], [0.078, 0.59], [0.056, 0.61], [0, 0.616]]), FM.jacket, T).scale.set(0.76, 1, 1.18);
+    // 플뢰레·사브르 라메(금속 조끼)
+    this.lameT = mesh(lathe([[0, -0.07], [0.1, -0.06], [0.158, -0.01], [0.163, 0.05], [0.165, 0.13], [0.148, 0.2], [0.15, 0.27], [0.16, 0.35], [0.169, 0.42], [0.171, 0.47], [0.16, 0.52], [0.128, 0.555]]), FM.lame, T);
+    this.lameT.scale.set(0.78, 1, 1.2);
+    this.lameS = [];
     this.patchMat = new THREE.MeshStandardMaterial({ map: nameTex(code, '#' + new THREE.Color(color).getHexString()), roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 });
     const patch = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.088), this.patchMat);
-    patch.position.set(-0.121, 0.42, 0); patch.rotation.y = -Math.PI / 2; T.add(patch);
-    mesh(new THREE.CylinderGeometry(0.052, 0.06, 0.12, 12), FM.jacket, T, 0, 0.6, 0);
+    patch.position.set(-0.137, 0.42, 0); patch.rotation.y = -Math.PI / 2; T.add(patch);
+    mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.1, 18), FM.jacket, T, 0, 0.63, 0);
     this.mkChest = new THREE.Object3D(); this.mkChest.position.set(0.02, 0.36, 0); T.add(this.mkChest);
     this.mkBelly = new THREE.Object3D(); this.mkBelly.position.set(0.02, 0.17, 0); T.add(this.mkBelly);
     this.mkNeck = new THREE.Object3D(); this.mkNeck.position.set(0, 0.56, 0); T.add(this.mkNeck);
@@ -1015,31 +1055,35 @@ class Fencer {
     mesh(new THREE.BoxGeometry(0.18, 0.012, 0.03), FM.trim, H, -0.01, 0.152, 0);
     this.shR = new THREE.Group(); this.shR.position.set(0, 0.5, 0.2); T.add(this.shR);
     this.shL = new THREE.Group(); this.shL.position.set(0, 0.5, -0.2); T.add(this.shL);
-    mesh(new THREE.SphereGeometry(0.072, 14, 10), FM.jacket, this.shR);
-    mesh(new THREE.SphereGeometry(0.07, 14, 10), FM.jacket, this.shL);
+    mesh(new THREE.SphereGeometry(0.062, 20, 14), FM.jacket, this.shR);
+    mesh(new THREE.SphereGeometry(0.06, 20, 14), FM.jacket, this.shL);
     const arm = (sh, weapon) => {
       const ua = new THREE.Group(); sh.add(ua);
-      mesh(capGeo(0.048, ARM1 - 0.07), FM.jacket, ua, 0, -ARM1 / 2, 0);
-      if (weapon) mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 14), team, ua, 0, -0.09, 0);
+      mesh(limbGeo(ARM1, [[0, 0.055], [0.25, 0.056], [0.6, 0.049], [1, 0.043]]), FM.jacket, ua);
+      this.lameS.push(mesh(limbGeo(ARM1, [[0, 0.059], [0.25, 0.06], [0.6, 0.053], [1, 0.047]]), FM.lame, ua));
+      if (weapon) mesh(new THREE.CylinderGeometry(0.0605, 0.059, 0.03, 22), team, ua, 0, -0.09, 0);
       const fa = new THREE.Group(); fa.position.y = -ARM1; ua.add(fa);
-      mesh(capGeo(0.041, ARM2 - 0.07), FM.jacket, fa, 0, -ARM2 / 2, 0);
+      mesh(new THREE.SphereGeometry(0.044, 18, 12), FM.jacket, fa);
+      mesh(limbGeo(ARM2, [[0, 0.043], [0.25, 0.047], [0.7, 0.038], [1, 0.033]]), FM.jacket, fa);
+      this.lameS.push(mesh(limbGeo(ARM2 * (weapon ? 0.7 : 1), [[0, 0.047], [0.25, 0.051], [0.7, 0.042], [1, 0.037]]), FM.lame, fa));
       const wr = new THREE.Group(); wr.position.y = -ARM2; fa.add(wr);
-      if (weapon) {
-        mesh(new THREE.CylinderGeometry(0.058, 0.05, 0.11, 14), FM.glove, fa, 0, -ARM2 + 0.035, 0);
-        const hd = mesh(new THREE.SphereGeometry(1, 12, 10), FM.glove, wr, 0, -0.03, 0); hd.scale.set(0.045, 0.055, 0.04);
-      } else {
-        const hd = mesh(new THREE.SphereGeometry(1, 12, 10), FM.skin, wr, 0, -0.035, 0); hd.scale.set(0.028, 0.048, 0.022);
-      }
+      const mat = weapon ? FM.glove : FM.skin;
+      if (weapon) mesh(lathe([[0.034, -0.005], [0.046, 0.03], [0.06, 0.09], [0.058, 0.1]], 22), FM.glove, fa, 0, -ARM2, 0);
+      const hd = mesh(new THREE.SphereGeometry(1, 18, 14), mat, wr, 0, -0.035, 0);
+      hd.scale.set(weapon ? 0.04 : 0.03, weapon ? 0.053 : 0.048, weapon ? 0.036 : 0.024);
+      const thumb = mesh(new THREE.SphereGeometry(1, 12, 8), mat, wr, 0.012, -0.022, weapon ? 0.03 : 0.021);
+      thumb.scale.set(0.012, 0.026, 0.012); thumb.rotation.z = 0.4;
       return { ua, fa, wr };
     };
     ({ ua: this.uaR, fa: this.faR, wr: this.wrR } = arm(this.shR, true));
     ({ ua: this.uaL, fa: this.faL, wr: this.wrL } = arm(this.shL, false));
     const leg = z => {
       const th = new THREE.Group(); th.position.set(0, -0.03, z); T.add(th);
-      mesh(capGeo(0.078, LEG1 - 0.08), FM.pants, th, 0, -LEG1 / 2, 0);
+      mesh(limbGeo(LEG1, [[0, 0.088], [0.12, 0.09], [0.5, 0.076], [0.85, 0.062], [1, 0.057]]), FM.pants, th);
       const kn = new THREE.Group(); kn.position.y = -LEG1; th.add(kn);
-      mesh(new THREE.SphereGeometry(0.066, 12, 10), FM.pants, kn);
-      mesh(capGeo(0.056, LEG2 - 0.08), FM.sock, kn, 0, -LEG2 / 2, 0);
+      mesh(new THREE.SphereGeometry(0.059, 20, 14), FM.pants, kn);
+      mesh(new THREE.CylinderGeometry(0.061, 0.059, 0.035, 22), FM.pants, kn, 0, -0.06, 0);
+      mesh(limbGeo(LEG2, [[0, 0.054], [0.22, 0.062], [0.55, 0.05], [0.85, 0.039], [1, 0.036]]), FM.sock, kn);
       const ank = new THREE.Object3D(); ank.position.y = -LEG2; kn.add(ank);
       return { th, kn, ank };
     };
@@ -1047,9 +1091,9 @@ class Fencer {
     ({ th: this.thL, kn: this.knL, ank: this.ankL } = leg(-0.1));
     const foot = () => {
       const f = new THREE.Group(); this.root.add(f);
-      mesh(new THREE.BoxGeometry(0.26, 0.06, 0.095), FM.shoe, f, 0.06, 0.045, 0);
-      mesh(new THREE.BoxGeometry(0.27, 0.018, 0.1), FM.sole, f, 0.06, 0.009, 0);
-      mesh(new THREE.SphereGeometry(0.05, 10, 8), FM.sock, f, 0, 0.085, 0);
+      const up = mesh(new THREE.CapsuleGeometry(0.046, 0.17, 6, 18), FM.shoe, f, 0.06, 0.044, 0); up.rotation.z = Math.PI / 2; up.scale.set(0.82, 1, 1.05);
+      mesh(new THREE.BoxGeometry(0.27, 0.016, 0.094), FM.sole, f, 0.06, 0.008, 0);
+      mesh(new THREE.SphereGeometry(0.041, 16, 12), FM.sock, f, 0, 0.085, 0);
       return f;
     };
     this.footF = foot(); this.footB = foot();
@@ -1057,6 +1101,7 @@ class Fencer {
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(26 * 3), 3));
     this.wire = new THREE.Line(wg, FM.wire); this.wire.frustumCulled = false; scene.add(this.wire);
     this.tip = new V3(); this.prevTip = new V3(); this.bladeBase = new V3(); this.cutA = new V3();
+    this.trail = makeTrail(color);
     this.caps = ['torso', 'head', 'thighR', 'shinR', 'thighL', 'shinL', 'uarmR', 'farmR', 'uarmL', 'farmL', 'footF', 'footB']
       .map(n => ({ name: n, a: new V3(), b: new V3(), r: 0.06 }));
     this.tmp = Array.from({ length: 14 }, () => new V3());
@@ -1065,7 +1110,10 @@ class Fencer {
     this.opp = null;
     this.reset(0);
   }
-  setWeapon(w) { if (this.sword) disposeTree(this.sword.group); this.sword = buildSword(w); }
+  setWeapon(w) {
+    if (this.sword) disposeTree(this.sword.group); this.sword = buildSword(w);
+    if (this.lameT) { this.lameT.visible = w !== 'epee'; this.lameS.forEach(m => { m.visible = w === 'sabre'; }); }
+  }
   setCode(code) { const old = this.patchMat.map; this.patchMat.map = nameTex(code, '#' + new THREE.Color(this.color).getHexString()); this.patchMat.needsUpdate = true; if (old) old.dispose(); }
   reset(x) {
     Object.assign(this, {
@@ -1947,6 +1995,7 @@ function step(rdt) {
     }
   }
   if (game.phase === 'lockout') { game.lock.t += dt; if (game.lock.t >= WEAPONS[WEAPON].lockout) resolveTouch(); }
+  if (dt > 0) for (const f of [player, foe]) f.trail.update(f.cutA, f.tip, f.tip.distanceTo(f.prevTip) / dt, dt);
   player.prevTip.copy(player.tip); foe.prevTip.copy(foe.tip);
   sparks.update(dt); dust.update(rdt); updateLamps(rdt, game.clock); updateFlashes(rdt);
   updateHudLive();
