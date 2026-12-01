@@ -171,7 +171,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-height:460px) and (max-width:760px){ .camtxt{display:none} #topbar .who span{display:none} }
 </style>
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
 </head>
 <body>
@@ -312,6 +312,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 <script type="module">
 import * as THREE from 'three';
+import { edgeTable, triTable } from 'three/addons/objects/MarchingCubes.js';
 
 /* =====================================================================
    유틸
@@ -1028,17 +1029,19 @@ class Fencer {
     this.hips = new THREE.Group(); this.root.add(this.hips);
     this.torso = new THREE.Group(); this.hips.add(this.torso);
     const T = this.torso;
-    // 엉덩이→허리→가슴→어깨로 이어지는 하나의 몸통
-    mesh(lathe([[0, -0.075], [0.07, -0.07], [0.125, -0.045], [0.152, 0], [0.158, 0.05], [0.152, 0.11], [0.146, 0.15]]), FM.pants, T).scale.set(0.76, 1, 1.16);
-    mesh(lathe([[0.16, 0.07], [0.158, 0.13], [0.142, 0.2], [0.144, 0.27], [0.155, 0.35], [0.164, 0.42], [0.167, 0.47], [0.157, 0.52], [0.122, 0.56], [0.078, 0.59], [0.056, 0.61], [0, 0.616]]), FM.jacket, T).scale.set(0.76, 1, 1.18);
+    this.seg = []; const seg = m => (this.seg.push(m), m);
+    this.uLame = { value: 0 };
+    // 엉덩이→허리→가슴→어깨로 이어지는 하나의 몸통 (피부 생성 실패 시 예비)
+    seg(mesh(lathe([[0, -0.075], [0.07, -0.07], [0.125, -0.045], [0.152, 0], [0.158, 0.05], [0.152, 0.11], [0.146, 0.15]]), FM.pants, T)).scale.set(0.76, 1, 1.16);
+    seg(mesh(lathe([[0.16, 0.07], [0.158, 0.13], [0.142, 0.2], [0.144, 0.27], [0.155, 0.35], [0.164, 0.42], [0.167, 0.47], [0.157, 0.52], [0.122, 0.56], [0.078, 0.59], [0.056, 0.61], [0, 0.616]]), FM.jacket, T)).scale.set(0.76, 1, 1.18);
     // 플뢰레·사브르 라메(금속 조끼)
     this.lameT = mesh(lathe([[0, -0.07], [0.1, -0.06], [0.158, -0.01], [0.163, 0.05], [0.165, 0.13], [0.148, 0.2], [0.15, 0.27], [0.16, 0.35], [0.169, 0.42], [0.171, 0.47], [0.16, 0.52], [0.128, 0.555]]), FM.lame, T);
     this.lameT.scale.set(0.78, 1, 1.2);
     this.lameS = [];
     this.patchMat = new THREE.MeshStandardMaterial({ map: nameTex(code, '#' + new THREE.Color(color).getHexString()), roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 });
     const patch = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.088), this.patchMat);
-    patch.position.set(-0.137, 0.42, 0); patch.rotation.y = -Math.PI / 2; T.add(patch);
-    mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.1, 18), FM.jacket, T, 0, 0.63, 0);
+    patch.position.set(-0.13, 0.42, 0); this.patch = patch; patch.rotation.y = -Math.PI / 2; T.add(patch);
+    seg(mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.1, 18), FM.jacket, T, 0, 0.63, 0));
     this.mkChest = new THREE.Object3D(); this.mkChest.position.set(0.02, 0.36, 0); T.add(this.mkChest);
     this.mkBelly = new THREE.Object3D(); this.mkBelly.position.set(0.02, 0.17, 0); T.add(this.mkBelly);
     this.mkNeck = new THREE.Object3D(); this.mkNeck.position.set(0, 0.56, 0); T.add(this.mkNeck);
@@ -1055,16 +1058,16 @@ class Fencer {
     mesh(new THREE.BoxGeometry(0.18, 0.012, 0.03), FM.trim, H, -0.01, 0.152, 0);
     this.shR = new THREE.Group(); this.shR.position.set(0, 0.5, 0.2); T.add(this.shR);
     this.shL = new THREE.Group(); this.shL.position.set(0, 0.5, -0.2); T.add(this.shL);
-    mesh(new THREE.SphereGeometry(0.062, 20, 14), FM.jacket, this.shR);
-    mesh(new THREE.SphereGeometry(0.06, 20, 14), FM.jacket, this.shL);
+    seg(mesh(new THREE.SphereGeometry(0.062, 20, 14), FM.jacket, this.shR));
+    seg(mesh(new THREE.SphereGeometry(0.06, 20, 14), FM.jacket, this.shL));
     const arm = (sh, weapon) => {
       const ua = new THREE.Group(); sh.add(ua);
-      mesh(limbGeo(ARM1, [[0, 0.055], [0.25, 0.056], [0.6, 0.049], [1, 0.043]]), FM.jacket, ua);
+      seg(mesh(limbGeo(ARM1, [[0, 0.055], [0.25, 0.056], [0.6, 0.049], [1, 0.043]]), FM.jacket, ua));
       this.lameS.push(mesh(limbGeo(ARM1, [[0, 0.059], [0.25, 0.06], [0.6, 0.053], [1, 0.047]]), FM.lame, ua));
       if (weapon) mesh(new THREE.CylinderGeometry(0.0605, 0.059, 0.03, 22), team, ua, 0, -0.09, 0);
       const fa = new THREE.Group(); fa.position.y = -ARM1; ua.add(fa);
-      mesh(new THREE.SphereGeometry(0.044, 18, 12), FM.jacket, fa);
-      mesh(limbGeo(ARM2, [[0, 0.043], [0.25, 0.047], [0.7, 0.038], [1, 0.033]]), FM.jacket, fa);
+      seg(mesh(new THREE.SphereGeometry(0.044, 18, 12), FM.jacket, fa));
+      seg(mesh(limbGeo(ARM2, [[0, 0.043], [0.25, 0.047], [0.7, 0.038], [1, 0.033]]), FM.jacket, fa));
       this.lameS.push(mesh(limbGeo(ARM2 * (weapon ? 0.7 : 1), [[0, 0.047], [0.25, 0.051], [0.7, 0.042], [1, 0.037]]), FM.lame, fa));
       const wr = new THREE.Group(); wr.position.y = -ARM2; fa.add(wr);
       const mat = weapon ? FM.glove : FM.skin;
@@ -1079,11 +1082,11 @@ class Fencer {
     ({ ua: this.uaL, fa: this.faL, wr: this.wrL } = arm(this.shL, false));
     const leg = z => {
       const th = new THREE.Group(); th.position.set(0, -0.03, z); T.add(th);
-      mesh(limbGeo(LEG1, [[0, 0.088], [0.12, 0.09], [0.5, 0.076], [0.85, 0.062], [1, 0.057]]), FM.pants, th);
+      seg(mesh(limbGeo(LEG1, [[0, 0.088], [0.12, 0.09], [0.5, 0.076], [0.85, 0.062], [1, 0.057]]), FM.pants, th));
       const kn = new THREE.Group(); kn.position.y = -LEG1; th.add(kn);
-      mesh(new THREE.SphereGeometry(0.059, 20, 14), FM.pants, kn);
+      seg(mesh(new THREE.SphereGeometry(0.059, 20, 14), FM.pants, kn));
       mesh(new THREE.CylinderGeometry(0.061, 0.059, 0.035, 22), FM.pants, kn, 0, -0.06, 0);
-      mesh(limbGeo(LEG2, [[0, 0.054], [0.22, 0.062], [0.55, 0.05], [0.85, 0.039], [1, 0.036]]), FM.sock, kn);
+      seg(mesh(limbGeo(LEG2, [[0, 0.054], [0.22, 0.062], [0.55, 0.05], [0.85, 0.039], [1, 0.036]]), FM.sock, kn));
       const ank = new THREE.Object3D(); ank.position.y = -LEG2; kn.add(ank);
       return { th, kn, ank };
     };
@@ -1093,7 +1096,7 @@ class Fencer {
       const f = new THREE.Group(); this.root.add(f);
       const up = mesh(new THREE.CapsuleGeometry(0.046, 0.17, 6, 18), FM.shoe, f, 0.06, 0.044, 0); up.rotation.z = Math.PI / 2; up.scale.set(0.82, 1, 1.05);
       mesh(new THREE.BoxGeometry(0.27, 0.016, 0.094), FM.sole, f, 0.06, 0.008, 0);
-      mesh(new THREE.SphereGeometry(0.041, 16, 12), FM.sock, f, 0, 0.085, 0);
+      seg(mesh(new THREE.SphereGeometry(0.041, 16, 12), FM.sock, f, 0, 0.085, 0));
       return f;
     };
     this.footF = foot(); this.footB = foot();
@@ -1112,7 +1115,8 @@ class Fencer {
   }
   setWeapon(w) {
     if (this.sword) disposeTree(this.sword.group); this.sword = buildSword(w);
-    if (this.lameT) { this.lameT.visible = w !== 'epee'; this.lameS.forEach(m => { m.visible = w === 'sabre'; }); }
+    this.uLame.value = w === 'foil' ? 1 : w === 'sabre' ? 2 : 0;
+    if (this.lameT) { this.lameT.visible = !this.skin && w !== 'epee'; this.lameS.forEach(m => { m.visible = !this.skin && w === 'sabre'; }); }
   }
   setCode(code) { const old = this.patchMat.map; this.patchMat.map = nameTex(code, '#' + new THREE.Color(this.color).getHexString()); this.patchMat.needsUpdate = true; if (old) old.dispose(); }
   reset(x) {
@@ -1403,6 +1407,191 @@ const _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 const player = new Fencer(1, 0xd62828, 'KOR');
 const foe = new Fencer(-1, 0x16a34a, 'CPU');
 player.opp = foe; foe.opp = player;
+
+/* =====================================================================
+   끊김 없는 몸: 부드럽게 이어 붙인 형태(SDF) → 표면 추출(마칭 큐브) → 뼈대에 스키닝
+   얼굴은 마스크가 가리므로, 몸의 실루엣과 관절이 매끈하게 굽혀지는 데 집중한다.
+   ===================================================================== */
+const BONE_KEYS = ['torso', 'uaR', 'faR', 'uaL', 'faL', 'thR', 'knR', 'thL', 'knL'];
+const TORSO_Y = [-0.075, -0.07, -0.045, 0, 0.05, 0.11, 0.17, 0.2, 0.27, 0.35, 0.42, 0.47, 0.52, 0.56, 0.59, 0.61, 0.616];
+const TORSO_R = [0.0, 0.07, 0.125, 0.152, 0.158, 0.155, 0.146, 0.142, 0.144, 0.155, 0.164, 0.167, 0.157, 0.122, 0.078, 0.056, 0.0];
+const REG_COL = { jacket: new THREE.Color(0xf2f1ec), pants: new THREE.Color(0xebe9e2), sock: new THREE.Color(0xf8f8f8) };
+function torsoR(y) {
+  if (y <= TORSO_Y[0] || y >= TORSO_Y[TORSO_Y.length - 1]) return 0;
+  let i = 1; while (TORSO_Y[i] < y) i++;
+  // 구간 경계에서도 기울기가 이어지는 3차 곡선 (금속 반사에 줄무늬가 생기지 않게)
+  const Y = TORSO_Y, Rr = TORSO_R, n = Y.length - 1;
+  const tan = k => (Rr[Math.min(n, k + 1)] - Rr[Math.max(0, k - 1)]) / (Y[Math.min(n, k + 1)] - Y[Math.max(0, k - 1)]);
+  const y0 = Y[i - 1], dy = Y[i] - y0, t = (y - y0) / dy, t2 = t * t, t3 = t2 * t;
+  return Math.max(0, (2 * t3 - 3 * t2 + 1) * Rr[i - 1] + (t3 - 2 * t2 + t) * dy * tan(i - 1) + (-2 * t3 + 3 * t2) * Rr[i] + (t3 - t2) * dy * tan(i));
+}
+function sminK(a, b, k) { if (k <= 0) return Math.min(a, b); const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; }
+function makeCone(a, b, r1, r2, bone, reg, k, lame) {
+  const bax = b.x - a.x, bay = b.y - a.y, baz = b.z - a.z, l2 = bax * bax + bay * bay + baz * baz, rr = r1 - r2;
+  const pad = Math.max(r1, r2) + k + 0.03;
+  return { a, b, r1, r2, bone, reg, k, lame, bax, bay, baz, l2, rr, a2: l2 - rr * rr, il2: 1 / l2,
+    min: new V3(Math.min(a.x, b.x) - pad, Math.min(a.y, b.y) - pad, Math.min(a.z, b.z) - pad),
+    max: new V3(Math.max(a.x, b.x) + pad, Math.max(a.y, b.y) + pad, Math.max(a.z, b.z) + pad) };
+}
+function coneDist(c, px, py, pz) {   // Inigo Quilez의 round cone 거리
+  const pax = px - c.a.x, pay = py - c.a.y, paz = pz - c.a.z;
+  const y = pax * c.bax + pay * c.bay + paz * c.baz, z = y - c.l2;
+  const qx = pax * c.l2 - c.bax * y, qy = pay * c.l2 - c.bay * y, qz = paz * c.l2 - c.baz * y;
+  const x2 = qx * qx + qy * qy + qz * qz, y2 = y * y * c.l2, z2 = z * z * c.l2;
+  const k = Math.sign(c.rr) * c.rr * c.rr * x2;
+  if (Math.sign(z) * c.a2 * z2 > k) return Math.sqrt(x2 + z2) * c.il2 - c.r2;
+  if (Math.sign(y) * c.a2 * y2 < k) return Math.sqrt(x2 + y2) * c.il2 - c.r1;
+  return (Math.sqrt(x2 * c.a2 * c.il2) + y * c.rr) * c.il2 - c.r1;
+}
+function buildBodyGeometry(f) {
+  const R = f.root; R.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(R.matrixWorld).invert();
+  const P = o => o.getWorldPosition(new V3()).applyMatrix4(inv);
+  const tInv = new THREE.Matrix4().multiplyMatrices(inv, f.torso.matrixWorld).invert().elements;
+  const torsoLocal = (x, y, z) => [tInv[0] * x + tInv[4] * y + tInv[8] * z + tInv[12], tInv[1] * x + tInv[5] * y + tInv[9] * z + tInv[13], tInv[2] * x + tInv[6] * y + tInv[10] * z + tInv[14]];
+  const torsoDist = (x, y, z) => {
+    const [lx, ly, lz] = torsoLocal(x, y, z);
+    const side = (Math.hypot(lx / 0.76, lz / 1.18) - torsoR(ly)) * 0.76;
+    return Math.max(side, TORSO_Y[0] - ly, ly - TORSO_Y[TORSO_Y.length - 1]);
+  };
+  const L = (a, b, t) => a.clone().lerp(b, t);
+  const prims = [];
+  for (const s of ['R', 'L']) {
+    const B = n => BONE_KEYS.indexOf(n + s);
+    const hip = P(f['th' + s]), knee = P(f['kn' + s]), ank = P(f['ank' + s]);
+    const sh = P(f['sh' + s]), el = P(f['fa' + s]), wr = P(f['wr' + s]);
+    const h45 = L(hip, knee, 0.45), k25 = L(knee, ank, 0.25), e25 = L(el, wr, 0.25);
+    prims.push(makeCone(hip, h45, 0.09, 0.079, B('th'), 'pants', 0.05, [0, 0]));
+    prims.push(makeCone(h45, knee, 0.079, 0.057, B('th'), 'pants', 0.02, [0, 0]));
+    prims.push(makeCone(knee, k25, 0.056, 0.062, B('kn'), 'sock', 0.02, [0, 0]));
+    prims.push(makeCone(k25, ank, 0.062, 0.037, B('kn'), 'sock', 0.02, [0, 0]));
+    prims.push(makeCone(ank, L(ank, k25, 0.05), 0.041, 0.041, B('kn'), 'sock', 0.015, [0, 0]));
+    prims.push(makeCone(sh, L(sh, el, 0.05), 0.062, 0.06, B('ua'), 'jacket', 0.055, [0, 1]));
+    prims.push(makeCone(sh, el, 0.056, 0.044, B('ua'), 'jacket', 0.03, [0, 1]));
+    prims.push(makeCone(el, e25, 0.044, 0.047, B('fa'), 'jacket', 0.02, [0, 1]));
+    prims.push(makeCone(e25, wr, 0.047, 0.033, B('fa'), 'jacket', 0.015, [0, 1]));
+  }
+  const neckA = P(f.mkNeck), headC = P(f.head);
+  prims.push(makeCone(neckA, L(neckA, headC, 0.75), 0.056, 0.05, 0, 'jacket', 0.03, [0, 0]));
+  // 격자 범위
+  const lo = new V3(1e9, 1e9, 1e9), hi = new V3(-1e9, -1e9, -1e9);
+  for (const c of prims) { lo.min(c.min); hi.max(c.max); }
+  const pel = P(f.mkPelvis), nk = P(f.mkNeck);
+  lo.min(new V3(Math.min(pel.x, nk.x) - 0.25, pel.y - 0.15, -0.3)); hi.max(new V3(Math.max(pel.x, nk.x) + 0.25, nk.y + 0.12, 0.3));
+  const hsz = LOW ? 0.0155 : 0.012;
+  const nx = Math.ceil((hi.x - lo.x) / hsz) + 1, ny = Math.ceil((hi.y - lo.y) / hsz) + 1, nz = Math.ceil((hi.z - lo.z) / hsz) + 1;
+  const G = new Float32Array(nx * ny * nz).fill(1);
+  const idx = (i, j, k) => i + nx * (j + ny * k);
+  // 몸통 (자기 범위 안에서만)
+  const tPad = 0.26;
+  for (let k = Math.max(0, Math.floor((Math.min(pel.z, nk.z) - tPad - lo.z) / hsz)); k < Math.min(nz, Math.ceil((Math.max(pel.z, nk.z) + tPad - lo.z) / hsz)); k++)
+    for (let j = Math.max(0, Math.floor((pel.y - 0.14 - lo.y) / hsz)); j < Math.min(ny, Math.ceil((nk.y + 0.1 - lo.y) / hsz)); j++)
+      for (let i = Math.max(0, Math.floor((Math.min(pel.x, nk.x) - tPad - lo.x) / hsz)); i < Math.min(nx, Math.ceil((Math.max(pel.x, nk.x) + tPad - lo.x) / hsz)); i++) {
+        const q = idx(i, j, k); G[q] = Math.min(G[q], torsoDist(lo.x + i * hsz, lo.y + j * hsz, lo.z + k * hsz));
+      }
+  for (const c of prims) {
+    const i0 = Math.max(0, Math.floor((c.min.x - lo.x) / hsz)), i1 = Math.min(nx - 1, Math.ceil((c.max.x - lo.x) / hsz));
+    const j0 = Math.max(0, Math.floor((c.min.y - lo.y) / hsz)), j1 = Math.min(ny - 1, Math.ceil((c.max.y - lo.y) / hsz));
+    const k0 = Math.max(0, Math.floor((c.min.z - lo.z) / hsz)), k1 = Math.min(nz - 1, Math.ceil((c.max.z - lo.z) / hsz));
+    for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const q = idx(i, j, k); G[q] = sminK(G[q], coneDist(c, lo.x + i * hsz, lo.y + j * hsz, lo.z + k * hsz), c.k);
+    }
+  }
+  const sdf = (x, y, z) => { let d = torsoDist(x, y, z); for (const c of prims) d = sminK(d, coneDist(c, x, y, z), c.k); return d; };
+  // 마칭 큐브 (모서리 정점 공유)
+  const pos = [], tris = [], cache = new Int32Array(nx * ny * nz * 3).fill(-1);
+  const EP = [[0, 0, 0, 0], [1, 0, 0, 1], [0, 1, 0, 0], [0, 0, 0, 1], [0, 0, 1, 0], [1, 0, 1, 1], [0, 1, 1, 0], [0, 0, 1, 1], [0, 0, 0, 2], [1, 0, 0, 2], [1, 1, 0, 2], [0, 1, 0, 2]];
+  const CV = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]];
+  const vert = (i, j, k, e) => {
+    const [di, dj, dk, ax] = EP[e], a = idx(i + di, j + dj, k + dk), key = a * 3 + ax;
+    if (cache[key] >= 0) return cache[key];
+    const b = a + (ax === 0 ? 1 : ax === 1 ? nx : nx * ny), va = G[a], vb = G[b], t = va / (va - vb);
+    const x = lo.x + (i + di) * hsz, y = lo.y + (j + dj) * hsz, z = lo.z + (k + dk) * hsz;
+    pos.push(x + (ax === 0 ? t * hsz : 0), y + (ax === 1 ? t * hsz : 0), z + (ax === 2 ? t * hsz : 0));
+    return (cache[key] = pos.length / 3 - 1);
+  };
+  const cv = new Float32Array(8);
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    let ci = 0;
+    for (let v = 0; v < 8; v++) { cv[v] = G[idx(i + CV[v][0], j + CV[v][1], k + CV[v][2])]; if (cv[v] < 0) ci |= 1 << v; }
+    if (ci === 0 || ci === 255 || !edgeTable[ci]) continue;
+    for (let t = ci * 16; triTable[t] !== -1; t += 3) tris.push(vert(i, j, k, triTable[t]), vert(i, j, k, triTable[t + 1]), vert(i, j, k, triTable[t + 2]));
+  }
+  const nv = pos.length / 3, nrm = new Float32Array(nv * 3), col = new Float32Array(nv * 3), lame = new Float32Array(nv * 2);
+  const sIdx = new Uint16Array(nv * 4), sW = new Float32Array(nv * 4), e = hsz * 0.5;
+  const dists = new Float32Array(prims.length + 1);
+  for (let v = 0; v < nv; v++) {
+    const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+    let gx = sdf(x + e, y, z) - sdf(x - e, y, z), gy = sdf(x, y + e, z) - sdf(x, y - e, z), gz = sdf(x, y, z + e) - sdf(x, y, z - e);
+    const gl = Math.hypot(gx, gy, gz) || 1; nrm[v * 3] = gx / gl; nrm[v * 3 + 1] = gy / gl; nrm[v * 3 + 2] = gz / gl;
+    dists[0] = torsoDist(x, y, z); let dmin = dists[0];
+    for (let c = 0; c < prims.length; c++) { dists[c + 1] = coneDist(prims[c], x, y, z); dmin = Math.min(dmin, dists[c + 1]); }
+    const bw = new Float32Array(BONE_KEYS.length); let cr = 0, cg = 0, cb = 0, cw = 0, lx = 0, ly = 0;
+    const ty = torsoLocal(x, y, z)[1];
+    for (let c = 0; c <= prims.length; c++) {
+      const w = Math.exp(-(dists[c] - dmin) / 0.014); if (w < 1e-3) continue;
+      const bone = c === 0 ? 0 : prims[c - 1].bone; bw[bone] += w;
+      const wc = Math.exp(-(dists[c] - dmin) / 0.005);
+      const reg = c === 0 ? (ty > 0.13 ? 'jacket' : 'pants') : prims[c - 1].reg, C = REG_COL[reg];
+      cr += C.r * wc; cg += C.g * wc; cb += C.b * wc; cw += wc;
+      const lm = c === 0 ? [ty > -0.08 && ty < 0.56 ? 1 : 0, 0] : prims[c - 1].lame;
+      lx += lm[0] * wc; ly += lm[1] * wc;
+    }
+    col[v * 3] = cr / cw; col[v * 3 + 1] = cg / cw; col[v * 3 + 2] = cb / cw; lame[v * 2] = lx / cw; lame[v * 2 + 1] = ly / cw;
+    const order = [...bw.keys()].sort((a, b) => bw[b] - bw[a]).slice(0, 4);
+    const tot = order.reduce((s, b) => s + bw[b], 0) || 1;
+    order.forEach((b, n) => { sIdx[v * 4 + n] = b; sW[v * 4 + n] = bw[b] / tot; });
+  }
+  // 삼각형 방향을 바깥쪽으로 통일
+  for (let t = 0; t < tris.length; t += 3) {
+    const a = tris[t] * 3, b = tris[t + 1] * 3, c = tris[t + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], wx = pos[c] - pos[a], wy = pos[c + 1] - pos[a + 1], wz = pos[c + 2] - pos[a + 2];
+    const fx = uy * wz - uz * wy, fy = uz * wx - ux * wz, fz = ux * wy - uy * wx;
+    if (fx * (nrm[a] + nrm[b] + nrm[c]) + fy * (nrm[a + 1] + nrm[b + 1] + nrm[c + 1]) + fz * (nrm[a + 2] + nrm[b + 2] + nrm[c + 2]) < 0) { const s = tris[t + 1]; tris[t + 1] = tris[t + 2]; tris[t + 2] = s; }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('aLame', new THREE.BufferAttribute(lame, 2));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(sIdx, 4));
+  g.setAttribute('skinWeight', new THREE.BufferAttribute(sW, 4));
+  g.setIndex(nv > 65535 ? new THREE.Uint32BufferAttribute(tris, 1) : new THREE.Uint16BufferAttribute(tris, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+function skinMaterial(f) {
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.8, sheen: 1, sheenRoughness: 0.55, sheenColor: 0xffffff });
+  m.onBeforeCompile = sh => {   // 라메 영역: 무기에 따라 은빛 금속으로
+    sh.uniforms.uLame = f.uLame;
+    sh.vertexShader = 'attribute vec2 aLame;\nvarying vec2 vLame;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vLame = aLame;');
+    sh.fragmentShader = 'uniform float uLame;\nvarying vec2 vLame;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\n  float lameM = uLame > 0.5 ? vLame.x : 0.0;\n  if (uLame > 1.5) lameM = max(lameM, vLame.y);\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.64, 0.67, 0.72), lameM);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.42, lameM);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = mix(metalnessFactor, 0.75, lameM);');
+  };
+  return m;
+}
+function buildSkins() {
+  try {
+    const t0 = performance.now();
+    player.reset(0); foe.reset(0);
+    foe.pose(player); player.pose(foe);
+    const geo = buildBodyGeometry(player);
+    for (const f of [player, foe]) {
+      f.reset(0); f.pose(f.opp); f.root.updateMatrixWorld(true);
+      const sk = new THREE.SkinnedMesh(geo, skinMaterial(f));
+      sk.castShadow = sk.receiveShadow = true; sk.frustumCulled = false;
+      f.root.add(sk); sk.updateMatrixWorld(true);
+      sk.bind(new THREE.Skeleton(BONE_KEYS.map(k => f[k])));
+      f.skin = sk;
+      f.seg.forEach(m => { m.visible = false; });
+      f.setWeapon(WEAPON);
+    }
+    console.info('[skin] vertices', geo.attributes.position.count, 'ms', Math.round(performance.now() - t0));
+  } catch (e) { console.warn('[skin] 생성 실패, 조각 몸을 사용합니다', e); }
+}
+buildSkins();
 
 /* 판정: 공격자의 칼끝(사브르는 칼날 전체)과 방어자 몸 사이 거리 */
 function attackDistances(att, def) {
