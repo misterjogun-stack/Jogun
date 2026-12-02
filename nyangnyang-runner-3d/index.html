@@ -138,7 +138,65 @@ button, input, label { font-family: inherit; }
   .panel .score { font-size: 30px; }
   #hint { bottom: 8px; padding: 6px 14px; font-size: 12px; }
 }
-@media (prefers-reduced-motion: reduce) { .fl { animation-duration: .01s; } #flash { transition: none; } }
+/* 화면 조작: 왼쪽 조이스틱, 오른쪽 점프·숙이기 */
+#controls { position: absolute; inset: 0; z-index: 4; pointer-events: none; display: none; }
+#app.playing.touchui #controls { display: block; }
+#joyZone { position: absolute; left: 0; bottom: 0; width: 50%; height: 62%; pointer-events: auto; touch-action: none; }
+#joyBase { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: max(24px, env(safe-area-inset-bottom)); width: 156px; height: 86px; border-radius: 43px;
+  background: rgba(43,34,48,.32); border: 3px solid rgba(255,247,236,.8); box-shadow: 0 4px 14px rgba(0,0,0,.25);
+  display: flex; align-items: center; justify-content: space-between; padding: 0 14px; color: rgba(255,247,236,.95); font-size: 18px; }
+#joyBase.on { background: rgba(43,34,48,.48); }
+#joyKnob { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; margin: -33px 0 0 -33px; border-radius: 50%; background: #fff7ec; border: 3px solid rgba(43,34,48,.25); box-shadow: 0 4px 10px rgba(0,0,0,.3); }
+.joylbl { position: absolute; left: 50%; top: -28px; transform: translateX(-50%); font-size: 12px; font-weight: 700; color: #fff7ec; background: rgba(43,34,48,.65); padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+.cbtn { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; border: 3px solid rgba(255,255,255,.85); display: grid; place-items: center; align-content: center;
+  font-family: var(--font-display); font-size: 17px; line-height: 1; box-shadow: 0 5px 0 rgba(0,0,0,.25); padding: 0; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.cbtn svg { width: 30px; height: 30px; fill: currentColor; margin-bottom: 2px; }
+.cbtn.jump { width: 100px; height: 100px; right: max(18px, env(safe-area-inset-right)); bottom: max(30px, env(safe-area-inset-bottom)); background: rgba(255,122,89,.94); color: #2b1f2a; }
+.cbtn.duck { width: 80px; height: 80px; right: calc(max(18px, env(safe-area-inset-right)) + 112px); bottom: max(16px, env(safe-area-inset-bottom)); background: rgba(92,128,214,.94); color: #fff; }
+.cbtn.down { transform: translateY(4px) scale(.95); box-shadow: 0 1px 0 rgba(0,0,0,.25); }
+#app.touchui #hint { bottom: auto; top: 22%; }
+@media (max-height: 480px) {
+  #joyBase { width: 136px; height: 74px; bottom: max(14px, env(safe-area-inset-bottom)); }
+  #joyKnob { width: 56px; height: 56px; margin: -28px 0 0 -28px; }
+  .cbtn.jump { width: 86px; height: 86px; bottom: max(16px, env(safe-area-inset-bottom)); }
+  .cbtn.duck { width: 70px; height: 70px; right: calc(max(18px, env(safe-area-inset-right)) + 98px); bottom: max(8px, env(safe-area-inset-bottom)); }
+  .cbtn { font-size: 14px; } .cbtn svg { width: 24px; height: 24px; }
+  #app.touchui #hint { top: 18%; }
+}
+
+/* 카운트다운·스테이지 알림 */
+#banner { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%); display: grid; gap: 10px; justify-items: center; text-align: center; width: max-content; max-width: 92vw; }
+#banner b { font-family: var(--font-display); font-weight: 400; font-size: clamp(44px, 12vw, 88px); line-height: 1; color: #fff7ec; -webkit-text-stroke: 10px rgba(43,34,48,.85); paint-order: stroke fill; }
+#banner span { background: rgba(43,34,48,.84); color: #fff7ec; border-radius: 999px; padding: 7px 16px; font-size: 14px; font-weight: 700; line-height: 1.4; }
+#banner.pop b { animation: pop .35s cubic-bezier(.2,1.6,.4,1); }
+@keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* 꾸미기 */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 2px solid var(--line); background: var(--paper-2); color: var(--ink); border-radius: 999px; min-height: 36px; padding: 0 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.chip[aria-checked="true"] { border-color: var(--ink); background: var(--paper); box-shadow: inset 0 0 0 1px var(--ink); }
+.chip.locked { opacity: .55; border-style: dashed; cursor: not-allowed; }
+.unlock { margin: 0; text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); }
+.unlock.new { color: #2b1f2a; background: #ffd23f; border-radius: 12px; padding: 8px 10px; }
+
+/* 꾸미기 묶음: 넓은 화면에서는 늘 보이고, 휴대폰 세로에서는 버튼으로 펼친다 */
+.custom { display: grid; gap: 14px; min-width: 0; }
+#btnCustom { display: none; }
+@media (max-width: 760px) and (orientation: portrait) {
+  #btnCustom { display: block; }
+  #menu:not(.open) .custom { display: none; }
+  #menu .custom { gap: 10px; }
+}
+@media (max-height: 480px) { .custom { gap: 8px; } }
+/* 메뉴 카드가 화면보다 길어도 위가 잘리지 않게 */
+#menu { display: flex; flex-direction: column; align-items: flex-start; }
+#menu .card { margin: auto 0; }
+@media (max-width: 760px) and (orientation: portrait) {
+  #menu { align-items: center; }
+  #menu .card { margin: auto 0 0; }
+  #accHint { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .fl { animation-duration: .01s; } #flash { transition: none; } #banner.pop b { animation: none; } }
 </style>
 </head>
 <body>
@@ -162,9 +220,18 @@ button, input, label { font-family: inherit; }
       <button class="round" id="btnPause" aria-label="일시정지"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg></button>
       <button class="round" id="btnMute" aria-label="소리 끄기"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="muteIcon" d="M4 9v6h4l5 4V5L8 9H4zm11.5 3a4 4 0 0 0-2-3.5v7a4 4 0 0 0 2-3.5zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg></button>
     </div>
-    <div id="hint"></div>
+    <div id="hint" hidden></div>
     <div id="nameTag" hidden></div>
     <div id="floaters"></div>
+    <div id="banner" hidden><b id="bannerMain"></b><span id="bannerSub"></span></div>
+  </div>
+
+  <div id="controls">
+    <div id="joyZone" aria-label="좌우 이동 조이스틱">
+      <div id="joyBase"><span class="joylbl">좌우 이동</span><span aria-hidden="true">◀</span><span aria-hidden="true">▶</span><div id="joyKnob"></div></div>
+    </div>
+    <button class="cbtn duck" id="bDuck" type="button" aria-label="숙이기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20 4 11h5V4h6v7h5z"/></svg>숙이기</button>
+    <button class="cbtn jump" id="bJump" type="button" aria-label="점프"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l8 9h-5v7H9v-7H4z"/></svg>점프</button>
   </div>
 
   <section class="overlay" id="menu" aria-label="시작 화면" hidden>
@@ -173,6 +240,8 @@ button, input, label { font-family: inherit; }
         <h1 class="title">냥냥 러너<small>3D</small></h1>
         <p class="sub">우리 집 고양이가 거실을 달리며 생선을 모아요.</p>
       </div>
+      <button class="btn" id="btnCustom" type="button" aria-expanded="false" aria-controls="custom">고양이 꾸미기 (이름·털색·사진·소품)</button>
+      <div class="custom" id="custom">
       <div class="field">
         <label class="lbl" for="nameInput">고양이 이름</label>
         <input id="nameInput" type="text" maxlength="8" placeholder="예: 나비" autocomplete="off">
@@ -191,11 +260,17 @@ button, input, label { font-family: inherit; }
         </div>
         <p class="hint photo-hint">사진은 이 기기 안에서만 쓰여요. 어디로도 보내지 않아요.</p>
       </div>
+      <div class="field">
+        <span class="lbl" id="accLbl">꾸미기</span>
+        <div class="chips" id="accs" role="radiogroup" aria-labelledby="accLbl"></div>
+        <p class="hint" id="accHint"></p>
+      </div>
+      </div>
       <div class="btns">
         <button class="btn primary" id="btnStart" type="button">달리기 시작</button>
         <p class="bestline" id="bestLine"></p>
       </div>
-      <p class="hint" id="howto"><kbd>←</kbd> <kbd>→</kbd> 차선 이동 · <kbd>Space</kbd>/<kbd>↑</kbd> 점프 (공중에서 한 번 더) · <kbd>↓</kbd> 숙이기 · <kbd>P</kbd> 일시정지<br>휴대폰은 화면을 쓸어서 움직여요. 위로 쓸면 점프, 아래로 쓸면 숙이기, 탭해도 점프해요.</p>
+      <p class="hint" id="howto"><kbd>←</kbd> <kbd>→</kbd> 누르고 있으면 좌우 이동 · <kbd>Space</kbd>/<kbd>↑</kbd> 점프 (공중에서 한 번 더) · <kbd>↓</kbd> 숙이기 · <kbd>P</kbd> 일시정지<br>휴대폰은 왼쪽 조이스틱으로 움직이고, 오른쪽 버튼으로 점프와 숙이기를 해요.</p>
     </div>
   </section>
 
@@ -222,6 +297,7 @@ button, input, label { font-family: inherit; }
         <div class="stat"><div class="v" id="oDist">0</div><div class="k">거리(m)</div></div>
         <div class="stat"><div class="v" id="oBest">0</div><div class="k">최고 점수</div></div>
       </div>
+      <p class="unlock" id="oUnlock"></p>
       <div class="btns">
         <button class="btn primary" id="btnAgain" type="button">다시 달리기</button>
         <button class="btn" id="btnChange" type="button">고양이 바꾸기</button>

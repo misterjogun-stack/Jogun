@@ -45,6 +45,10 @@ const WALL_X = 7;
 const SPAWN_Z = -88;
 const BASE_SPEED = 14, MAX_SPEED = 30;
 const GRAV = 30, JUMP_V = 11.2, JUMP_V2 = 10;
+const STEER = 8, XMAX = 2.75;      // 좌우 이동 속도와 이동 한계
+const COUNT_STEP = 0.75;           // 카운트다운 한 칸 길이(초)
+const app = $('#app');
+if (coarse) app.classList.add('touchui');
 
 /* ───────── 재질·텍스처 ───────── */
 const matCache = new Map();
@@ -356,9 +360,22 @@ function fishMesh(gold) {
   if (gold) g.add(halo('#ffd54a', 2.4));
   return g;
 }
+const heartGeo = (() => {
+  const s = new THREE.Shape();
+  s.moveTo(0, -0.36);
+  s.bezierCurveTo(-0.06, -0.3, -0.46, -0.04, -0.46, 0.16);
+  s.bezierCurveTo(-0.46, 0.4, -0.2, 0.46, 0, 0.28);
+  s.bezierCurveTo(0.2, 0.46, 0.46, 0.4, 0.46, 0.16);
+  s.bezierCurveTo(0.46, -0.04, 0.06, -0.3, 0, -0.36);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.04, bevelSegments: 2 });
+  geo.center(); return geo;
+})();
 function powerMesh(kind) {
   const g = new THREE.Group();
-  if (kind === 'tuna') {
+  if (kind === 'heart') {
+    g.add(new THREE.Mesh(heartGeo, mat('#ff5a6e')));
+    g.add(halo('#ff8fa3', 2.4));
+  } else if (kind === 'tuna') {
     g.add(cyl(0.34, 0.34, 0.4, '#4f9fc9', 0, 0, 0, 20)); g.add(cyl(0.35, 0.35, 0.06, '#f2f5f8', 0, 0.22, 0, 20)); g.add(cyl(0.355, 0.355, 0.16, '#ffe9a8', 0, 0, 0, 20));
     g.add(halo('#c9a7ff', 2.6));
   } else {
@@ -378,7 +395,18 @@ const FURS = [
   { id: 'gray',   name: '고등어', body: '#98a2ad', stripe: '#5c6670', belly: '#e0e4e9', ear: '#f0b5b5', eye: '#d9a82a', tabby: true },
   { id: 'calico', name: '삼색', body: '#f7f2ea', stripe: '#2f2c33', belly: '#ffffff', ear: '#ffb8b0', eye: '#3f8a52', patches: ['#ee9a44', '#2f2c33'] }
 ];
-const profile = Object.assign({ name: '', fur: 'cheese', custom: '#c99a6b', photo: null }, store.get('nyang3d.profile', {}));
+const profile = Object.assign({ name: '', fur: 'cheese', custom: '#c99a6b', photo: null, acc: 'bell' }, store.get('nyang3d.profile', {}));
+/* 꾸미기: 지금까지 모은 생선 수만큼 열린다 */
+const ACCS = [
+  { id: 'none', name: '없음', cost: 0 },
+  { id: 'bell', name: '방울 목걸이', cost: 0 },
+  { id: 'ribbon', name: '리본', cost: 100 },
+  { id: 'glasses', name: '선글라스', cost: 250 },
+  { id: 'crown', name: '왕관', cost: 500 }
+];
+let totalFish = Number(store.get('nyang3d.totalFish', 0)) || 0;
+const accUnlocked = (a) => totalFish >= a.cost;
+if (!ACCS.some((a) => a.id === profile.acc && accUnlocked(a))) profile.acc = 'bell';
 let best = Number(store.get('nyang3d.best', 0)) || 0;
 let muted = !!store.get('nyang3d.muted', false);
 let photoSource = null;     // 사진을 그린 canvas 또는 Image
@@ -494,8 +522,39 @@ function rebuildCat() {
   const tail = []; const tailMat = new THREE.MeshLambertMaterial({ color: look.body });
   const tipMat = look.tabby ? new THREE.MeshLambertMaterial({ color: look.stripe }) : tailMat;
   for (let i = 0; i < TAIL_N; i++) { const r = 0.08 - (i / TAIL_N) * 0.025; const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), i >= TAIL_N - 3 ? tipMat : tailMat); rig.add(m); tail.push(m); }
+  addAccessory(rig, profile.acc);
   catObj = { rig, body, head, legs, tail, eyes, cap, photoMat };
   catRoot.add(rig);
+}
+function addAccessory(rig, id) {
+  const g = new THREE.Group();
+  if (id === 'bell') {
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.035, 8, 24), mat('#e0453a'));
+    collar.position.set(0, 0.72, -0.44); collar.rotation.x = Math.PI / 2 - 0.5; g.add(collar);
+    g.add(ball(0.065, '#f3c33b', 0, 0.6, -0.63)); g.add(ball(0.016, '#7a5a10', 0, 0.56, -0.69));
+  } else if (id === 'ribbon') {
+    const c = '#ff6fa3';
+    g.add(ball(0.05, c, -0.17, 1.12, -0.66));
+    const l = ball(0.1, c, -0.27, 1.15, -0.66, 1, 0.6, 0.45); l.rotation.z = 0.5; g.add(l);
+    const r = ball(0.1, c, -0.07, 1.17, -0.66, 1, 0.6, 0.45); r.rotation.z = -0.5; g.add(r);
+  } else if (id === 'glasses') {
+    const k = '#1d1b24';
+    for (const s of [-1, 1]) {
+      const lens = cyl(0.09, 0.09, 0.03, k, s * 0.125, 0.92, -0.865, 20); lens.rotation.x = Math.PI / 2; g.add(lens);
+      g.add(box(0.02, 0.02, 0.32, k, s * 0.215, 0.95, -0.72));
+    }
+    g.add(box(0.08, 0.02, 0.02, k, 0, 0.94, -0.875));
+  } else if (id === 'crown') {
+    const gold = '#f3c33b';
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.16, 0.12, 18, 1, true), new THREE.MeshLambertMaterial({ color: gold, side: THREE.DoubleSide }));
+    band.position.set(0, 1.2, -0.58); g.add(band);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * TAU, sp = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.11, 6), mat(gold));
+      sp.position.set(Math.cos(a) * 0.15, 1.31, -0.58 + Math.sin(a) * 0.15); g.add(sp);
+      g.add(ball(0.022, '#e0453a', Math.cos(a) * 0.158, 1.2, -0.58 + Math.sin(a) * 0.158, 1, 1, 1, 8));
+    }
+  }
+  rig.add(g);
 }
 
 const catShadow = makeShadow(1.3, 1.9); scene.add(catShadow);
@@ -571,8 +630,30 @@ const sfx = {
   heart() { [660, 880, 1320].forEach((f, i) => tone(f, 0.13, 'sine', 0.3, null, i * 0.09)); },
   smash() { noise(0.14, 0.3); tone(520, 0.1, 'square', 0.16, 240); },
   meow() { tone(520, 0.14, 'triangle', 0.26, 860); tone(860, 0.26, 'triangle', 0.22, 420, 0.1); },
-  sad() { tone(540, 0.25, 'triangle', 0.24, 380); tone(380, 0.4, 'triangle', 0.22, 250, 0.2); }
+  sad() { tone(540, 0.25, 'triangle', 0.24, 380); tone(380, 0.4, 'triangle', 0.22, 250, 0.2); },
+  tick() { tone(660, 0.12, 'sine', 0.26); },
+  go() { tone(880, 0.1, 'square', 0.16); tone(1320, 0.28, 'square', 0.15, null, 0.08); },
+  stage() { [660, 880, 1100, 1320].forEach((f, i) => tone(f, 0.12, 'triangle', 0.22, null, i * 0.06)); }
 };
+function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* 진동을 못 쓰는 기기 */ } }
+
+/* 배경 음악: 달리는 동안만 흐르는 짧은 4마디 반복 */
+const MEL = [7, -1, 4, 7, 12, -1, 9, 7, 9, -1, 4, 9, 7, -1, 4, 2, 5, -1, 9, 5, 12, -1, 9, 5, 7, -1, 11, 7, 14, 12, 11, 7];
+const BASS = [130.81, 130.81, 110, 110, 87.31, 87.31, 98, 98];
+const music = { next: 0, step: 0 };
+function musicTick() {
+  if (!actx || muted || state !== 'playing' || countT > 0) { music.next = 0; return; }
+  const now = actx.currentTime;
+  if (music.next < now) music.next = now + 0.05;
+  const beat = 0.2 / clamp(speed / 20, 0.9, 1.25);
+  while (music.next < now + 0.15) {
+    const s = music.step % 32, m = MEL[s], d = music.next - now;
+    if (m >= 0) tone(523.25 * Math.pow(2, m / 12), 0.15, 'triangle', 0.05, null, d);
+    if (s % 4 === 0) tone(BASS[s / 4], 0.36, 'sine', 0.1, null, d);
+    music.next += beat; music.step++;
+  }
+}
+setInterval(musicTick, 40);
 
 /* ───────── 게임 상태 ───────── */
 let state = 'loading';      // loading | menu | playing | paused | dying | over
@@ -580,17 +661,19 @@ let T = 0, dist = 0, speed = BASE_SPEED, bonus = 0, fishCount = 0, combo = 0, co
 let obstacles = [], items = [];
 let nextAt = 50, patCount = 0, lastPower = -99, shake = 0, jumpBuf = 0, dyingT = 0, overT = 0, hintT = 0, introT = 0;
 let newRecord = false, camK = 0, camTarget = 0;
+let countT = 0, lastCount = -1, stage = 1, bannerT = 0, lastHeart = -99;
 const power = { magnet: 0, dash: 0 };
-const keys = { down: false };
-const cat = { x: 0, lane: 1, y: 0, vy: 0, ground: true, jumps: 0, slide: 0, inv: 0, runT: 0, lean: 0, fall: 0 };
+const keys = { down: false, left: false, right: false };
+const cat = { x: 0, vx: 0, lane: 1, y: 0, vy: 0, ground: true, jumps: 0, slide: 0, inv: 0, runT: 0, lean: 0, fall: 0 };
 const score = () => Math.floor(dist / 2) + bonus;
 
 function reset() {
   T = 0; dist = 0; speed = BASE_SPEED; bonus = 0; fishCount = 0; combo = 0; comboT = 0; lives = 3; healCount = 0;
   for (const o of obstacles) scene.remove(o.mesh); for (const it of items) scene.remove(it.mesh);
-  obstacles = []; items = []; nextAt = 50; patCount = 0; lastPower = -99; shake = 0; jumpBuf = 0; dyingT = 0; hintT = 7; newRecord = false; introT = 0;
-  power.magnet = 0; power.dash = 0;
-  Object.assign(cat, { x: 0, lane: 1, y: 0, vy: 0, ground: true, jumps: 0, slide: 0, inv: 0, lean: 0, fall: 0 });
+  obstacles = []; items = []; nextAt = 50; patCount = 0; lastPower = -99; shake = 0; jumpBuf = 0; dyingT = 0; hintT = 5; newRecord = false; introT = 0;
+  countT = COUNT_STEP * 3; lastCount = -1; stage = 1; bannerT = 0; lastHeart = -99; $('#banner').hidden = true;
+  power.magnet = 0; power.dash = 0; releaseAll();
+  Object.assign(cat, { x: 0, vx: 0, lane: 1, y: 0, vy: 0, ground: true, jumps: 0, slide: 0, inv: 0, lean: 0, fall: 0 });
 }
 
 /* ───────── 입력 ───────── */
@@ -606,11 +689,6 @@ function duck(fixed) {
   if (state !== 'playing') return;
   if (cat.ground) { cat.slide = fixed ? 0.65 : 0.5; sfx.slide(); } else cat.vy = Math.min(cat.vy, 0) - 16;
 }
-function shift(dir) {
-  if (state !== 'playing') return;
-  const nl = clamp(cat.lane + dir, 0, 2);
-  if (nl !== cat.lane) { cat.lane = nl; sfx.swish(); burst(cat.x, 0.15, 0.3, 4, 'dust', 2.5, 5, 0.9); }
-}
 function endDuck() { keys.down = false; }
 addEventListener('keydown', (e) => {
   const t = e.target;
@@ -620,8 +698,8 @@ addEventListener('keydown', (e) => {
   if (state === 'playing') {
     if (c === 'Space' || c === 'ArrowUp' || c === 'KeyW') { if (!e.repeat) jump(); e.preventDefault(); }
     else if (c === 'ArrowDown' || c === 'KeyS') { if (!keys.down) { keys.down = true; duck(false); } e.preventDefault(); }
-    else if (c === 'ArrowLeft' || c === 'KeyA') { if (!e.repeat) shift(-1); e.preventDefault(); }
-    else if (c === 'ArrowRight' || c === 'KeyD') { if (!e.repeat) shift(1); e.preventDefault(); }
+    else if (c === 'ArrowLeft' || c === 'KeyA') { keys.left = true; e.preventDefault(); }
+    else if (c === 'ArrowRight' || c === 'KeyD') { keys.right = true; e.preventDefault(); }
     else if (c === 'KeyP' || c === 'Escape') pauseGame();
   } else if (state === 'paused') {
     if (c === 'KeyP' || c === 'Escape' || c === 'Enter') { resumeGame(); e.preventDefault(); }
@@ -631,33 +709,61 @@ addEventListener('keydown', (e) => {
     if ((c === 'Enter' || c === 'Space') && overT > 0.6) { startGame(); e.preventDefault(); }
   }
 });
-addEventListener('keyup', (e) => { if (e.code === 'ArrowDown' || e.code === 'KeyS') endDuck(); });
-addEventListener('blur', endDuck);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { endDuck(); if (state === 'playing') pauseGame(); } });
+addEventListener('keyup', (e) => {
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') endDuck();
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+});
+addEventListener('blur', () => releaseAll());
+document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(); if (state === 'playing') pauseGame(); } });
 
-/* 쓸어서 조작: 좌우는 차선 이동, 위는 점프, 아래는 숙이기, 가볍게 탭하면 점프 */
-const swipe = { id: null, x: 0, y: 0, moved: false };
-const canvas = $('#c');
-canvas.addEventListener('pointerdown', (e) => {
-  if (state !== 'playing') return;
-  swipe.id = e.pointerId; swipe.x = e.clientX; swipe.y = e.clientY; swipe.moved = false;
-  try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* 무시 */ }
-  e.preventDefault();
+/* 왼쪽 조이스틱: 누른 자리에 나타나고, 좌우로 민 만큼 고양이가 움직인다 */
+const joy = { id: null, cx: 0, axis: 0 };
+const joyZone = $('#joyZone'), joyBase = $('#joyBase'), joyKnob = $('#joyKnob');
+const JOY_R = 50;
+function joyReset() {
+  joy.id = null; joy.axis = 0; joyKnob.style.transform = '';
+  joyBase.classList.remove('on'); joyBase.style.left = ''; joyBase.style.top = ''; joyBase.style.bottom = '';
+}
+function joyMove(e) {
+  if (e.pointerId !== joy.id) return;
+  const dx = clamp(e.clientX - joy.cx, -JOY_R, JOY_R);
+  joyKnob.style.transform = `translateX(${dx}px)`;
+  const v = dx / JOY_R, dead = 0.12;
+  joy.axis = Math.abs(v) < dead ? 0 : Math.sign(v) * (Math.abs(v) - dead) / (1 - dead);
+}
+joyZone.addEventListener('pointerdown', (e) => {
+  if (joy.id !== null) return;
+  e.preventDefault(); audioInit();
+  joy.id = e.pointerId;
+  try { joyZone.setPointerCapture(e.pointerId); } catch (x) { /* 무시 */ }
+  const r = joyZone.getBoundingClientRect(), bw = joyBase.offsetWidth, bh = joyBase.offsetHeight;
+  const x = clamp(e.clientX - r.left, bw / 2 + 6, r.width - bw / 2 - 6), y = clamp(e.clientY - r.top, bh / 2 + 30, r.height - bh / 2 - 6);
+  joyBase.style.left = (x - bw / 2) + 'px'; joyBase.style.top = (y - bh / 2) + 'px'; joyBase.style.bottom = 'auto';
+  joy.cx = e.clientX; joyBase.classList.add('on'); joyMove(e);
 });
-canvas.addEventListener('pointermove', (e) => {
-  if (e.pointerId !== swipe.id || state !== 'playing') return;
-  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y, th = 26;
-  if (Math.abs(dx) < th && Math.abs(dy) < th) return;
-  swipe.moved = true;
-  if (Math.abs(dx) > Math.abs(dy)) shift(dx > 0 ? 1 : -1); else if (dy < 0) jump(); else duck(true);
-  swipe.x = e.clientX; swipe.y = e.clientY;
-});
-const endSwipe = (e) => {
-  if (e.pointerId !== swipe.id) return;
-  if (!swipe.moved && e.type === 'pointerup' && state === 'playing') jump();
-  swipe.id = null;
-};
-canvas.addEventListener('pointerup', endSwipe); canvas.addEventListener('pointercancel', endSwipe);
+joyZone.addEventListener('pointermove', joyMove);
+const joyEnd = (e) => { if (e.pointerId === joy.id) joyReset(); };
+joyZone.addEventListener('pointerup', joyEnd); joyZone.addEventListener('pointercancel', joyEnd); joyZone.addEventListener('lostpointercapture', joyEnd);
+
+/* 오른쪽 버튼: 점프(공중에서 한 번 더), 숙이기(누르는 동안 계속) */
+function holdButton(el, onDown, onUp) {
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation(); audioInit();
+    try { el.setPointerCapture(e.pointerId); } catch (x) { /* 무시 */ }
+    el.classList.add('down'); onDown();
+  });
+  const up = () => { if (!el.classList.contains('down')) return; el.classList.remove('down'); onUp(); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+holdButton($('#bJump'), () => jump(), () => {});
+holdButton($('#bDuck'), () => { keys.down = true; duck(false); }, endDuck);
+function releaseAll() { keys.down = false; keys.left = false; keys.right = false; joyReset(); }
+// 손가락으로 한 번이라도 누르면 화면 조작 버튼을 보여 준다
+addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') app.classList.add('touchui'); }, { capture: true });
+const usingTouch = () => app.classList.contains('touchui');
+function steerAxis() { return joy.axis !== 0 ? joy.axis : (keys.right ? 1 : 0) - (keys.left ? 1 : 0); }
 
 /* ───────── 화면 전환·메뉴 ───────── */
 const show = (sel, on) => { $(sel).hidden = !on; };
@@ -665,12 +771,13 @@ function toMenu() {
   state = 'menu'; camTarget = 0;
   for (const o of obstacles) scene.remove(o.mesh); for (const it of items) scene.remove(it.mesh);
   obstacles = []; items = []; power.magnet = 0; power.dash = 0;
+  app.classList.remove('playing'); releaseAll();
   show('#hud', false); show('#menu', true); show('#pause', false); show('#over', false);
   syncMenu(); resetMenuCat();
 }
 function startGame() {
   if (state === 'playing' || state === 'dying' || state === 'loading') return;
-  audioInit(); reset(); state = 'playing'; camTarget = 1;
+  audioInit(); reset(); state = 'playing'; camTarget = 1; app.classList.add('playing');
   show('#menu', false); show('#pause', false); show('#over', false); show('#hud', true);
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   sfx.meow();
@@ -718,6 +825,21 @@ function buildSwatches() {
   inp.addEventListener('input', () => { profile.custom = inp.value; profile.fur = 'custom'; saveProfile(); syncMenu(); clearTimeout(t); t = setTimeout(rebuildCat, 120); });
   lab.appendChild(inp); swatchBox.appendChild(lab);
 }
+$('#btnCustom').addEventListener('click', () => {
+  const open = !$('#menu').classList.contains('open');
+  $('#menu').classList.toggle('open', open);
+  $('#btnCustom').setAttribute('aria-expanded', String(open));
+  $('#btnCustom').textContent = open ? '꾸미기 접기' : '고양이 꾸미기 (이름·털색·사진·소품)';
+});
+const accBox = $('#accs');
+function buildAccs() {
+  accBox.textContent = '';
+  ACCS.forEach((a) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.id = a.id; b.setAttribute('role', 'radio');
+    b.addEventListener('click', () => { if (!accUnlocked(a)) return; profile.acc = a.id; saveProfile(); syncMenu(); rebuildCat(); });
+    accBox.appendChild(b);
+  });
+}
 function saveProfile() { store.set('nyang3d.profile', profile); }
 function syncMenu() {
   swatchBox.querySelectorAll('.swatch').forEach((el) => el.setAttribute('aria-checked', String(el.dataset.id === profile.fur)));
@@ -727,7 +849,14 @@ function syncMenu() {
   $('#thumb').hidden = !has; if (has) $('#thumb').style.backgroundImage = `url("${profile.photo}")`;
   $('#photoClear').hidden = !has; $('#photoLbl').textContent = has ? '사진 바꾸기' : '사진 고르기';
   const ni = $('#nameInput'); if (ni.value !== profile.name) ni.value = profile.name || '';
-  if (coarse) $('#howto').innerHTML = '화면을 쓸어서 움직여요. 좌우로 쓸면 차선 이동, 위로 쓸면 점프(공중에서 한 번 더), 아래로 쓸면 숙이기예요. 탭해도 점프해요.';
+  if (coarse) $('#howto').textContent = '왼쪽 조이스틱을 좌우로 밀어서 움직이고, 오른쪽 버튼으로 점프(공중에서 한 번 더)와 숙이기를 해요.';
+  accBox.querySelectorAll('.chip').forEach((el) => {
+    const a = ACCS.find((x) => x.id === el.dataset.id), ok = accUnlocked(a);
+    el.textContent = ok ? a.name : `${a.name} · 생선 ${a.cost}`;
+    el.classList.toggle('locked', !ok); el.setAttribute('aria-disabled', String(!ok)); el.setAttribute('aria-checked', String(profile.acc === a.id));
+  });
+  const nextA = ACCS.find((a) => !accUnlocked(a));
+  $('#accHint').textContent = `지금까지 모은 생선 ${totalFish}마리` + (nextA ? ` · ${nextA.name}까지 ${nextA.cost - totalFish}마리` : ' · 꾸미기를 모두 열었어요');
   $('#bestLine').innerHTML = best > 0 ? `최고 점수 <b>${best}</b>` : '아직 기록이 없어요. 첫 기록을 세워 보세요.';
 }
 $('#nameInput').addEventListener('input', (e) => { profile.name = e.target.value.slice(0, 8); saveProfile(); });
@@ -812,13 +941,14 @@ function spawn() {
   const name = pickPattern(), len = PAT[name](SPAWN_Z);
   const gap = SAFE[name] ? rand(5, 9) : rand(8, 12) * (1 - Math.min(0.25, dist / 2400)) + speed * 0.4;
   if (!SAFE[name] && T - lastPower > 16 && Math.random() < 0.3) { addPower(Math.random() < 0.55 ? 'tuna' : 'churu', randInt(0, 2), SPAWN_Z - len - gap * 0.5); lastPower = T; }
+  else if (!SAFE[name] && lives < 3 && T - lastHeart > 18 && Math.random() < 0.2) { addPower('heart', randInt(0, 2), SPAWN_Z - len - gap * 0.5); lastHeart = T; }
   patCount++; nextAt = dist + len + gap;
 }
 
 /* ───────── 충돌과 효과 ───────── */
 const catCenter = () => new THREE.Vector3(cat.x, cat.y + (cat.slide > 0 && cat.ground ? 0.28 : 0.55), 0);
 function hurt(o) {
-  lives--; combo = 0; comboT = 0; cat.inv = 1.7; shake = reduceMotion ? 0 : 0.45; sfx.hit();
+  lives--; combo = 0; comboT = 0; cat.inv = 1.7; shake = reduceMotion ? 0 : 0.45; sfx.hit(); buzz(lives <= 0 ? [80, 60, 120] : 70);
   burst(cat.x, cat.y + 0.9, 0, 12, 'yellow', 5, 10, 1.3);
   const f = $('#flash'); f.style.transition = 'none'; f.style.opacity = reduceMotion ? '0' : '0.35'; requestAnimationFrame(() => { f.style.transition = ''; f.style.opacity = '0'; });
   if (lives <= 0) { dying(); return; }
@@ -841,6 +971,14 @@ function showResult() {
   $('#oScore').textContent = s; $('#oFish').textContent = fishCount; $('#oDist').textContent = Math.floor(dist); $('#oBest').textContent = best; $('#oNew').hidden = !newRecord;
   const msg = s < 150 ? '몸풀기로 딱 좋았어요.' : s < 450 ? '점점 빨라지고 있어요.' : s < 1000 ? '사냥 감각이 살아났어요.' : '전설의 생선 사냥꾼이에요.';
   $('#oMsg').textContent = catName() + '의 오늘 기록 · ' + msg;
+  const before = totalFish; totalFish += fishCount; store.set('nyang3d.totalFish', totalFish);
+  const opened = ACCS.filter((a) => a.cost > before && a.cost <= totalFish), nextA = ACCS.find((a) => totalFish < a.cost);
+  const un = $('#oUnlock');
+  un.textContent = opened.length ? `새 꾸미기가 열렸어요: ${opened.map((a) => a.name).join(', ')}! '고양이 바꾸기'에서 골라 보세요.`
+    : nextA ? `지금까지 모은 생선 ${totalFish}마리 · ${nextA.name}까지 ${nextA.cost - totalFish}마리 남았어요`
+    : `지금까지 모은 생선 ${totalFish}마리 · 꾸미기를 모두 열었어요`;
+  un.classList.toggle('new', opened.length > 0);
+  app.classList.remove('playing'); releaseAll();
   show('#hud', false); show('#over', true); $('#btnAgain').focus({ preventScroll: true });
 }
 function collect(it) {
@@ -853,8 +991,11 @@ function collect(it) {
     burst(it.x, it.y, it.z, gold ? 12 : 6, gold ? 'gold' : 'blue', 4, 7, gold ? 1.3 : 1);
     floatText(pos, '+' + pts, gold ? '#ffd23f' : '#fff');
     if (++healCount >= 30) { healCount = 0; if (lives < 3) { lives++; sfx.heart(); floatText(new THREE.Vector3(cat.x, cat.y + 2, 0), '하트 +1', '#ff7a8a'); } }
+  } else if (it.k === 'heart') {
+    if (lives < 3) lives++;
+    sfx.heart(); buzz(25); burst(it.x, it.y, it.z, 14, 'pink', 5, 6, 1.3); floatText(pos, '하트 +1', '#ff8fa3');
   } else if (it.k === 'tuna') {
-    power.magnet = 6.5; sfx.power(); burst(it.x, it.y, it.z, 16, 'purple', 5, 6, 1.3); floatText(pos, '자석 6초', '#d9c2ff');
+    power.magnet = 6.5; sfx.power(); buzz(20); burst(it.x, it.y, it.z, 16, 'purple', 5, 6, 1.3); floatText(pos, '자석 6초', '#d9c2ff');
   } else {
     power.dash = 5; cat.inv = Math.max(cat.inv, 0.2); sfx.power(); burst(it.x, it.y, it.z, 18, 'orange', 6, 6, 1.3); floatText(pos, '츄르 대시!', '#ffc58a');
   }
@@ -864,8 +1005,12 @@ function overlap1(a0, a1, b0, b1) { return a0 < b1 && a1 > b0; }
 /* ───────── 업데이트 ───────── */
 let dustT = 0;
 function updateCatPhysics(dt) {
-  const tx = LANES[cat.lane];
-  cat.lean = tx - cat.x; cat.x += (tx - cat.x) * (1 - Math.exp(-14 * dt));
+  const target = steerAxis() * STEER * (power.dash > 0 ? 1.15 : 1);
+  cat.vx += (target - cat.vx) * (1 - Math.exp(-14 * dt));
+  cat.x += cat.vx * dt;
+  if (cat.x > XMAX) { cat.x = XMAX; cat.vx = Math.min(cat.vx, 0); } else if (cat.x < -XMAX) { cat.x = -XMAX; cat.vx = Math.max(cat.vx, 0); }
+  cat.lean = cat.vx * 0.2;
+  cat.lane = cat.x < -LANE / 2 ? 0 : cat.x > LANE / 2 ? 2 : 1;
   if (!cat.ground) {
     cat.vy -= GRAV * dt; cat.y += cat.vy * dt;
     if (cat.y <= 0) {
@@ -877,13 +1022,35 @@ function updateCatPhysics(dt) {
   if (cat.slide > 0) { cat.slide -= dt; if (keys.down && cat.ground) cat.slide = Math.max(cat.slide, 0.12); }
   cat.inv = Math.max(0, cat.inv - dt);
 }
+const controlsLine = () => (usingTouch()
+  ? '왼쪽 조이스틱으로 좌우 이동 · 오른쪽 버튼으로 점프·숙이기'
+  : '← → 누르고 있으면 좌우 이동 · Space 점프 · ↓ 숙이기');
+function showBanner(main, sub, dur) {
+  const el = $('#banner'), s = $('#bannerSub');
+  $('#bannerMain').textContent = main; s.textContent = sub || ''; s.hidden = !sub;
+  el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+  bannerT = dur || 0.9;
+}
 function update(dt) {
+  if (countT > 0) {
+    // 출발 전 카운트다운: 세상은 멈추고 좌우 이동만 연습할 수 있다
+    countT -= dt; speed = 0; cat.runT += dt * 0.35; updateCatPhysics(dt);
+    const n = countT > 0 ? Math.ceil(countT / COUNT_STEP) : 0;
+    if (n !== lastCount) {
+      lastCount = n;
+      if (n > 0) { showBanner(String(n), controlsLine(), COUNT_STEP + 0.1); sfx.tick(); }
+      else { showBanner('출발!', '', 0.8); sfx.go(); }
+    }
+    return;
+  }
   T += dt; introT += dt;
   const dashOn = power.dash > 0;
   const ramp = clamp(0.35 + introT / 1.2, 0.35, 1);
   speed = Math.min(MAX_SPEED, BASE_SPEED + T * 0.28) * (dashOn ? 1.6 : 1) * ramp;
   dist += speed * dt; hintT = Math.max(0, hintT - dt);
   cat.runT += dt * (0.9 + speed / 40);
+  const st = 1 + Math.floor(dist / 400);
+  if (st > stage) { stage = st; showBanner('스테이지 ' + st, '조금 더 빨라져요!', 1.5); sfx.stage(); }
   updateCatPhysics(dt);
   comboT -= dt; if (comboT <= 0) combo = 0;
   power.magnet = Math.max(0, power.magnet - dt);
@@ -1015,7 +1182,7 @@ function updateHud() {
   const mult = 1 + Math.min(3, Math.floor(combo / 10));
   const cs = combo >= 5 && comboT > 0 ? `${combo} 콤보` + (mult > 1 ? `  ×${mult}` : '') : '';
   if (cs !== hud.combo) { hud.combo = cs; const el = $('#combo'); el.hidden = !cs; el.textContent = cs; el.classList.toggle('x', mult > 1); }
-  const hint = hintT > 0 ? (coarse ? '좌우로 쓸어 차선 이동 · 위로 쓸면 점프 · 아래로 쓸면 숙이기' : '← → 차선 이동 · Space/↑ 점프(두 번 가능) · ↓ 숙이기 · P 일시정지') : '';
+  const hint = hintT > 0 && countT <= 0 ? (usingTouch() ? '조이스틱으로 피하고, 새는 숙이기로 지나가요' : '← → 이동 · Space/↑ 점프(두 번 가능) · ↓ 숙이기 · P 일시정지') : '';
   if (hint !== hud.hint) { hud.hint = hint; const el = $('#hint'); el.hidden = !hint; el.textContent = hint; }
   const tag = $('#nameTag');
   if (T < 3.4 && state === 'playing') {
@@ -1036,8 +1203,18 @@ function updateWorld(dt) {
 
 /* ───────── 루프 ───────── */
 let last = performance.now();
+let curDpr = Math.min(window.devicePixelRatio || 1, 2), perfAcc = 0, perfN = 0;
 function frame(now) {
-  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+  const raw = Math.max(0, (now - last) / 1000), dt = Math.min(0.05, raw); last = now;
+  // 휴대폰이 버거워하면(초당 42프레임 미만) 화면 해상도를 조금씩 낮춘다
+  if (state === 'playing' && countT <= 0 && raw < 0.2) {
+    perfAcc += raw; perfN++;
+    if (perfAcc > 2) {
+      if (perfAcc / perfN > 1 / 42 && curDpr > 1) { curDpr = Math.max(1, curDpr - 0.25); renderer.setPixelRatio(curDpr); resize(); }
+      perfAcc = 0; perfN = 0;
+    }
+  }
+  if (bannerT > 0 && state !== 'paused') { bannerT -= dt; if (bannerT <= 0) $('#banner').hidden = true; }
   if (state === 'playing') update(dt);
   else if (state === 'dying') updateDying(dt);
   else if (state === 'menu' || state === 'loading') { T += dt; updateMenu(dt); }
@@ -1051,7 +1228,7 @@ function frame(now) {
 }
 
 /* ───────── 시작 ───────── */
-buildSwatches(); syncMenu(); syncMute(); resize();
+buildSwatches(); buildAccs(); syncMenu(); syncMute(); resize();
 rebuildCat();
 applySky(0.06);
 renderer.compile(scene, camera);
@@ -1060,7 +1237,9 @@ show('#menu', true); $('#loading').hidden = true;
 requestAnimationFrame(frame);
 
 window.__nyang = {
-  get: () => ({ state, score: score(), lives, dist, fish: fishCount, speed, combo, obstacles: obstacles.length, items: items.length, power: { ...power }, lane: cat.lane, y: cat.y, camK }),
+  get: () => ({ state, score: score(), lives, dist, fish: fishCount, speed, combo, obstacles: obstacles.length, items: items.length, power: { ...power }, lane: cat.lane, x: cat.x, y: cat.y, slide: cat.slide, camK, countT, stage, totalFish, dpr: curDpr }),
+  skipCount: () => { countT = 0.01; },
+  setTotal: (n) => { totalFish = n; store.set('nyang3d.totalFish', n); syncMenu(); },
   hold: () => { nextAt = Infinity; },
   give: (k) => addPower(k, cat.lane, -6),
   obs: (type, lane, z) => addObs(type, lane == null ? cat.lane : lane, z == null ? -14 : z),
