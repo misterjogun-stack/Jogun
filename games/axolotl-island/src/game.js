@@ -1092,7 +1092,8 @@
     else showBanner(`다시 왔구나! 🐣 ${babyCount()} / 5`,2.4);
     setTimeout(()=>{ if(S.mode==='play'&&babyCount()===0) showTip('💡 빛기둥이 있는 곳에 아기가 있어요!',4); },4200);
   }
-  $('#startBtn').onclick=startGame;
+  $('#startBtn').onclick=()=>{ $('#homeLink').style.display='none'; startGame(); };
+  if(/axolotl-(slide|island)/.test(location.pathname)) $('#homeLink').style.display='flex';
   let resetArmed=0;
   $('#resetBtn').onclick=()=>{
     const btn=$('#resetBtn');

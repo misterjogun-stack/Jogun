@@ -1,0 +1,13 @@
+{
+  "name": "우파루파 게임",
+  "short_name": "우파루파",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#5aa8f0",
+  "theme_color": "#5aa8f0",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

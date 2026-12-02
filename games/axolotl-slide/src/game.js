@@ -1079,6 +1079,7 @@
   const ui={hud:$('#hud'),title:$('#title'),result:$('#result'),pause:$('#pause'),maps:$('#maps'),starN:$('#starN'),starBox:$('#starBox'),
     progFill:$('#progFill'),progAxo:$('#progAxo'),count:$('#count'),hint:$('#hint'),speed:$('#speed'),water:$('#water')};
   function renderMaps(){
+    const ub=$('#unlockAll'); if(ub) ub.style.display=SAVE.unlocked>=MAPS.length?'none':'';
     ui.maps.innerHTML=MAPS.map((m,k)=>{
       const lock=k>=SAVE.unlocked, b=SAVE.best[k]||0;
       return `<button class="mapc ${lock?'lock':''}" data-k="${k}" style="background:${m.color}"><span class="e">${m.e}</span><span class="nm">${m.name}</span><span class="cr">${lock?'앞 맵을 깨면 열려요':('👑'.repeat(b)+'<span style="opacity:.35">'+'👑'.repeat(3-b)+'</span>')}</span></button>`;
@@ -1101,7 +1102,7 @@
   function startMap(k){
     if(!T||T.idx!==k) buildMap(k);
     S.map=k; resetRun();
-    ui.title.classList.add('hide'); ui.result.classList.add('hide'); ui.pause.classList.add('hide');
+    ui.title.classList.add('hide'); ui.result.classList.add('hide'); ui.pause.classList.add('hide'); document.body.classList.remove('titleOn');
     ui.hud.classList.add('on');
     S.mode='count'; S.countT=3.2; S.auto=false; S.paused=false; lastCount=-1;
     SFX.music(true);
@@ -1132,6 +1133,8 @@
     ui.result.classList.remove('hide'); ui.hud.classList.remove('on');
     S.mode='result';
   }
+  $('#unlockAll').onclick=()=>{ SAVE.unlocked=MAPS.length; save(); renderMaps(); SFX.init(); SFX.big&&SFX.big(); say('🔓 모든 맵이 열렸어요!','small','#3fb8ff'); };
+  if(/axolotl-(slide|island)/.test(location.pathname)) $('#homeLink').style.display='flex';
   $('#rNext').onclick=()=>startMap(Math.min(MAPS.length-1,S.map+1));
   $('#rAgain').onclick=()=>startMap(S.map);
   $('#rHome').onclick=goTitle;
@@ -1141,7 +1144,7 @@
   $('#pHome').onclick=goTitle;
   $('#muteBtn').onclick=()=>{ SAVE.muted=!SAVE.muted; save(); SFX.mute(SAVE.muted); $('#muteBtn').textContent=SAVE.muted?'🔇':'🔊'; };
   function goTitle(){
-    ui.result.classList.add('hide'); ui.pause.classList.add('hide'); ui.hud.classList.remove('on'); ui.title.classList.remove('hide');
+    ui.result.classList.add('hide'); ui.pause.classList.add('hide'); ui.hud.classList.remove('on'); ui.title.classList.remove('hide'); document.body.classList.add('titleOn');
     S.paused=false; renderMaps();
     S.mode='title'; S.auto=true; resetRun(); SFX.scream(false);
   }
@@ -1615,9 +1618,22 @@
   function resize(){ const w=window.innerWidth,h=window.innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
   window.addEventListener('resize',resize); window.addEventListener('orientationchange',()=>setTimeout(resize,150));
 
+  // 폰이 버벅이면 자동으로 화질을 낮춘다
+  const perf={t:0,n:0,level:SAVE.lowq||0};
+  function setQuality(level){
+    perf.level=level; SAVE.lowq=level; save();
+    if(level>=1){ renderer.shadowMap.enabled=false; sun.castShadow=false; scene.traverse(o=>{ if(o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true); } }); }
+    if(level>=2){ renderer.setPixelRatio(1); resize(); }
+  }
+  function watchPerf(raw){
+    if(S.mode!=='play'||S.paused||perf.level>=2||window.__NO_AUTOQ) return;
+    perf.t+=raw; perf.n++;
+    if(perf.t>=3){ const fps=perf.n/perf.t; perf.t=0; perf.n=0; if(fps<38) setQuality(perf.level+1); }
+  }
   function frame(){
     requestAnimationFrame(frame);
-    let dt=Math.min(.05,clock.getDelta())*(window.__TIMESCALE||1);
+    const raw=clock.getDelta(); watchPerf(Math.min(raw,.5));
+    let dt=Math.min(.05,raw)*(window.__TIMESCALE||1);
     if(S.paused) dt=0;
     S.elapsed+=dt;
     if(S.mode==='count'){
@@ -1645,8 +1661,9 @@
   }
 
   // 시작
+  if(SAVE.lowq) setTimeout(()=>setQuality(SAVE.lowq),0);
   buildMap(0);
-  renderMaps();
+  renderMaps(); document.body.classList.add('titleOn');
   S.mode='title'; S.auto=true; resetRun(); S.v=T.map.base;
   showFace('normal');
   if(SAVE.muted){ $('#muteBtn').textContent='🔇'; }

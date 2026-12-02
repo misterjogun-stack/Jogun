@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>우파루파 게임</title>
+<meta name="description" content="우파루파와 함께하는 3D 게임: 물미끄럼, 섬 대모험">
+<meta property="og:title" content="우파루파 게임 🛟">
+<meta property="og:description" content="튜브 타고 쏴아~ 물미끄럼, 아기 우파루파 찾는 섬 대모험">
+<meta property="og:image" content="og.jpg">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#5aa8f0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="우파루파">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{min-height:100%;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#fff;
+    background:linear-gradient(180deg,#4f9fee 0%,#9ad6ff 55%,#ffe3ef 100%);min-height:100vh;overflow-x:hidden;
+    padding:calc(28px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+    display:flex;flex-direction:column;align-items:center;}
+  .cloud{position:fixed;background:#fff;border-radius:999px;opacity:.8;filter:blur(1px);z-index:0;animation:drift linear infinite;}
+  .cloud::before,.cloud::after{content:"";position:absolute;background:#fff;border-radius:50%;}
+  .cloud::before{width:60%;height:160%;left:15%;top:-70%;}
+  .cloud::after{width:40%;height:120%;left:50%;top:-45%;}
+  @keyframes drift{from{transform:translateX(-30vw);}to{transform:translateX(130vw);}}
+  header{position:relative;z-index:1;text-align:center;margin-bottom:22px;}
+  header img{width:96px;height:96px;filter:drop-shadow(0 8px 14px rgba(0,50,120,.3));animation:bob 2.4s ease-in-out infinite;}
+  @keyframes bob{50%{transform:translateY(-8px) rotate(-4deg);}}
+  h1{font-size:clamp(34px,10vw,54px);font-weight:900;letter-spacing:-.03em;line-height:1.05;margin-top:6px;
+    text-shadow:0 4px 0 #ff5f98,0 8px 0 rgba(150,30,80,.3),0 12px 26px rgba(0,40,100,.35);}
+  .love{margin-top:12px;font-size:20px;font-weight:900;color:#fff;text-shadow:0 2px 0 #ff5f98,0 4px 12px rgba(200,40,100,.4);}
+  .games{position:relative;z-index:1;width:min(100%,720px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;}
+  .card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;text-decoration:none;color:#fff;border:4px solid #fff;border-radius:30px;padding:24px 18px 22px;
+    box-shadow:0 14px 30px rgba(0,40,100,.28),inset 0 4px 0 rgba(255,255,255,.35);transition:transform .15s;}
+  .card:active{transform:scale(.97);}
+  .card .e{font-size:64px;line-height:1;filter:drop-shadow(0 4px 6px rgba(0,0,0,.2));}
+  .card h2{font-size:28px;font-weight:900;text-shadow:0 3px 6px rgba(0,0,0,.25);}
+  .card p{font-size:16px;font-weight:700;line-height:1.5;opacity:.95;}
+  .card .go{margin-top:8px;background:#fff;border-radius:999px;padding:12px 30px;font-size:20px;font-weight:900;}
+  .slide{background:linear-gradient(160deg,#5fd0ff,#2f8ff0);} .slide .go{color:#2f7fe0;}
+  .island{background:linear-gradient(160deg,#ffb3d0,#ff6fa8);} .island .go{color:#e0437f;}
+  .tip{position:relative;z-index:1;margin-top:22px;font-size:14px;font-weight:700;text-align:center;line-height:1.6;color:#3a5a8a;max-width:520px;}
+</style>
+</head>
+<body>
+  <div class="cloud" style="width:140px;height:40px;top:12%;animation-duration:48s;"></div>
+  <div class="cloud" style="width:100px;height:30px;top:30%;animation-duration:64s;animation-delay:-30s;"></div>
+  <div class="cloud" style="width:170px;height:46px;top:70%;animation-duration:80s;animation-delay:-50s;"></div>
+  <header>
+    <img src="icon.svg" alt="">
+    <h1>우파루파 게임</h1>
+    <div class="love">조시훈 사랑해 ❤️</div>
+  </header>
+  <main class="games">
+    <a class="card slide" href="axolotl-slide/">
+      <span class="e">🛟</span>
+      <h2>우파루파 물미끄럼</h2>
+      <p>튜브 타고 쏴아~ 수로와 워터슬라이드!<br>절벽 다이빙, 황금 링, 맵 4개</p>
+      <span class="go">타러 가기 ▶</span>
+    </a>
+    <a class="card island" href="axolotl-island/">
+      <span class="e">🏝️</span>
+      <h2>우파루파 섬 대모험</h2>
+      <p>섬을 돌아다니며 헤엄치고 점프!<br>아기 우파루파 5마리와 별 50개 찾기</p>
+      <span class="go">놀러 가기 ▶</span>
+    </a>
+  </main>
+  <p class="tip">📱 사파리에서 공유 → <b>홈 화면에 추가</b>하면 앱처럼 열려요</p>
+</body>
+</html>
