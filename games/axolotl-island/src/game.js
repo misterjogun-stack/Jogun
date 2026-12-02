@@ -1083,6 +1083,7 @@
   //  게임 흐름
   // ============================================================
   function startGame(){
+    $('#homeLink').style.display='none';
     SFX.init(); SFX.resume(); SFX.startMusic();
     S.mode='play';
     ui.title.classList.add('hide'); ui.hud.classList.add('on');
@@ -1565,11 +1566,24 @@
   // ============================================================
   const clock=new THREE.Clock();
   let elapsed=0;
+  const MINI=new MiniaturePost(renderer);
+  const _fv=new THREE.Vector3();
   function resize(){
     const w=window.innerWidth, h=window.innerHeight;
     renderer.setSize(w,h,false); camera.aspect=w/h;
     camera.fov=w<h?68:58; camera.updateProjectionMatrix();
+    MINI.setSize(w,h);
   }
+  function setMini(on,quiet){
+    SAVE.mini=on; save();
+    document.querySelectorAll('.miniTxt').forEach(el=>el.textContent=on?'🔍 미니어처 켜짐':'🔍 미니어처 꺼짐');
+    $('#miniBtn').style.opacity=on?1:.55;
+    if(!quiet){ SFX.pop(); showTip(on?'🔍 미니어처 모드! 장난감 섬 같아요':'🔍 미니어처 끔',1.8); }
+  }
+  $('#miniBtn').onclick=()=>setMini(!SAVE.mini);
+  document.querySelectorAll('.miniToggle').forEach(b=>b.onclick=()=>{ SFX.init(); setMini(!SAVE.mini); });
+  // 폰이 버벅이면 미니어처를 끈다
+  const perf={t:0,n:0,done:false};
   window.addEventListener('resize',resize);
   window.addEventListener('orientationchange',()=>setTimeout(resize,150));
 
@@ -1585,13 +1599,20 @@
     if(bannerT>0){ bannerT-=dt; if(bannerT<=0) ui.banner.classList.remove('show'); }
     if(S.tipT>0){ S.tipT-=dt; if(S.tipT<=0) ui.tip.classList.remove('show'); }
     sky.position.copy(camera.position);
-    renderer.render(scene,camera);
+    if(SAVE.mini){
+      if(S.mode==='play'&&!perf.done&&!window.__NO_AUTOQ){ perf.t+=dt; perf.n++; if(perf.t>4){ perf.done=true; if(perf.n/perf.t<30){ setMini(false,true); showTip('부드럽게 하려고 미니어처를 껐어요',2.5); } } }
+      _fv.copy(player.root.position); _fv.y+=.9;
+      MINI.band=S.mode==='title'?.2:.15; MINI.soft=.34; MINI.strength=camera.position.y<WATER_Y?.6:1;
+      MINI.render(scene,camera,S.mode==='title'?.45:MINI.screenY(_fv,camera),Math.max(dt,.016));
+    } else renderer.render(scene,camera);
   }
 
   // 시작
   if(SAVE.rainbowSeen || babyCount()===BABIES.length){ rainbow.visible=true; S.rainbowGrow=1; }
   // 이미 찾은 아기는 플레이어 뒤에 줄 세우기
   followOrder.forEach((b,i)=>{ b.x=S.x; b.z=S.z+(i+1)*1.3; b.y=groundAt(b.x,b.z); });
+  if(SAVE.mini===undefined) SAVE.mini=true;
+  setMini(!!SAVE.mini,true);
   applyLook();
   renderBabyRow();
   updateHUD();

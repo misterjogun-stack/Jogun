@@ -221,7 +221,7 @@
   M.white=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5});
   M.gold=new THREE.MeshStandardMaterial({color:0xffcf3d,roughness:.3,metalness:.5,emissive:0xff9d00,emissiveIntensity:.6});
   M.warm=new THREE.MeshBasicMaterial({color:0xffe9a8});
-  const trackMat=new THREE.MeshLambertMaterial({vertexColors:true,map:tileTex,side:THREE.DoubleSide});
+  const trackMat=new THREE.MeshPhongMaterial({vertexColors:true,map:tileTex,side:THREE.DoubleSide,shininess:26,specular:0x262626});
   const flowMat=new THREE.MeshPhongMaterial({vertexColors:true,map:flowTex,transparent:true,depthWrite:false,shininess:90,specular:0xffffff,side:THREE.DoubleSide});
   const lakeMat=new THREE.MeshPhongMaterial({color:0x48c8d8,map:rippleTex,transparent:true,opacity:.62,depthWrite:false,shininess:100,specular:0xffffff,side:THREE.DoubleSide,emissive:0x0a5a70,emissiveIntensity:.3});
 
@@ -832,6 +832,7 @@
     $('meta[name=theme-color]').setAttribute('content','#'+new THREE.Color(th.sky[0]).getHexString());
   }
   const AIR_FOG=new THREE.Color(), WATER_FOG=new THREE.Color(0x1a8fa8);
+  const MINI=new MiniaturePost(renderer);
 
   // ============================================================
   //  우파루파 + 튜브
@@ -1190,7 +1191,7 @@
   });
   window.addEventListener('keyup',e=>{ keys[e.code]=false; });
   // 시점
-  const CAMS=[{id:'back',name:'🎥 뒤에서'},{id:'near',name:'🎥 가까이'},{id:'first',name:'👀 1인칭 (우파루파 눈)'},{id:'sky',name:'🚁 하늘에서'},{id:'front',name:'😊 앞에서 (얼굴 보기)'}];
+  const CAMS=[{id:'back',name:'🎥 뒤에서'},{id:'near',name:'🎥 가까이'},{id:'first',name:'👀 1인칭 (우파루파 눈)'},{id:'sky',name:'🚁 하늘에서'},{id:'front',name:'😊 앞에서 (얼굴 보기)'},{id:'mini',name:'🔍 미니어처 (모형처럼 내려다보기)'}];
   let camToastT=null;
   function nextCam(){
     SAVE.cam=((SAVE.cam||0)+1)%CAMS.length; save(); S.camInit=false; S.wasFront=false;
@@ -1199,6 +1200,15 @@
     SFX.wall();
   }
   $('#camBtn').onclick=nextCam;
+  function setMini(on,quiet){
+    SAVE.mini=on; save();
+    document.querySelectorAll('.miniTxt').forEach(el=>el.textContent=on?'🔍 미니어처 켜짐':'🔍 미니어처 꺼짐');
+    $('#miniBtn').classList.toggle('off',!on);
+    if(!quiet){ const el=$('#camToast'); el.textContent=on?'🔍 미니어처 모드! 장난감 마을 같아요':'🔍 미니어처 끔'; el.classList.add('show'); clearTimeout(camToastT); camToastT=setTimeout(()=>el.classList.remove('show'),1600); SFX.wall();
+      if(on&&S.mode==='play'){ SAVE.cam=CAMS.findIndex(c=>c.id==='mini'); save(); S.camInit=false; } }
+  }
+  $('#miniBtn').onclick=()=>setMini(!SAVE.mini);
+  document.querySelectorAll('.miniToggle').forEach(b=>b.onclick=()=>{ SFX.init(); setMini(!SAVE.mini); });
   function jumpPress(){
     if(S.mode!=='play') return;
     if(!S.air&&!S.water){ S.vy=9; S.air=true; S.tricked=false; SFX.jump(); burst(player.root.position,0xffffff,8,1.5,2,6); }
@@ -1515,6 +1525,7 @@
     }
     if(cm==='near'){ back=4.6; up=2.0; lookA=8; }
     if(cm==='sky'){ back=9; up=21; lookA=3; }
+    if(cm==='mini'){ back=11; up=9.5; lookA=4; }
     if(S.screaming||(S.air&&above>6)){ back=8.5; up=3.2; lookA=1; }
     else if(S.water){ back=6.5; up=1.6; }
     if(S.mode==='finish'){ back=6; up=2.2; }
@@ -1558,8 +1569,8 @@
     camera.position.copy(camPos);
     if(S.shake>0){ S.shake=Math.max(0,S.shake-dt); const a=S.shake*.6; camera.position.x+=rnd(-a,a); camera.position.y+=rnd(-a,a); }
     camera.lookAt(camLook);
-    applyRoll(dt,cm==='sky'?.4:1);
-    finishCam(dt,cs);
+    applyRoll(dt,cm==='sky'||cm==='mini'?.4:1);
+    finishCam(dt,cs,cm==='mini'?-10:0);
   }
   function finishCam(dt,cs,fovAdd){
     const fov=clamp(62+(fovAdd||0)+(S.v-T.map.base)*.8+(S.boostT>0?6:0)+(S.screaming?8:0),56,90);
@@ -1615,7 +1626,7 @@
   //  메인 루프
   // ============================================================
   const clock=new THREE.Clock();
-  function resize(){ const w=window.innerWidth,h=window.innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
+  function resize(){ const w=window.innerWidth,h=window.innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); MINI.setSize(w,h); }
   window.addEventListener('resize',resize); window.addEventListener('orientationchange',()=>setTimeout(resize,150));
 
   // 폰이 버벅이면 자동으로 화질을 낮춘다
@@ -1624,9 +1635,10 @@
     perf.level=level; SAVE.lowq=level; save();
     if(level>=1){ renderer.shadowMap.enabled=false; sun.castShadow=false; scene.traverse(o=>{ if(o.material){ (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true); } }); }
     if(level>=2){ renderer.setPixelRatio(1); resize(); }
+    if(level>=3&&SAVE.mini){ setMini(false,true); say('부드럽게 하려고 미니어처를 껐어요','small'); }
   }
   function watchPerf(raw){
-    if(S.mode!=='play'||S.paused||perf.level>=2||window.__NO_AUTOQ) return;
+    if(S.mode!=='play'||S.paused||perf.level>=3||window.__NO_AUTOQ) return;
     perf.t+=raw; perf.n++;
     if(perf.t>=3){ const fps=perf.n/perf.t; perf.t=0; perf.n=0; if(fps<38) setQuality(perf.level+1); }
   }
@@ -1657,7 +1669,12 @@
       if(S.hintT>0){ S.hintT-=dt; if(S.hintT<=0) ui.hint.classList.remove('show'); }
     }
     updateCamera(Math.max(dt,1e-4));
-    renderer.render(scene,camera);
+    if(SAVE.mini){
+      const cm=(S.mode==='title'||S.mode==='finish'||S.mode==='count')?'back':CAMS[SAVE.cam||0].id;
+      let fy; if(cm==='first'){ fy=.42; MINI.band=.22; MINI.soft=.3; } else { _v.copy(player.root.position); _v.y+=.8; fy=MINI.screenY(_v,camera); MINI.band=cm==='mini'?.12:.16; MINI.soft=cm==='mini'?.34:.36; }
+      MINI.strength=S.underCam?.6:1;
+      MINI.render(scene,camera,fy,Math.max(dt,.016));
+    } else renderer.render(scene,camera);
   }
 
   // 시작
@@ -1667,6 +1684,8 @@
   S.mode='title'; S.auto=true; resetRun(); S.v=T.map.base;
   showFace('normal');
   if(SAVE.muted){ $('#muteBtn').textContent='🔇'; }
+  if(SAVE.mini===undefined){ SAVE.mini=true; SAVE.cam=5; save(); }
+  setMini(!!SAVE.mini,true);
   resize();
   frame();
   document.addEventListener('pointerdown',()=>{ SFX.init(); SFX.resume(); if(SAVE.muted) SFX.mute(true); SFX.music(true); },{once:true});

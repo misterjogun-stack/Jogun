@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 {
   cat src/head.html
   printf '<script>\n'; cat ../axolotl-island/vendor/three-r152.min.js; printf '\n</script>\n'
+  printf '<script>\n'; cat ../shared/miniature.js; printf '\n</script>\n'
   printf '<script>\n'; cat src/game.js; printf '\n</script>\n</body>\n</html>\n'
 } > index.html
 echo "built index.html ($(wc -c < index.html) bytes)"
