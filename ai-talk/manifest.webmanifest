@@ -1,0 +1,16 @@
+{
+  "name": "AI 단톡방 · 나만의 AI 팀",
+  "short_name": "AI 단톡방",
+  "description": "여러 AI와 함께 쓰는 나만의 단톡방. 대화는 이 기기에만 저장돼요.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0A1428",
+  "theme_color": "#F3F5F9",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
