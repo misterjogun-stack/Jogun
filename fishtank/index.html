@@ -115,6 +115,13 @@
     <button class="btn pet" data-pet="axo">우파루파</button>
   </div>
 
+  <h3>그래픽</h3>
+  <div class="btns">
+    <button class="btn pet" data-gfx="3d">3D</button>
+    <button class="btn pet" data-gfx="2d">2D</button>
+  </div>
+  <div class="stat" id="gfxNote" style="margin-top:6px;font-size:13px;color:#8696a8"></div>
+
   <h3 id="colorTitle">색</h3>
   <div class="colors" id="colors"></div>
 
@@ -151,6 +158,7 @@
 
   <h3>쓰는 법</h3>
   <ul class="help">
+    <li>그래픽에서 3D와 2D를 고릅니다. 3D는 빛 무늬·그림자·젖은 피부 광택까지 그리고, 물고기가 방향을 바꿀 때 몸을 화면 쪽으로 돌립니다.</li>
     <li>어항 친구에서 물고기와 우파루파 중 고를 수 있습니다. 배부름과 과식 점수는 함께 씁니다.</li>
     <li>우파루파는 주로 바닥을 걸어 다니고, 가끔 수면으로 올라가 숨을 쉽니다. 놀라면 아가미가 활짝 펴집니다.</li>
     <li>화면을 한 번 톡: 물고기가 놀라 반대쪽으로 도망갑니다.</li>
@@ -171,7 +179,7 @@
 /* ---------- 저장 ---------- */
 const KEY = 'fishtank_v1';
 const DEFAULT_SET = {
-  pet: 'fish', color: 'gold', axoColor: 'pink', cube: false, zone: 0.8, mirror: false, rot180: false,
+  pet: 'fish', color: 'gold', axoColor: 'pink', gfx: '3d', cube: false, zone: 0.8, mirror: false, rot180: false,
   sensor: true, shakeFeed: true, tapG: 0.4, tiltAxis: 'x', tiltFlip: false, tiltZero: null,
   hud: true, bubbler: true, wake: true, fast: false
 };
@@ -211,6 +219,7 @@ function load() {
     if (!COLORS[st.set.color]) st.set.color = 'gold';
     if (!AXO_COLORS[st.set.axoColor]) st.set.axoColor = 'pink';
     if (!PETS[st.set.pet]) st.set.pet = 'fish';
+    if (st.set.gfx !== '2d' && st.set.gfx !== '3d') st.set.gfx = '3d';
   }
   return st;
 }
@@ -502,7 +511,16 @@ function update(dt) {
 }
 
 /* ---------- 그리기 ---------- */
+function use3d() { return S.set.gfx === '3d' && window.R3D && window.R3D.ok; }
 function draw() {
+  if (use3d()) {
+    // 3D 화면은 aquarium3d.js 가 그린다. 이 캔버스는 투명하게 두고 터치만 받는다.
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    try { window.R3D.render(); return; }
+    catch (e) { console.error(e); window.R3D.ok = false; window.R3D.error = String(e && e.message || e); }
+  }
+  if (window.R3D && window.R3D.hide) window.R3D.hide();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, vw, vh);
@@ -943,6 +961,8 @@ function syncPanel() {
   document.getElementById('tapVal').textContent = S.set.tapG.toFixed(2) + 'g';
   document.getElementById('axisBtn').textContent = S.set.tiltAxis === 'x' ? '좌우(X) 축' : '앞뒤(Y) 축';
   panel.querySelectorAll('[data-pet]').forEach(b => b.classList.toggle('on', b.dataset.pet === S.set.pet));
+  panel.querySelectorAll('[data-gfx]').forEach(b => b.classList.toggle('on', b.dataset.gfx === S.set.gfx));
+  document.getElementById('gfxNote').textContent = gfxNote();
   const pal = isAxo() ? AXO_COLORS : COLORS, key = isAxo() ? 'axoColor' : 'color';
   document.getElementById('colorTitle').textContent = PETS[S.set.pet] + ' 색';
   const colors = document.getElementById('colors');
@@ -975,7 +995,15 @@ panel.addEventListener('input', e => {
   save(); syncPanel();
 });
 
+function gfxNote() {
+  if (S.set.gfx === '2d') return '가볍고 배터리를 덜 씁니다.';
+  if (!window.R3D) return '3D 화면을 불러오는 중이에요. 그동안은 2D로 보여요.';
+  if (!window.R3D.ok) return '이 기기에서는 3D를 쓸 수 없어 2D로 보여요. (' + (window.R3D.error || '알 수 없는 문제') + ')';
+  return '진짜처럼 보이지만 배터리를 더 씁니다. 폰이 뜨거워지면 2D로 바꿔 주세요.';
+}
 panel.addEventListener('click', e => {
+  const gfx = e.target.dataset && e.target.dataset.gfx;
+  if (gfx) { S.set.gfx = gfx; save(); syncPanel(); toast(gfx === '3d' ? '3D로 바꿨어요' : '2D로 바꿨어요'); return; }
   const pet = e.target.dataset && e.target.dataset.pet;
   if (pet && pet !== S.set.pet) {
     S.set.pet = pet; fish.mouth = 0; pickWander(); save(); syncPanel();
@@ -1197,5 +1225,6 @@ function frame(now) {
 requestAnimationFrame(frame);
 showUi();
 </script>
+<script type="module" src="aquarium3d.js"></script>
 </body>
 </html>

@@ -4,6 +4,14 @@
 
 아이디어는 방구석테크랩의 [digital-fishtank](https://github.com/tech-bgs/digital-fishtank)(MIT, ESP32 AMOLED + M5StickS3 하드웨어 버전)에서 가져왔고, 코드는 웹용으로 새로 썼습니다.
 
+## 3D 그래픽
+
+기본 화면은 3D입니다. 물고기와 우파루파는 코드로 깎은 입체 모델이라 헤엄칠 때 몸통이 휘고, 지느러미와 아가미가 물결처럼 흔들립니다. 바닥 자갈, 수초, 물 표면, 위에서 내려오는 빛줄기, 바닥에 일렁이는 빛 무늬, 그림자까지 Three.js로 그립니다. 우파루파는 바닥에서 네 다리로 서고, 먹이를 먹을 때 입을 벌리고, 배고프면 입꼬리가 내려갑니다.
+
+- 설정 → **그래픽** 에서 3D와 2D를 고릅니다. 오래된 폰이 버벅이거나 배터리를 아끼고 싶으면 2D로 바꿉니다.
+- 3D를 그릴 수 없는 기기(WebGL 없음)에서는 자동으로 2D로 그립니다.
+- 실사 사진처럼 보이지는 않습니다. 모델을 직접 조각한 게 아니라 코드로 만든 형태라서, 진짜 같은 질감을 원하면 따로 만든 3D 모델(glb) 파일을 넣어야 합니다.
+
 ## 어항 친구
 
 설정 맨 위 **어항 친구** 에서 물고기와 우파루파(아홀로틀) 중 고릅니다. 배부름과 과식 점수는 함께 씁니다.
@@ -47,14 +55,28 @@
 
 ```
 fishtank/
-  index.html            앱 전체 (HTML·CSS·JS 한 파일, 외부 라이브러리 없음)
+  index.html            앱 본체 (HTML·CSS·JS, 물고기 움직임과 2D 그림)
+  aquarium3d.js         3D 그림 (빌드 결과물, Three.js 포함)
   manifest.webmanifest  홈 화면에 추가할 때 쓰는 정보
   icon-192.png, icon-512.png
+  tools/
+    src/aquarium3d.js   3D 그림 원본 코드
+    package.json        빌드 도구 (esbuild, three)
 ```
+
+3D 코드를 고쳤다면 다시 빌드합니다.
+
+```
+cd fishtank/tools
+npm install
+npm run build      # ../aquarium3d.js 를 새로 만듭니다
+```
+
+`index.html` 은 움직임과 상태를 계산하고, `aquarium3d.js` 는 그 값을 읽어 3D로 그리기만 합니다. 그래서 2D와 3D가 똑같이 움직입니다.
 
 ## 올리기
 
-정적 파일 4개뿐이라 어디든 올리면 됩니다. Vercel 이면 새 프로젝트의 Root Directory 를 `fishtank` 로, 빌드 명령은 비워 둡니다. Netlify Drop 에 `fishtank` 폴더를 끌어다 놓아도 됩니다.
+`index.html`, `aquarium3d.js`, `manifest.webmanifest`, 아이콘 두 개만 올리면 됩니다(`tools/` 는 필요 없음). 3D 파일은 ES 모듈이라 파일을 더블클릭해 열면 3D가 안 뜨고 2D로 나옵니다. 웹 서버로 열어야 3D가 보입니다. Vercel 이면 새 프로젝트의 Root Directory 를 `fishtank` 로, 빌드 명령은 비워 둡니다. Netlify Drop 에 `fishtank` 폴더를 끌어다 놓아도 됩니다.
 
 ## 하드웨어 버전과 다른 점
 

@@ -1,0 +1,12 @@
+{
+  "name": "fishtank-tools",
+  "private": true,
+  "description": "3D 어항(aquarium3d.js) 빌드 도구",
+  "scripts": {
+    "build": "esbuild src/aquarium3d.js --bundle --format=esm --minify --target=es2020 --legal-comments=eof --outfile=../aquarium3d.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "three": "0.187.0"
+  }
+}
