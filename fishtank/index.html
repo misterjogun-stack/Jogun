@@ -122,6 +122,11 @@
   </div>
   <div class="stat" id="gfxNote" style="margin-top:6px;font-size:13px;color:#8696a8"></div>
 
+  <h3>소리</h3>
+  <div class="item"><div>효과음<small>먹이가 퐁 떨어지는 소리, 냠 먹는 소리, 유리 톡 소리, 기포 소리. 화면을 한 번 눌러야 소리가 나기 시작합니다.</small></div><label class="sw"><input type="checkbox" data-set="sound"><span></span></label></div>
+  <div class="item"><div>소리 크기</div><input type="range" min="0.05" max="1" step="0.05" data-set="vol"></div>
+  <div class="item"><div>물소리 배경<small>잔잔한 물소리와 기포기 보글보글 소리를 계속 틀어 둡니다.</small></div><label class="sw"><input type="checkbox" data-set="ambient"><span></span></label></div>
+
   <h3 id="colorTitle">색</h3>
   <div class="colors" id="colors"></div>
 
@@ -158,6 +163,7 @@
 
   <h3>쓰는 법</h3>
   <ul class="help">
+    <li>소리: 처음 화면을 한 번 누르면 소리가 나기 시작합니다. 아이폰은 무음 모드(옆 스위치)면 소리가 나지 않습니다.</li>
     <li>그래픽에서 3D와 2D를 고릅니다. 3D는 빛 무늬·그림자·젖은 피부 광택까지 그리고, 물고기가 방향을 바꿀 때 몸을 화면 쪽으로 돌립니다.</li>
     <li>어항 친구에서 물고기와 우파루파 중 고를 수 있습니다. 배부름과 과식 점수는 함께 씁니다.</li>
     <li>우파루파는 주로 바닥을 걸어 다니고, 가끔 수면으로 올라가 숨을 쉽니다. 놀라면 아가미가 활짝 펴집니다.</li>
@@ -181,7 +187,8 @@ const KEY = 'fishtank_v1';
 const DEFAULT_SET = {
   pet: 'fish', color: 'gold', axoColor: 'pink', gfx: '3d', cube: false, zone: 0.8, mirror: false, rot180: false,
   sensor: true, shakeFeed: true, tapG: 0.4, tiltAxis: 'x', tiltFlip: false, tiltZero: null,
-  hud: true, bubbler: true, wake: true, fast: false
+  hud: true, bubbler: true, wake: true, fast: false,
+  sound: true, vol: 0.7, ambient: true
 };
 const COLORS = {
   gold:  { name: '금붕어', light: '#ffc46b', dark: '#ff6a13', fin: '#ffd59a', belly: '#fff0d6' },
@@ -371,6 +378,7 @@ function feed(px, count) {
       r: Math.max(2.5, L * 0.035), rest: 0, ph: rand(0, 6.28), alpha: 1 });
   }
   if (fish.react <= 0) fish.react = 0.5;
+  SFX.sprinkle();
   toast('먹이를 줬어요');
 }
 
@@ -381,6 +389,7 @@ function startle(pt) {
   fish.ty = pt ? clamp(H - pt.y, b.y0, b.y1) : lerp(b.y0, b.y1, rand(0.3, 0.7));
   fish.startle = 1.4;
   fish.rest = false;
+  SFX.startle();
   const m = mouthPos();
   for (let i = 0; i < 3; i++) addBubble(m.x + rand(-4, 4), m.y - i * 6, rand(2, 4));
 }
@@ -390,11 +399,167 @@ function eat(p) {
   S.fullness = Math.min(100, S.fullness + 7);
   if (wasFull) S.overeat = Math.min(100, S.overeat + 4);
   fish.mouth = 1;
+  SFX.eat(isAxo(), wasFull);
   const m = mouthPos();
   addBubble(m.x, m.y - 4, rand(2, 3.5));
   if (Math.random() < 0.6) addBubble(m.x + 3, m.y - 10, rand(1.5, 2.5));
   p.dead = true;
 }
+
+/* ---------- 소리 ----------
+   녹음 파일 없이 Web Audio 로 그때그때 만들어 낸다.
+   브라우저는 화면을 한 번 눌러야 소리를 낼 수 있게 해 주므로 첫 터치 때 켠다. */
+const SFX = (() => {
+  let ac = null, out = null, noise = null, amb = null;
+  const last = {};
+  function gap(name, ms) {
+    const t = performance.now();
+    if (last[name] && t - last[name] < ms) return false;
+    last[name] = t; return true;
+  }
+  function live() { return S.set.sound && ac && ac.state === 'running' ? ac : null; }
+  function unlock() {
+    if (!S.set.sound) return;
+    if (!ac) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try { ac = new AC(); } catch (e) { return; }
+      out = ac.createGain();
+      const comp = ac.createDynamicsCompressor();
+      out.connect(comp); comp.connect(ac.destination);
+      noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const b = ac.createBufferSource(); b.buffer = ac.createBuffer(1, 1, 22050); b.connect(ac.destination); b.start(0); // iOS 잠금 풀기
+    }
+    if (ac.state !== 'running') ac.resume().then(apply, () => {});
+    apply();
+  }
+  function env(g, t, peak, att, dur) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + att);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  }
+  function tone(f0, f1, dur, peak, type, delay, att) {
+    const a = live(); if (!a) return;
+    const t = a.currentTime + (delay || 0);
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.8);
+    env(g, t, peak, att || 0.004, dur);
+    o.connect(g); g.connect(out);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function hiss(dur, kind, f0, f1, q, peak, delay, att) {
+    const a = live(); if (!a) return;
+    const t = a.currentTime + (delay || 0);
+    const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    src.buffer = noise;
+    f.type = kind; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    env(g, t, peak, att || 0.003, dur);
+    src.connect(f); f.connect(g); g.connect(out);
+    src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.05);
+  }
+  const r = (a, b) => a + Math.random() * (b - a);
+
+  // 배경: 잔잔한 물소리 + 기포기 보글보글
+  function startAmb() {
+    const a = ac, len = a.sampleRate * 4;
+    const buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+    let br = 0;
+    for (let i = 0; i < len; i++) { br = (br + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = br * 3.5; }
+    for (let i = 0; i < 2000; i++) { const k = i / 2000; d[i] = d[i] * k + d[len - 2000 + i] * (1 - k); } // 이음매 없이 반복
+    const water = a.createBufferSource(); water.buffer = buf; water.loop = true;
+    const wf = a.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 420;
+    const wg = a.createGain(); wg.gain.value = 0.35;
+    const lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 0.13; lg.gain.value = 0.12;
+    lfo.connect(lg); lg.connect(wg.gain);
+    water.connect(wf); wf.connect(wg);
+    const bub = a.createBufferSource(); bub.buffer = noise; bub.loop = true;
+    const bf = a.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = 750; bf.Q.value = 3;
+    const bg = a.createGain(); bg.gain.value = 0;
+    const m1 = a.createOscillator(), m2 = a.createOscillator(), mg = a.createGain();
+    m1.frequency.value = 6.3; m2.frequency.value = 9.7; mg.gain.value = 0.06;
+    m1.connect(mg); m2.connect(mg); mg.connect(bg.gain);
+    const bfm = a.createOscillator(), bfg = a.createGain(); bfm.frequency.value = 3.1; bfg.gain.value = 260;
+    bfm.connect(bfg); bfg.connect(bf.frequency);
+    bub.connect(bf); bf.connect(bg);
+    const master = a.createGain(); master.gain.value = 0;
+    wg.connect(master); bg.connect(master); master.connect(out);
+    for (const n of [water, lfo, bub, m1, m2, bfm]) n.start();
+    amb = { master, bubGain: mg };
+  }
+  function apply() {
+    if (!ac) return;
+    const on = S.set.sound && document.visibilityState === 'visible';
+    if (!on && ac.state === 'running') ac.suspend().catch(() => {});
+    if (on && ac.state === 'suspended' && gestured) ac.resume().catch(() => {});
+    out.gain.setTargetAtTime(S.set.vol, ac.currentTime, 0.05);
+    if (S.set.ambient && !amb) startAmb();
+    if (amb) {
+      amb.master.gain.setTargetAtTime(S.set.ambient ? 0.22 : 0, ac.currentTime, 0.3);
+      amb.bubGain.gain.setTargetAtTime(S.set.bubbler ? 0.06 : 0, ac.currentTime, 0.3);
+    }
+  }
+  return {
+    unlock, apply,
+    // 먹이통 흔드는 소리
+    sprinkle() {
+      if (!gap('sprinkle', 150)) return;
+      for (let i = 0; i < 6; i++) hiss(0.03, 'bandpass', r(3000, 5000), r(2500, 4000), 4, 0.25, i * 0.045 + r(0, 0.02));
+    },
+    // 먹이가 물에 퐁
+    plip() {
+      if (!gap('plip', 45)) return;
+      const f = r(500, 750);
+      tone(f, f * r(2.4, 3.2), 0.07, 0.22, 'sine');
+      hiss(0.02, 'highpass', 3500, 5000, 0.7, 0.05);
+    },
+    // 먹이가 자갈에 톡
+    tick() { if (gap('tick', 70)) hiss(0.025, 'bandpass', 2600, 1800, 3, 0.07); },
+    // 냠: 물고기는 뽁, 우파루파는 후루룩 빨아들이기
+    eat(axo, full) {
+      if (!gap('eat', 90)) return;
+      if (axo) {
+        hiss(0.13, 'lowpass', 2200, 300, 1.5, 0.3);
+        tone(220, 90, 0.12, 0.3, 'sine', 0.02);
+      } else {
+        tone(r(380, 460), 170, 0.09, 0.38, 'sine');
+        hiss(0.015, 'bandpass', 1800, 1500, 2, 0.12);
+      }
+      if (full && gap('burp', 1500)) {                   // 배부른데 또 먹으면 꺼억
+        const t0 = 0.28;
+        tone(115, 80, 0.32, 0.22, 'sawtooth', t0, 0.03);
+        hiss(0.3, 'lowpass', 500, 200, 2, 0.12, t0, 0.03);
+      }
+    },
+    // 유리를 톡 두드리는 소리 + 물고기가 휙 도망가는 물살
+    startle() {
+      if (!gap('startle', 200)) return;
+      tone(2100, 2000, 0.16, 0.18, 'sine');
+      tone(3350, 3300, 0.1, 0.08, 'sine');
+      tone(170, 110, 0.06, 0.3, 'sine');
+      hiss(0.32, 'bandpass', 1400, 350, 1.2, 0.22, 0.05, 0.03);
+    },
+    // 수면에서 기포가 톡
+    pop(size) {
+      if (Math.random() > 0.45 || !gap('pop', 90)) return;
+      const f = clamp(1700 - size * 180, 700, 1700) * r(0.85, 1.15);
+      tone(f, f * 1.7, 0.035, r(0.04, 0.09), 'sine');
+    },
+    // 우파루파가 수면에서 공기 한 모금
+    gulp() {
+      tone(260, 620, 0.07, 0.3, 'sine');
+      tone(900, 1500, 0.04, 0.12, 'sine', 0.1);
+    },
+    // 배고픈 물고기가 수면에서 뻐끔
+    puff() { if (gap('puff', 1200)) tone(260, 480, 0.05, 0.1, 'sine'); }
+  };
+})();
+for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(ev, () => SFX.unlock(), true);
 
 /* ---------- 매 프레임 ---------- */
 function update(dt) {
@@ -420,7 +585,8 @@ function update(dt) {
     p.x += (-up.x * sp + Math.cos(p.ph) * L * 0.12) * dt;
     p.y += (-up.y * sp) * dt;
     p.x = clamp(p.x, p.r, W - p.r);
-    if (p.y >= floorY - p.r) { p.y = floorY - p.r; p.rest = 0.001; }
+    if (!p.wet && p.y >= surfY) { p.wet = true; SFX.plip(); }
+    if (p.y >= floorY - p.r) { p.y = floorY - p.r; p.rest = 0.001; SFX.tick(); }
   }
 
   // 물고기
@@ -476,8 +642,13 @@ function update(dt) {
   if (fish.gulp && fish.y < b.y0 + L * 0.08) {      // 우파루파: 수면에서 공기 한 모금, 내려가며 기포
     fish.gulp = false; fish.mouth = 1; fish.wanderT = Math.min(fish.wanderT, 0.8);
     const mp = mouthPos(); addBubble(mp.x, mp.y - 3, rand(2.5, 4));
+    SFX.gulp();
   }
-  if (!isAxo() && hungry && fish.y < b.y0 + L * 0.5) fish.mouth = Math.max(fish.mouth, 0.5 + 0.5 * Math.sin(time * 7)); // 수면에서 뻐끔뻐끔
+  if (!isAxo() && hungry && fish.y < b.y0 + L * 0.5) {                     // 수면에서 뻐끔뻐끔
+    const gape = 0.5 + 0.5 * Math.sin(time * 7);
+    if (gape > 0.95 && fish.mouth < 0.95 && Math.random() < 0.35) SFX.puff();
+    fish.mouth = Math.max(fish.mouth, gape);
+  }
 
   // 먹기
   const m = mouthPos();
@@ -505,7 +676,8 @@ function update(dt) {
     q.x += (up.x * sp + -up.y * wob) * dt;
     q.y += (up.y * sp + up.x * wob) * dt;
     const above = (q.x - sx) * sUp.x + (q.y - sy) * sUp.y;
-    if (above > 0 || q.x < -10 || q.x > W + 10 || q.y < -10 || q.y > H + 10) q.dead = true;
+    if (above > 0) { q.dead = true; SFX.pop(q.r); }
+    else if (q.x < -10 || q.x > W + 10 || q.y < -10 || q.y > H + 10) q.dead = true;
   }
   for (let i = bubbles.length - 1; i >= 0; i--) if (bubbles[i].dead) bubbles.splice(i, 1);
 }
@@ -988,6 +1160,7 @@ panel.addEventListener('input', e => {
   if (k === 'cube' || k === 'zone') layout();
   if (k === 'sensor') { if (S.set.sensor) enableSensors(true); else disableSensors(); }
   if (k === 'wake') { if (S.set.wake) requestWake(); else releaseWake(); }
+  if (k === 'sound' || k === 'vol' || k === 'ambient' || k === 'bubbler') { if (S.set.sound) SFX.unlock(); SFX.apply(); }
   if (k === 'cube' && S.set.cube) {
     if (!S.set.mirror) { S.set.mirror = true; }
     toast('큐브 모드: 설정은 화면을 길게 눌러 엽니다');
@@ -1197,6 +1370,7 @@ function firstGesture() {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') { requestWake(); lastFrame = performance.now(); }
   else { S.last = Date.now(); save(); }
+  SFX.apply();
 });
 window.addEventListener('pagehide', () => { S.last = Date.now(); save(); });
 window.addEventListener('resize', layout);
