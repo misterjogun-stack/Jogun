@@ -149,6 +149,7 @@
     <li>배부른데 또 먹으면 과식 점수가 올라 통통해지고 느려집니다. 배고픈 동안에는 5분마다 1점씩 빠집니다.</li>
     <li>폰을 기울이면 수초·기포·먹이는 실제 위쪽을 따르고 물이 출렁입니다.</li>
     <li>키보드: F 먹이, T 놀래기, H 배부르게, S 굶기기, O 과식 +25, N 과식 0, X 빠르게, D 상태 표시, M 설정.</li>
+    <li>처음 상태로: 배부름과 과식 점수만 되돌리고 설정은 그대로 둡니다. 두 번 눌러야 동작합니다.</li>
     <li>기록은 이 기기의 브라우저에만 저장됩니다. 앱을 꺼 둔 동안에도 시간은 흐릅니다.</li>
   </ul>
 </div>
@@ -738,6 +739,7 @@ document.getElementById('closeBtn').onclick = closePanel;
 menuBtn.onclick = () => { openPanel(); };
 feedBtn.onclick = () => { feed(null); showUi(); };
 
+let resetArmed = -Infinity;
 function doAction(act) {
   switch (act) {
     case 'feed': feed(null); closePanel(); break;
@@ -752,11 +754,18 @@ function doAction(act) {
       else toast('센서 값이 아직 없어요');
       break;
     case 'fullscreen': goFullscreen(); break;
-    case 'reset':
-      if (confirm('배부름과 과식 점수를 처음 상태로 되돌릴까요? 설정은 그대로 둡니다.')) {
-        S.fullness = 70; S.overeat = 0; pellets.length = 0; toast('처음 상태로 되돌렸어요');
+    case 'reset': {
+      const btn = panel.querySelector('[data-act=reset]');
+      if (performance.now() - resetArmed < 3000) {
+        S.fullness = 70; S.overeat = 0; pellets.length = 0; resetArmed = -Infinity;
+        btn.textContent = '처음 상태로'; toast('처음 상태로 되돌렸어요');
+      } else {
+        resetArmed = performance.now();
+        btn.textContent = '한 번 더 누르면 되돌려요';
+        setTimeout(() => { if (performance.now() - resetArmed >= 3000) btn.textContent = '처음 상태로'; }, 3100);
       }
       break;
+    }
   }
   save(); if (!panel.hidden) syncPanel(); refreshHud();
 }
