@@ -22,9 +22,9 @@
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; touch-action: none; display: block; }
 
   #hud {
-    position: fixed; left: calc(10px + env(safe-area-inset-left)); bottom: calc(14px + env(safe-area-inset-bottom));
+    position: fixed; left: calc(10px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top));
     font-size: 13px; line-height: 1.5; color: #b9c7d6; pointer-events: none;
-    background: rgba(20, 26, 34, .55); border-radius: 10px; padding: 8px 10px; min-width: 150px;
+    background: rgba(16, 20, 26, .92); border-radius: 10px; padding: 8px 10px; min-width: 150px;
     transition: opacity .3s;
   }
   #hud .row { display: flex; align-items: center; gap: 8px; }
@@ -65,6 +65,8 @@
   }
   .btn.main { background: #c9894a; border-color: #c9894a; color: #1b0f05; font-weight: 700; }
   .btn.warn { color: #ff9a8a; }
+  .btn.pet { flex: 1; padding: 12px; font-size: 16px; }
+  .btn.pet.on { border-color: #5fd88a; background: #1d3527; font-weight: 700; }
   .sw { position: relative; width: 48px; height: 28px; flex: none; }
   .sw input { opacity: 0; width: 0; height: 0; position: absolute; }
   .sw span { position: absolute; inset: 0; background: #2f3946; border-radius: 14px; transition: .2s; cursor: pointer; }
@@ -87,7 +89,7 @@
 </style>
 </head>
 <body>
-<canvas id="tank" aria-label="물고기 한 마리가 사는 어항"></canvas>
+<canvas id="tank" aria-label="물고기나 우파루파 한 마리가 사는 어항"></canvas>
 
 <div id="hud" aria-live="polite">
   <div class="row"><span class="lab">배부름</span><div class="bar"><i id="barFull"></i></div></div>
@@ -107,7 +109,13 @@
     <button class="btn main" data-act="feed">먹이 주기</button>
   </div>
 
-  <h3>물고기 색</h3>
+  <h3>어항 친구</h3>
+  <div class="btns" id="petBtns">
+    <button class="btn pet" data-pet="fish">물고기</button>
+    <button class="btn pet" data-pet="axo">우파루파</button>
+  </div>
+
+  <h3 id="colorTitle">색</h3>
   <div class="colors" id="colors"></div>
 
   <h3>큐브 어항 모드</h3>
@@ -143,6 +151,8 @@
 
   <h3>쓰는 법</h3>
   <ul class="help">
+    <li>어항 친구에서 물고기와 우파루파 중 고를 수 있습니다. 배부름과 과식 점수는 함께 씁니다.</li>
+    <li>우파루파는 주로 바닥을 걸어 다니고, 가끔 수면으로 올라가 숨을 쉽니다. 놀라면 아가미가 활짝 펴집니다.</li>
     <li>화면을 한 번 톡: 물고기가 놀라 반대쪽으로 도망갑니다.</li>
     <li>화면을 두 번 톡: 그 자리에 먹이가 떨어집니다.</li>
     <li>화면을 길게 누르기: 이 설정 창이 열립니다 (큐브 모드에서 버튼이 숨었을 때).</li>
@@ -161,7 +171,7 @@
 /* ---------- 저장 ---------- */
 const KEY = 'fishtank_v1';
 const DEFAULT_SET = {
-  color: 'gold', cube: false, zone: 0.8, mirror: false, rot180: false,
+  pet: 'fish', color: 'gold', axoColor: 'pink', cube: false, zone: 0.8, mirror: false, rot180: false,
   sensor: true, shakeFeed: true, tapG: 0.4, tiltAxis: 'x', tiltFlip: false, tiltZero: null,
   hud: true, bubbler: true, wake: true, fast: false
 };
@@ -172,6 +182,15 @@ const COLORS = {
   lime:  { name: '연두',   light: '#d4ff8a', dark: '#4fc12e', fin: '#e6ffbd', belly: '#f6ffe6' },
   white: { name: '하양',   light: '#ffffff', dark: '#c7d1de', fin: '#ffffff', belly: '#ffffff', spot: '#ff7a1a' }
 };
+// 우파루파(아홀로틀) 색
+const AXO_COLORS = {
+  pink:  { name: '분홍',   light: '#ffe1ec', dark: '#f39bbb', gill: '#ff4f7f', fin: 'rgba(255,214,228,0.78)', belly: '#fff3f7', eye: '#1b1416', mouth: '#b4486d' },
+  gold:  { name: '골드',   light: '#fff4b8', dark: '#f0b93e', gill: '#ff8a4c', fin: 'rgba(255,236,170,0.78)', belly: '#fffbe3', eye: '#7a4a12', mouth: '#a8632a' },
+  wild:  { name: '야생',   light: '#c3c08c', dark: '#6e7a45', gill: '#b0567a', fin: 'rgba(200,196,150,0.7)',  belly: '#e3dfb8', eye: '#141410', mouth: '#4c4a2a', spot: 'rgba(52,58,30,0.55)' },
+  sky:   { name: '하늘',   light: '#d8f1ff', dark: '#79bde9', gill: '#4f7dff', fin: 'rgba(208,236,255,0.78)', belly: '#f0faff', eye: '#121a24', mouth: '#3f6f9c' },
+  white: { name: '알비노', light: '#ffffff', dark: '#efe3dc', gill: '#ff6470', fin: 'rgba(255,245,240,0.8)',  belly: '#ffffff', eye: '#e0384c', mouth: '#c46a78' }
+};
+const PETS = { fish: '물고기', axo: '우파루파' };
 
 function load() {
   let o = null;
@@ -190,6 +209,8 @@ function load() {
       if (Number.isFinite(o.set.tiltZero)) st.set.tiltZero = o.set.tiltZero;
     }
     if (!COLORS[st.set.color]) st.set.color = 'gold';
+    if (!AXO_COLORS[st.set.axoColor]) st.set.axoColor = 'pink';
+    if (!PETS[st.set.pet]) st.set.pet = 'fish';
   }
   return st;
 }
@@ -272,13 +293,25 @@ const pellets = [], bubbles = [];
 let time = 0;
 let tiltTarget = 0, tiltSm = 0, slosh = 0, sloshV = 0;
 
-function bounds() {
-  const rx = L * 0.36, ry = bodyRy();
-  return { x0: rx + L * 0.25, x1: W - rx - L * 0.25, y0: surfY + ry + L * 0.05, y1: floorY - ry * 0.5 };
-}
+function isAxo() { return S.set.pet === 'axo'; }
 function fatness() { return 1 + S.overeat / 100 * 0.75; }
-function bodyRy() { return L * 0.24 * fatness(); }
-function baseSpeed() { return L * 0.6 * (1 - S.overeat / 100 * 0.55); }
+// 몸 크기와 입 위치. 물고기와 우파루파가 다르다.
+function dims() {
+  const fat = fatness();
+  if (isAxo()) {
+    const ry = L * 0.13 * fat;
+    const hx = L * 0.27, hy = -L * 0.005, hr = L * 0.175 * (1 + (fat - 1) * 0.3), hry = L * 0.14 * (1 + (fat - 1) * 0.5);
+    return { fat, rx: L * 0.26, ry, hx, hy, hr, hry, ex: L * 0.55, top: L * 0.2, bottom: ry + L * 0.07,
+      mx: hx + hr * 0.9, my: hy + hry * 0.3, eatR: L * 0.22 };
+  }
+  const rx = L * 0.36, ry = L * 0.24 * fat;
+  return { fat, rx, ry, ex: rx + L * 0.15, top: ry + L * 0.05, bottom: ry * 0.5, mx: rx * 0.95, my: ry * 0.12, eatR: L * 0.16 };
+}
+function bounds() {
+  const d = dims();
+  return { x0: d.ex + L * 0.1, x1: W - d.ex - L * 0.1, y0: surfY + d.top, y1: floorY - d.bottom };
+}
+function baseSpeed() { return L * (isAxo() ? 0.45 : 0.6) * (1 - S.overeat / 100 * 0.55); }
 
 function initFish() {
   fish = { x: W * 0.5, y: H * 0.5, vx: 0, vy: 0, face: 1, faceT: 1, tx: W * 0.5, ty: H * 0.5,
@@ -288,6 +321,23 @@ function initFish() {
 
 function pickWander() {
   const b = bounds();
+  fish.gulp = false;
+  if (isAxo()) {
+    // 우파루파는 주로 바닥을 걸어 다니고, 가끔 수면으로 숨 쉬러 올라간다
+    // 물속에 떠 있으면 거의 언제나 다시 바닥으로 내려온다
+    const floorP = !fish.onFloor ? 0.92 : S.fullness >= 90 ? 0.9 : 0.82;
+    fish.tx = rand(b.x0, b.x1);
+    const r = Math.random();
+    if (r < floorP) {
+      fish.ty = b.y1;
+      fish.rest = Math.random() < (S.fullness >= 90 ? 0.6 : S.fullness < HUNGRY ? 0.2 : 0.4);
+      if (fish.onFloor && !fish.rest) fish.tx = clamp(fish.x + rand(-1, 1) * W * 0.45, b.x0, b.x1); // 바닥에서 몇 걸음
+    }
+    else if (r < floorP + 0.07) { fish.ty = b.y0; fish.rest = false; fish.gulp = true; }
+    else { fish.ty = lerp(b.y0, b.y1, rand(0.25, 0.75)); fish.rest = false; }
+    fish.wanderT = rand(5, 11);
+    return;
+  }
   let y0 = 0.2, y1 = 0.8;
   if (S.fullness < HUNGRY) { y0 = 0.0; y1 = 0.45; }       // 배고프면 위쪽을 기웃거림
   else if (S.fullness >= 90) { y0 = 0.45; y1 = 1.0; }     // 배부르면 아래에서 느긋하게
@@ -298,8 +348,8 @@ function pickWander() {
 }
 
 function mouthPos() {
-  const rx = L * 0.36, ry = bodyRy();
-  return { x: fish.x + Math.sign(fish.face || 1) * rx * 0.95, y: fish.y + ry * 0.12 };
+  const d = dims();
+  return { x: fish.x + Math.sign(fish.face || 1) * d.mx, y: fish.y + d.my };
 }
 
 function addBubble(x, y, r) { if (bubbles.length < 120) bubbles.push({ x, y, r, ph: rand(0, 6.28), sp: rand(0.8, 1.2) }); }
@@ -379,10 +429,10 @@ function update(dt) {
     let best = null, bd = 1e9;
     for (const p of live) { const d = Math.hypot(p.x - fish.x, p.y - fish.y); if (d < bd) { bd = d; best = p; } }
     const side = Math.sign(best.x - fish.x) || Math.sign(fish.face) || 1;
-    const rx = L * 0.36, ry = bodyRy();
+    const d = dims();
     const leadY = best.rest > 0 ? 0 : L * 0.4 * 0.4;   // 떨어지는 먹이는 조금 앞을 노림
-    fish.tx = clamp(best.x - side * rx * 0.95, b.x0, b.x1);
-    fish.ty = clamp(best.y + leadY - ry * 0.12, b.y0, b.y1);
+    fish.tx = clamp(best.x - side * d.mx, b.x0, b.x1);
+    fish.ty = clamp(best.y + leadY - d.my, b.y0, b.y1);
     fish.faceT = side;
     fish.rest = false; chasing = true;
     maxSp = base * (hungry ? 1.9 : 1.5); steer = 3.5;
@@ -394,12 +444,14 @@ function update(dt) {
   }
 
   const dx = fish.tx - fish.x, dy = fish.ty - fish.y, dist = Math.hypot(dx, dy) || 1;
-  const arrive = chasing ? Math.max(0.5, Math.min(1, dist / (L * 0.3))) : Math.min(1, dist / (L * 0.6));
+  let arrive = chasing ? Math.max(0.5, Math.min(1, dist / (L * 0.3))) : Math.min(1, dist / (L * 0.6));
+  if (isAxo() && !chasing) arrive = Math.max(arrive, 0.3);   // 우파루파는 바닥에 툭 내려앉는다
   const dvx = dx / dist * maxSp * arrive, dvy = dy / dist * maxSp * arrive * (chasing ? 1 : 0.8);
   fish.vx += (dvx - fish.vx) * Math.min(1, steer * dt);
   fish.vy += (dvy - fish.vy) * Math.min(1, steer * dt);
-  // 가만히 떠 있을 때 살짝 위아래로
-  fish.vy += Math.sin(time * 1.3) * L * 0.02 * dt;
+  // 가만히 떠 있을 때 살짝 위아래로 (바닥에 선 우파루파는 제외)
+  fish.onFloor = isAxo() && fish.y >= b.y1 - L * 0.04;
+  if (!fish.onFloor) fish.vy += Math.sin(time * 1.3) * L * 0.02 * dt;
   fish.x = clamp(fish.x + fish.vx * dt, b.x0, b.x1);
   fish.y = clamp(fish.y + fish.vy * dt, b.y0, b.y1);
 
@@ -408,14 +460,20 @@ function update(dt) {
   fish.face += clamp(fish.faceT - fish.face, -turn * dt, turn * dt);
 
   const spd = Math.hypot(fish.vx, fish.vy);
-  fish.phase += dt * (3 + spd / Math.max(1, L * 0.6) * 9);
+  if (isAxo()) fish.phase += dt * (1.5 + spd / Math.max(1, L * 0.45) * 5);
+  else fish.phase += dt * (3 + spd / Math.max(1, L * 0.6) * 9);
   fish.eye = lerp(fish.eye, fish.startle > 0 ? 1.6 : 1, Math.min(1, dt * 10));
   fish.mouth = Math.max(0, fish.mouth - dt * 2.5);
-  if (hungry && fish.y < b.y0 + L * 0.5) fish.mouth = Math.max(fish.mouth, 0.5 + 0.5 * Math.sin(time * 7)); // 수면에서 뻐끔뻐끔
+  if (fish.gulp && fish.y < b.y0 + L * 0.08) {      // 우파루파: 수면에서 공기 한 모금, 내려가며 기포
+    fish.gulp = false; fish.mouth = 1; fish.wanderT = Math.min(fish.wanderT, 0.8);
+    const mp = mouthPos(); addBubble(mp.x, mp.y - 3, rand(2.5, 4));
+  }
+  if (!isAxo() && hungry && fish.y < b.y0 + L * 0.5) fish.mouth = Math.max(fish.mouth, 0.5 + 0.5 * Math.sin(time * 7)); // 수면에서 뻐끔뻐끔
 
   // 먹기
   const m = mouthPos();
-  for (const p of live) if (!p.dead && Math.hypot(p.x - m.x, p.y - m.y) < L * 0.16 + p.r) eat(p);
+  const eatR = dims().eatR;
+  for (const p of live) if (!p.dead && Math.hypot(p.x - m.x, p.y - m.y) < eatR + p.r) eat(p);
   for (let i = pellets.length - 1; i >= 0; i--) if (pellets[i].dead) pellets.splice(i, 1);
 
   // 물고기 숨 기포
@@ -423,7 +481,7 @@ function update(dt) {
   if (fish.bubbleT <= 0) {
     const n = 1 + Math.floor(Math.random() * 3);
     for (let i = 0; i < n; i++) addBubble(m.x + rand(-2, 2), m.y - i * L * 0.08, rand(1.5, 3.5));
-    fish.bubbleT = rand(4, 9);
+    fish.bubbleT = isAxo() ? rand(9, 16) : rand(4, 9);
   }
   // 기포기
   if (S.set.bubbler && Math.random() < dt * 5) addBubble(W * 0.66 + rand(-3, 3), floorY - 2, rand(1.2, 3));
@@ -548,9 +606,10 @@ function drawSurface() {
 }
 
 function drawFish() {
+  if (isAxo()) { drawAxo(); return; }
   const col = COLORS[S.set.color] || COLORS.gold;
   const fat = fatness();
-  const rx = L * 0.36, ry = bodyRy();
+  const { rx, ry } = dims();
   let face = fish.face;
   if (Math.abs(face) < 0.08) face = 0.08 * (face < 0 ? -1 : 1);
   const pitch = clamp(fish.vy / (baseSpeed() * 2 + 1), -0.5, 0.5) * 0.7;
@@ -640,6 +699,188 @@ function drawFish() {
   ctx.restore();
 }
 
+/* 우파루파 그리기: 오른쪽을 보는 모습으로 그린 뒤 좌우를 뒤집는다 */
+function drawAxo() {
+  const col = AXO_COLORS[S.set.axoColor] || AXO_COLORS.pink;
+  const d = dims();
+  const { ry, hx, hy, hr, hry } = d;
+  const bodyRx = d.rx;
+  let face = fish.face;
+  if (Math.abs(face) < 0.08) face = 0.08 * (face < 0 ? -1 : 1);
+  const base = baseSpeed() + 1;
+  const spd = Math.hypot(fish.vx, fish.vy);
+  const move = clamp(spd / base, 0, 1.6);
+  const onFloor = !!fish.onFloor;
+  const pitch = onFloor ? 0 : clamp(fish.vy / (base * 2), -0.5, 0.5) * 0.6;
+  const ph = fish.phase;
+  const swim = onFloor ? 0.3 + move * 0.2 : 0.6 + move * 0.5;
+  const flare = fish.eye - 1;            // 놀라면 아가미가 활짝
+
+  ctx.save();
+  ctx.translate(fish.x, fish.y);
+  ctx.rotate(pitch * Math.sign(face));
+  ctx.scale(face, 1);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+  // 아가미 (먼 쪽, 어둡게)
+  drawGills(col, hx, hy, hr, hry, move, flare, true);
+
+  // 다리 (먼 쪽)
+  drawLegs(col, ry, ph, move, onFloor, true);
+
+  // 꼬리: 등지느러미와 이어지는 반투명 지느러미 + 살
+  const N = 14, cen = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    cen.push({ t, x: -bodyRx * 0.55 - t * L * 0.52, y: Math.sin(ph * 1.6 - t * 3.2) * L * 0.075 * t * swim });
+  }
+  const finTop = [], finBot = [], fleshTop = [], fleshBot = [];
+  for (const c of cen) {
+    const flesh = ry * 0.78 * Math.pow(1 - c.t, 0.9) + 0.6;
+    const fin = flesh + L * 0.075 * Math.sin(Math.PI * Math.min(1, c.t * 1.05 + 0.05)) * (1 - c.t * 0.35);
+    finTop.push([c.x, c.y - fin]); finBot.push([c.x, c.y + fin * 0.8]);
+    fleshTop.push([c.x, c.y - flesh]); fleshBot.push([c.x, c.y + flesh]);
+  }
+  // 등 위 지느러미 줄기
+  ctx.fillStyle = col.fin;
+  ctx.beginPath();
+  ctx.moveTo(L * 0.1, -ry * 0.85);
+  ctx.quadraticCurveTo(-bodyRx * 0.2, -ry - L * 0.05, finTop[0][0], finTop[0][1]);
+  for (const q of finTop) ctx.lineTo(q[0], q[1]);
+  for (let i = finBot.length - 1; i >= 0; i--) ctx.lineTo(finBot[i][0], finBot[i][1]);
+  ctx.lineTo(-bodyRx * 0.4, ry * 0.5);
+  ctx.closePath(); ctx.fill();
+  const tg = ctx.createLinearGradient(cen[0].x, 0, cen[N].x, 0);
+  tg.addColorStop(0, col.dark); tg.addColorStop(1, col.light);
+  ctx.fillStyle = tg;
+  ctx.beginPath();
+  ctx.moveTo(fleshTop[0][0] + L * 0.04, fleshTop[0][1]);
+  for (const q of fleshTop) ctx.lineTo(q[0], q[1]);
+  for (let i = fleshBot.length - 1; i >= 0; i--) ctx.lineTo(fleshBot[i][0], fleshBot[i][1]);
+  ctx.lineTo(fleshBot[0][0] + L * 0.04, fleshBot[0][1]);
+  ctx.closePath(); ctx.fill();
+
+  // 몸통
+  const g = ctx.createRadialGradient(L * 0.02, -ry * 0.4, L * 0.02, 0, 0, bodyRx * 1.1);
+  g.addColorStop(0, col.light); g.addColorStop(1, col.dark);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.ellipse(0, 0, bodyRx, ry, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.save();
+  ctx.beginPath(); ctx.ellipse(0, 0, bodyRx, ry, 0, 0, Math.PI * 2); ctx.clip();
+  ctx.fillStyle = col.belly; ctx.globalAlpha = 0.55;
+  ctx.beginPath(); ctx.ellipse(0, ry * 0.65, bodyRx * 0.9, ry * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
+  if (col.spot) {
+    ctx.fillStyle = col.spot;
+    for (const [sx, sy, sr] of [[-0.12, -0.5, 0.05], [0.05, -0.2, 0.035], [-0.2, 0.1, 0.03], [0.14, -0.55, 0.03]])
+      { ctx.beginPath(); ctx.ellipse(sx * L, sy * ry, sr * L, sr * L * 0.8, 0, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.restore();
+
+  // 다리 (가까운 쪽)
+  drawLegs(col, ry, ph, move, onFloor, false);
+
+  // 머리
+  const hg = ctx.createRadialGradient(hx + hr * 0.1, hy - hry * 0.4, L * 0.01, hx, hy, hr * 1.15);
+  hg.addColorStop(0, col.light); hg.addColorStop(1, col.dark);
+  ctx.fillStyle = hg;
+  ctx.beginPath(); ctx.ellipse(hx, hy, hr, hry, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = col.belly; ctx.globalAlpha = 0.45;
+  ctx.beginPath(); ctx.ellipse(hx + hr * 0.05, hy + hry * 0.55, hr * 0.8, hry * 0.38, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
+  if (col.spot) {
+    ctx.fillStyle = col.spot;
+    ctx.beginPath(); ctx.ellipse(hx - hr * 0.3, hy - hry * 0.55, L * 0.025, L * 0.02, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 아가미 (가까운 쪽)
+  drawGills(col, hx, hy, hr, hry, move, flare, false);
+
+  // 볼
+  ctx.fillStyle = 'rgba(255,110,150,0.38)';
+  ctx.beginPath(); ctx.ellipse(hx + hr * 0.38, hy + hry * 0.25, L * 0.035, L * 0.022, 0, 0, Math.PI * 2); ctx.fill();
+
+  // 눈: 작고 동그란 점
+  const er = L * 0.03 * fish.eye;
+  const ex = hx + hr * 0.42, ey = hy - hry * 0.2;
+  ctx.fillStyle = col.eye;
+  ctx.beginPath(); ctx.arc(ex, ey, er, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(ex - er * 0.3, ey - er * 0.35, er * 0.38, 0, Math.PI * 2); ctx.fill();
+
+  // 입: 길게 웃는 입, 먹을 때는 동그랗게 벌림
+  if (fish.mouth > 0.08) {
+    ctx.fillStyle = '#5a1a2c';
+    ctx.beginPath(); ctx.ellipse(d.mx, d.my, L * 0.024 * fish.mouth + 1, L * 0.03 * fish.mouth + 1, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = col.mouth; ctx.lineWidth = Math.max(1, L * 0.011);
+  ctx.beginPath();
+  const sad = S.fullness < HUNGRY ? -1 : 1;
+  ctx.moveTo(hx + hr * 0.93, hy + hry * 0.22);
+  ctx.quadraticCurveTo(hx + hr * 0.62, hy + hry * (0.3 + 0.28 * sad), hx + hr * 0.22, hy + hry * 0.28);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawGills(col, hx, hy, hr, hry, move, flare, far) {
+  // 머리 뒤쪽 위·가운데·아래에서 세 가닥씩 부채처럼 뻗는다
+  const rootX = hx - hr * 0.62 + (far ? hr * 0.14 : 0);
+  const rootYs = [-0.62, -0.28, 0.08].map(v => hy + hry * v - (far ? hry * 0.1 : 0));
+  const angs = [-1.75, -2.45, -3.05], lens = [0.2, 0.22, 0.17];
+  ctx.globalAlpha = far ? 0.55 : 1;
+  for (let i = 0; i < 3; i++) {
+    const spread = (i - 1) * flare * 0.45;
+    const rootY = rootYs[i];
+    const a = angs[i] + (far ? 0.2 : 0) + spread + Math.sin(time * 2.2 + i * 1.3 + (far ? 1 : 0)) * 0.07 - move * 0.12;
+    const len = L * lens[i] * (1 + flare * 0.25);
+    const bend = Math.sin(time * 1.7 + i) * 0.12 - move * 0.15;
+    const pts = [];
+    for (let k = 0; k <= 6; k++) {
+      const t = k / 6, aa = a + bend * t;
+      pts.push({ x: rootX + Math.cos(aa) * len * t, y: rootY + Math.sin(aa) * len * t, a: aa });
+    }
+    // 깃털 같은 가는 털
+    ctx.strokeStyle = col.gill; ctx.lineWidth = Math.max(1, L * 0.011);
+    for (let k = 1; k <= 6; k++) {
+      const p = pts[k], fl = L * 0.05 * (1 - k / 10);
+      for (const s of [-1, 1]) {
+        const fa = p.a + s * 1.15 + 0.35;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(fa) * fl, p.y + Math.sin(fa) * fl); ctx.stroke();
+      }
+    }
+    ctx.lineWidth = Math.max(2, L * 0.032);
+    ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+    for (const p of pts) ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawLegs(col, ry, ph, move, onFloor, far) {
+  const len = ry * 0.45 + L * 0.075, w = Math.max(2, L * 0.038);
+  const legs = [{ x: L * 0.15, off: 0 }, { x: -L * 0.15, off: Math.PI }];
+  ctx.strokeStyle = far ? col.dark : col.light;
+  ctx.fillStyle = far ? col.dark : col.light;
+  ctx.globalAlpha = far ? 0.75 : 1;
+  for (const lg of legs) {
+    const off = lg.off + (far ? Math.PI : 0);
+    // 바닥에서는 걷고, 헤엄칠 때는 다리를 뒤로 붙인다
+    const walk = Math.sin(ph * 2.2 + off) * 0.55 * Math.min(1, move * 1.5);
+    const a = onFloor ? walk : 1.25 + Math.sin(ph + off) * 0.1;
+    const x0 = lg.x + (far ? L * 0.03 : 0), y0 = ry * 0.55;
+    const kx = x0 - Math.sin(a) * len * 0.55, ky = y0 + Math.cos(a) * len * 0.55;
+    const a2 = a * 0.6;
+    const fx = kx - Math.sin(a2) * len * 0.5, fy = ky + Math.cos(a2) * len * 0.5;
+    ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(kx, ky); ctx.lineTo(fx, fy); ctx.stroke();
+    for (let t = -1.5; t <= 1.5; t += 1) {           // 발가락 네 개
+      const ta = Math.PI / 2 - a2 + t * 0.35;
+      ctx.beginPath(); ctx.arc(fx + Math.cos(ta) * w * 0.8, fy + Math.sin(ta) * w * 0.8, w * 0.32, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
 /* ---------- 화면 위 표시 ---------- */
 const hud = document.getElementById('hud');
 const menuBtn = document.getElementById('menuBtn');
@@ -701,14 +942,18 @@ function syncPanel() {
   });
   document.getElementById('tapVal').textContent = S.set.tapG.toFixed(2) + 'g';
   document.getElementById('axisBtn').textContent = S.set.tiltAxis === 'x' ? '좌우(X) 축' : '앞뒤(Y) 축';
+  panel.querySelectorAll('[data-pet]').forEach(b => b.classList.toggle('on', b.dataset.pet === S.set.pet));
+  const pal = isAxo() ? AXO_COLORS : COLORS, key = isAxo() ? 'axoColor' : 'color';
+  document.getElementById('colorTitle').textContent = PETS[S.set.pet] + ' 색';
   const colors = document.getElementById('colors');
   colors.innerHTML = '';
-  for (const k in COLORS) {
+  for (const k in pal) {
     const b = document.createElement('button');
-    b.style.background = `radial-gradient(circle at 35% 35%, ${COLORS[k].light}, ${COLORS[k].dark})`;
-    b.title = COLORS[k].name; b.setAttribute('aria-label', COLORS[k].name);
-    if (k === S.set.color) b.classList.add('on');
-    b.onclick = () => { S.set.color = k; save(); syncPanel(); };
+    b.style.background = `radial-gradient(circle at 35% 35%, ${pal[k].light}, ${pal[k].dark})`;
+    if (pal[k].gill) b.style.boxShadow = `inset 0 0 0 3px ${pal[k].gill}`;
+    b.title = pal[k].name; b.setAttribute('aria-label', pal[k].name);
+    if (k === S.set[key]) b.classList.add('on');
+    b.onclick = () => { S.set[key] = k; save(); syncPanel(); };
     colors.appendChild(b);
   }
   document.getElementById('sensorNote').textContent = sensorNote();
@@ -731,6 +976,12 @@ panel.addEventListener('input', e => {
 });
 
 panel.addEventListener('click', e => {
+  const pet = e.target.dataset && e.target.dataset.pet;
+  if (pet && pet !== S.set.pet) {
+    S.set.pet = pet; fish.mouth = 0; pickWander(); save(); syncPanel();
+    toast(PETS[pet] + '로 바꿨어요');
+    return;
+  }
   const act = e.target.dataset && e.target.dataset.act;
   if (!act) return;
   doAction(act);
