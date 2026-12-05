@@ -129,6 +129,7 @@ input { font: inherit; }
 }
 .heard.show { opacity: 1; }
 .heard b { color: var(--ink); font-weight: 600; }
+.heard .did { color: var(--accent); font-weight: 600; }
 
 /* 아래 버튼 */
 .dock {

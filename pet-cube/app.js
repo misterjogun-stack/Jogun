@@ -4,6 +4,28 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const compact = (t) => (t || '').replace(/\s+/g, '').toLowerCase();
 
+  // ---------------- 명령어 ----------------
+  // 음성 인식이 자주 다르게 받아 적는 말도 함께 넣었다 (예: 앉아 → 안자, 안아)
+  // 앞에서부터 먼저 맞는 것을 쓴다
+  const WORDS = [
+    ['walk', ['산책', '나가자', '놀러가']],
+    ['miss', ['보고싶', '보구싶', '보고파', '보고십', '보고시퍼', '보고시프', '보고싶다']],
+    ['up', ['일어나', '일어서', '일어나라', '기상', '서봐']],
+    ['sit', ['앉', '안자', '안아', '안저', '안져', '안즈']],
+    ['sleep', ['자자', '잘자', '자러', '코자', '잠자', '자장', '쟈쟈', '짜자', '잘자요']],
+    ['flat', ['엎드', '업드', '엎뜨', '업뜨', '엎어', '누워']],
+    ['paw', ['손', '쏜', '악수']],
+    ['jump', ['점프', '점푸', '쩜프', '뛰어', '뛰어라']],
+    ['greet', ['예쁘', '이쁘', '예뻐', '이뻐', '착하', '잘했', '귀여', '귀엽', '사랑', '이리와', '와봐', '최고']],
+  ];
+  const LABEL = { up: '일어나', walk: '산책 가자', miss: '보고 싶어', sit: '앉아', sleep: '자자', flat: '엎드려', paw: '손', jump: '점프', greet: '반기기' };
+  function classify(text) {
+    const c = compact(text);
+    if (!c) return null;
+    for (const [kind, ws] of WORDS) if (ws.some((w) => c.includes(w))) return kind;
+    return null;
+  }
+
   // ---------------- 설정 ----------------
   const KEY = 'petcube_settings';
   const PRESETS = [
@@ -18,6 +40,7 @@
     names: [], sitAfter: 40, sleepAfter: 120,
     colors: { fur: PRESETS[0].fur, light: PRESETS[0].light, ear: PRESETS[0].ear },
     useVideo: true,
+    nameless: true,   // 이름 없이 "앉아"만 해도 알아듣기
     cube: { mirror: true, size: 70, y: 50 },
   };
   function loadSettings() {
@@ -102,12 +125,17 @@
     // 이름 뒤에 온 말. 비어 있으면 이름만 부른 것
     command(rest) {
       const t = compact(rest);
-      const has = (w) => w.some((x) => t.includes(x));
+      const kind = classify(t);
       this.activity();
-      if (this.outing) { ui.log('화면 밖에 나가 있어서 지나쳤어요'); return; }
-      if (has(['산책'])) return this.goOut();
-      if (has(['보고싶', '보구싶', '보고파', '보고십'])) return this.missYou();
-      if (has(['앉아'])) {
+      if (this.outing) { ui.log('산책 중이라 돌아오면 다시 말해 주세요'); return; }
+      ui.did(kind ? LABEL[kind] : (t ? '모르는 말 → 갸웃' : LABEL.greet));
+      if (kind === 'up') {
+        if (this.posture === 'stand') return;
+        return this.run(async (ok) => { if (await this.standThen(ok)) S().loop('stand'); });
+      }
+      if (kind === 'walk') return this.goOut();
+      if (kind === 'miss') return this.missYou();
+      if (kind === 'sit') {
         if (this.posture === 'sit') return;
         return this.run(async (ok) => {
           if (!(await this.standThen(ok))) return;
@@ -115,7 +143,7 @@
           await S().once('sit_down'); if (ok()) S().loop('sit');
         });
       }
-      if (has(['자자', '잘자', '자러', '코자'])) {
+      if (kind === 'sleep') {
         if (this.posture === 'sleep') return;
         return this.run(async (ok) => {
           if (!(await this.standThen(ok))) return;
@@ -124,10 +152,10 @@
         });
       }
       let act;
-      if (has(['손'])) act = 'paw';
-      else if (has(['엎드려', '엎드리'])) act = 'lie_flat';
-      else if (has(['점프', '뛰어'])) act = 'jump';
-      else if (!t || has(['예쁘', '이쁘', '착하', '잘했', '귀여', '사랑', '이리와', '와봐'])) act = 'greet';
+      if (kind === 'paw') act = 'paw';
+      else if (kind === 'flat') act = 'lie_flat';
+      else if (kind === 'jump') act = 'jump';
+      else if (!t || kind === 'greet') act = 'greet';
       else act = 'tilt';  // 모르는 말: 고개만 갸웃
       this.run(async (ok) => {
         if (!(await this.standThen(ok))) return;
@@ -194,9 +222,7 @@
   setInterval(() => brain.tick(), 1000);
 
   // ---------------- 듣기 ----------------
-  const COMMAND_WORDS = ['손', '앉아', '엎드려', '엎드리', '점프', '뛰어', '자자', '잘자', '코자', '산책',
-    '보고싶', '보구싶', '보고파', '예쁘', '이쁘', '착하', '잘했', '귀여', '사랑', '이리와', '와봐'];
-  const isCommand = (t) => { const c = compact(t); return COMMAND_WORDS.some((w) => c.includes(w)); };
+  const isCommand = (t) => classify(t) !== null;
 
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const ears = {
@@ -292,7 +318,8 @@
         this.nameAt = now;
       }
       const nameRecent = this.nameAt && now - this.nameAt < 3000;
-      if (!(l.nameSeen || (nameRecent && command))) return;
+      // 이름을 안 불러도 명령어만 들리면 한다 (설정에서 끌 수 있음)
+      if (!(l.nameSeen || (command && (nameRecent || cfg.nameless)))) return;
 
       const said = command || nameRest || '';
       const known = !!command;
@@ -337,12 +364,25 @@
     heardTimer: null,
     heard(text) {
       const h = $('#heard');
+      const keep = Date.now() - (this.didAt || 0) < 2500 ? h.querySelector('.did') : null;  // 방금 한 일은 남긴다
       h.innerHTML = '';
       h.append('들린 말: ');
       const b = document.createElement('b'); b.textContent = text; h.append(b);
+      if (keep) h.append(keep);
       h.classList.add('show');
       clearTimeout(this.heardTimer);
       this.heardTimer = setTimeout(() => h.classList.remove('show'), 2600);
+    },
+    // 들린 말 아래에 무엇을 했는지
+    did(what) {
+      const h = $('#heard');
+      let d = h.querySelector('.did');
+      if (!d) { d = document.createElement('span'); d.className = 'did'; h.append(d); }
+      d.textContent = ' → ' + what;
+      this.didAt = Date.now();
+      h.classList.add('show');
+      clearTimeout(this.heardTimer);
+      this.heardTimer = setTimeout(() => h.classList.remove('show'), 3000);
     },
     log(text) { this.toast(text); },
     toast(text) {
@@ -436,6 +476,7 @@
     $('#setNames').value = cfg.names.join(', ');
     $('#setSit').value = cfg.sitAfter;
     $('#setSleep').value = cfg.sleepAfter;
+    $('#nameless').checked = cfg.nameless;
     $('#cFur').value = cfg.colors.fur; $('#cLight').value = cfg.colors.light; $('#cEar').value = cfg.colors.ear;
     $('#useVideo').checked = cfg.useVideo;
     $('#cubeMirror').checked = cfg.cube.mirror;
@@ -514,6 +555,7 @@
     }
     renderSlots(); chooseRenderer();
   });
+  $('#nameless').addEventListener('change', (e) => { cfg.nameless = e.target.checked; save(); });
   $('#useVideo').addEventListener('change', (e) => { cfg.useVideo = e.target.checked; save(); chooseRenderer(); });
   $('#clearClips').addEventListener('click', async () => {
     if (!confirm('넣은 영상을 모두 지울까요?')) return;

@@ -11,7 +11,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
@@ -74,6 +74,8 @@
         <input id="setNames" type="text" autocomplete="off">
       </label>
       <p class="small">음성 인식이 자주 잘못 알아듣는 말도 함께 넣어 주세요. 예: 희동, 히동, 이동아. 맨 앞 이름이 화면에 나와요.</p>
+      <label class="switch"><input id="nameless" type="checkbox"> <span>이름 없이 "앉아"만 해도 알아듣기</span></label>
+      <p class="small">끄면 "희동아 앉아"처럼 이름을 먼저 불러야 움직여요. 주변 대화에 반응하는 게 싫을 때 꺼 두세요.</p>
     </section>
 
     <section>
@@ -126,13 +128,14 @@
       <table class="cmds">
         <tr><td>(이름)</td><td>서 있으면 갸웃, 앉아 있거나 자고 있으면 일어나서 반겨요</td></tr>
         <tr><td>손 · 앉아 · 엎드려 · 점프</td><td>그 동작을 해요</td></tr>
+        <tr><td>일어나</td><td>앉아 있거나 자고 있으면 일어나요</td></tr>
         <tr><td>자자 · 잘 자</td><td>한 바퀴 돌고 누워서 자요</td></tr>
         <tr><td>예쁘다 · 착하다 · 사랑해</td><td>폴짝폴짝 반겨요</td></tr>
         <tr><td>산책 가자</td><td>걸어 나가 한 바퀴 산책하고 돌아와요</td></tr>
         <tr><td>보고 싶어</td><td>멀리서 달려와 화면 밖으로 뛰쳐나와 반가워해요</td></tr>
         <tr><td>(가만히 두기)</td><td>정해 둔 시간이 지나면 앉고, 더 지나면 누워서 자요</td></tr>
       </table>
-      <p class="small">"희동아 손"처럼 이름 다음에 말해요. 음성 인식은 크롬(안드로이드·PC)과 사파리(아이폰·맥)에서 돼요.</p>
+      <p class="small">"희동아 손"처럼 이름 다음에 말해도 되고, "손"만 말해도 돼요. 음성 인식은 크롬(안드로이드·PC)과 사파리(아이폰·맥)에서 돼요.</p>
     </section>
 
     <section>
@@ -144,8 +147,8 @@
 
 <input id="filePick" type="file" accept="video/*" hidden>
 
-<script src="pet-svg.js?v=1"></script>
-<script src="pet-video.js?v=1"></script>
-<script src="app.js?v=1"></script>
+<script src="pet-svg.js?v=2"></script>
+<script src="pet-video.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

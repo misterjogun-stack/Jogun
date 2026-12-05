@@ -1,6 +1,6 @@
 // 오프라인용: 한 번 열면 인터넷 없이도 화면이 뜬다 (음성 인식은 브라우저에 따라 인터넷이 필요해요)
-const CACHE = 'petcube-v1';
-const FILES = ['./', 'index.html', 'style.css?v=1', 'pet-svg.js?v=1', 'pet-video.js?v=1', 'app.js?v=1',
+const CACHE = 'petcube-v2';
+const FILES = ['./', 'index.html', 'style.css?v=2', 'pet-svg.js?v=2', 'pet-video.js?v=2', 'app.js?v=2',
   'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
