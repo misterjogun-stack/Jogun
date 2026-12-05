@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>펫 큐브</title>
+<meta name="description" content="이름을 부르면 고개를 갸웃하고, 손 하면 손을 주는 화면 속 반려동물">
+<meta name="theme-color" content="#16120f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+
+<main id="stage" class="stage" aria-label="반려동물 화면">
+  <div class="scenery" aria-hidden="true"><div class="hills"></div><div class="grass"></div></div>
+  <div class="flash" aria-hidden="true"></div>
+</main>
+
+<header class="topbar">
+  <div class="title">
+    <svg class="paw" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16" rx="5" ry="4.2"/><circle cx="6" cy="10" r="2.2"/><circle cx="10" cy="6.5" r="2.2"/><circle cx="14" cy="6.5" r="2.2"/><circle cx="18" cy="10" r="2.2"/></svg>
+    <span id="petName">펫 큐브</span>
+  </div>
+  <button id="micBtn" class="pill" type="button"><span class="dot"></span><span id="micText">듣기 시작</span></button>
+  <div class="top-actions">
+    <button id="cubeBtn" class="icon-btn" type="button" title="큐브 모드">큐브</button>
+    <button id="setBtn" class="icon-btn" type="button" title="설정">설정</button>
+  </div>
+</header>
+
+<div id="heard" class="heard" aria-live="polite"></div>
+
+<nav class="dock" aria-label="시험해 보기">
+  <button type="button" data-say="">이름 부르기</button>
+  <button type="button" data-say="손">손</button>
+  <button type="button" data-say="앉아">앉아</button>
+  <button type="button" data-say="엎드려">엎드려</button>
+  <button type="button" data-say="점프">점프</button>
+  <button type="button" data-say="예쁘다">예쁘다</button>
+  <button type="button" data-say="자자">자자</button>
+  <button type="button" data-say="산책 가자">산책 가자</button>
+  <button type="button" data-say="보고 싶어">보고 싶어</button>
+</nav>
+
+<button id="cubeExit" class="cube-exit" type="button">큐브 모드 끝내기</button>
+
+<!-- 처음 한 번: 이름 -->
+<div id="setup" class="setup" hidden>
+  <form id="setupForm" class="card">
+    <h1>아이 이름이 뭐예요?</h1>
+    <p>이름을 부르면 고개를 갸웃하고, "손" 하면 손을 줘요.</p>
+    <input id="setupName" type="text" autocomplete="off" placeholder="예: 희동" required>
+    <p class="small">음성 인식이 잘못 알아듣는 비슷한 말은 나중에 설정에서 더 넣을 수 있어요.</p>
+    <button class="primary" type="submit">시작하기</button>
+  </form>
+</div>
+
+<!-- 설정 -->
+<dialog id="settings" class="sheet">
+  <form method="dialog" class="sheet-head">
+    <h2>설정</h2>
+    <button class="icon-btn" value="close">닫기</button>
+  </form>
+  <div class="sheet-body">
+
+    <section>
+      <h3>이름</h3>
+      <label class="field">
+        <span>부르는 이름 (쉼표로 여러 개)</span>
+        <input id="setNames" type="text" autocomplete="off">
+      </label>
+      <p class="small">음성 인식이 자주 잘못 알아듣는 말도 함께 넣어 주세요. 예: 희동, 히동, 이동아. 맨 앞 이름이 화면에 나와요.</p>
+    </section>
+
+    <section>
+      <h3>털 색</h3>
+      <div id="presets" class="chips"></div>
+      <div class="colors">
+        <label><input id="cFur" type="color"> 몸</label>
+        <label><input id="cLight" type="color"> 배·주둥이</label>
+        <label><input id="cEar" type="color"> 귀</label>
+      </div>
+    </section>
+
+    <section>
+      <h3>가만히 두면</h3>
+      <div class="row2">
+        <label class="field"><span>앉기까지 (초)</span><input id="setSit" type="number" min="5" max="3600" inputmode="numeric"></label>
+        <label class="field"><span>자기까지 (초)</span><input id="setSleep" type="number" min="10" max="7200" inputmode="numeric"></label>
+      </div>
+    </section>
+
+    <section>
+      <h3>내 아이 영상</h3>
+      <p class="small">AI 영상 도구로 만든 우리 아이 동작 영상을 넣으면 그림 대신 영상으로 움직여요. 검은 배경, 고정된 카메라, 처음과 끝이 같은 자세로 만들어 주세요. 영상은 이 기기에만 저장돼요.</p>
+      <label class="switch"><input id="useVideo" type="checkbox"> <span>영상으로 움직이기</span></label>
+      <p id="videoNote" class="small note"></p>
+      <ul id="slots" class="slots"></ul>
+      <button id="clearClips" class="ghost danger" type="button">영상 모두 지우기</button>
+    </section>
+
+    <section>
+      <h3>크리스탈 큐브</h3>
+      <p class="small">휴대폰 화면 위에 크리스탈(빔스플리터) 큐브를 올리면 아이가 큐브 속에 떠 있는 것처럼 보여요. 큐브는 좌우가 뒤집혀 보여서 미리 뒤집어 둬요.</p>
+      <label class="switch"><input id="cubeMirror" type="checkbox"> <span>좌우 뒤집기</span></label>
+      <label class="field"><span>크기 <b id="cubeSizeV"></b></span><input id="cubeSize" type="range" min="25" max="100" step="1"></label>
+      <label class="field"><span>세로 위치 <b id="cubeYV"></b></span><input id="cubeY" type="range" min="0" max="100" step="1"></label>
+      <button id="cubeStart" class="primary" type="button">큐브 모드 켜기</button>
+    </section>
+
+    <section>
+      <h3>글로 시험해 보기</h3>
+      <form id="typeForm" class="row-send">
+        <input id="typeText" type="text" autocomplete="off" placeholder="예: 희동아 손">
+        <button class="primary" type="submit">말하기</button>
+      </form>
+      <p class="small">마이크 대신 들린 말처럼 넣어요. 이름도 함께 써 주세요.</p>
+    </section>
+
+    <section>
+      <h3>이렇게 말해요</h3>
+      <table class="cmds">
+        <tr><td>(이름)</td><td>서 있으면 갸웃, 앉아 있거나 자고 있으면 일어나서 반겨요</td></tr>
+        <tr><td>손 · 앉아 · 엎드려 · 점프</td><td>그 동작을 해요</td></tr>
+        <tr><td>자자 · 잘 자</td><td>한 바퀴 돌고 누워서 자요</td></tr>
+        <tr><td>예쁘다 · 착하다 · 사랑해</td><td>폴짝폴짝 반겨요</td></tr>
+        <tr><td>산책 가자</td><td>걸어 나가 한 바퀴 산책하고 돌아와요</td></tr>
+        <tr><td>보고 싶어</td><td>멀리서 달려와 화면 밖으로 뛰쳐나와 반가워해요</td></tr>
+        <tr><td>(가만히 두기)</td><td>정해 둔 시간이 지나면 앉고, 더 지나면 누워서 자요</td></tr>
+      </table>
+      <p class="small">"희동아 손"처럼 이름 다음에 말해요. 음성 인식은 크롬(안드로이드·PC)과 사파리(아이폰·맥)에서 돼요.</p>
+    </section>
+
+    <section>
+      <button id="resetAll" class="ghost danger" type="button">처음 상태로 되돌리기</button>
+      <p class="small">이름·색·설정을 지워요. 넣은 영상은 위의 '영상 모두 지우기'로 따로 지워요.</p>
+    </section>
+  </div>
+</dialog>
+
+<input id="filePick" type="file" accept="video/*" hidden>
+
+<script src="pet-svg.js?v=1"></script>
+<script src="pet-video.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
