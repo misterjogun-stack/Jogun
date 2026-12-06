@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>염색 계산기 유리 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday salon tool, dressed like a premium lab product shot
+   IDEA a dark lab bench at night: frosted glass phone, glass test tubes with glowing colour, chrome fittings
+   PICTURE two glass phones on a reflective bench, beakers glowing violet behind them
+   COLOUR near-black graphite, frosted white glass, chrome, violet glow #9b6bff as the one accent
+   TYPE Noto Serif KR for the title, IBM Plex Sans KR for the app
+   LAYOUT laptop: title left, two phones right of it; phone: title, then phones stacked */
+:root{color-scheme:dark;--bg:#0b0b10;--ink:#f1eff6;--mute:#a7a3b5;--vio:#9b6bff;--vio2:#5b34c9;--glass:rgba(255,255,255,.08);--edge:rgba(255,255,255,.22)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{word-break:keep-all;background:radial-gradient(120% 70% at 70% 10%,#2a2833 0%,#131219 45%,#08080c 100%);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+.scene{position:relative;max-width:1240px;margin:0 auto;padding:40px max(16px,3vw) 56px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:center}
+.bench{position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(#1b1a22,#0c0c11);border-top:1px solid rgba(255,255,255,.08);z-index:0}
+.bench::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 50% at 60% 0%,rgba(155,107,255,.18),transparent 70%)}
+.decor{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.decor svg{position:absolute;filter:blur(1.5px);opacity:.95}
+.intro{position:relative;z-index:2}
+.intro h1{font-family:"Noto Serif KR",serif;font-weight:700;font-size:clamp(40px,4.6vw,56px);line-height:1.08;letter-spacing:-.02em;margin:0;background:linear-gradient(180deg,#fff 0%,#c9c6d3 60%,#8f8b9c 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.intro .en{margin:14px 0 0;font-size:13px;letter-spacing:.32em;color:var(--mute)}
+.intro hr{width:64px;border:0;border-top:1px solid rgba(255,255,255,.5);margin:22px 0}
+.intro p{margin:0;color:#d8d5e2;font-size:17px;max-width:24ch}
+.pts{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:12px}
+.pts li{display:flex;align-items:center;gap:12px;font-size:15px}
+.pts i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,rgba(255,255,255,.18),rgba(255,255,255,.04));border:1px solid var(--edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.phones{position:relative;z-index:2;display:flex;justify-content:center;align-items:flex-end;gap:36px;flex-wrap:wrap;perspective:1600px}
+.item{display:flex;flex-direction:column;align-items:center;gap:14px}
+.item h2{margin:0;font-size:15px;font-weight:600;color:var(--mute)}
+.ph{width:350px;height:740px;border-radius:44px;padding:10px;position:relative;background:linear-gradient(135deg,rgba(255,255,255,.35),rgba(255,255,255,.06) 30%,rgba(255,255,255,.03) 70%,rgba(255,255,255,.22));box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45),inset 0 0 30px rgba(255,255,255,.08),0 40px 70px rgba(0,0,0,.6),0 0 0 1px rgba(0,0,0,.4)}
+.item.a .ph{transform:rotateY(-9deg) rotateX(3deg)}
+.item.b .ph{transform:rotateY(9deg) rotateX(3deg);height:700px;width:330px}
+.ph::after{content:"";position:absolute;left:12%;right:12%;bottom:-38px;height:30px;border-radius:50%;background:radial-gradient(closest-side,rgba(155,107,255,.35),transparent);filter:blur(4px)}
+.scr{height:100%;border-radius:35px;overflow:hidden;position:relative;display:flex;flex-direction:column;gap:10px;padding:16px 14px 14px;background:linear-gradient(170deg,rgba(60,58,72,.75),rgba(22,21,30,.88) 45%,rgba(14,13,20,.94));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.scr::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.14) 0%,transparent 28%);pointer-events:none}
+.top{display:flex;align-items:center;gap:8px;height:40px;flex:none}
+.top b{font-family:"Noto Serif KR",serif;font-size:19px;margin-right:auto}
+.gl{border:1px solid var(--edge);background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.04));box-shadow:inset 0 1px 0 rgba(255,255,255,.3);color:var(--ink)}
+.pill{border-radius:20px;height:36px;padding:0 14px;font:inherit;font-size:13px;font-weight:600}
+.pill.go{background:linear-gradient(90deg,#241a36,#4a2c8a);border-color:rgba(167,123,255,.7);box-shadow:0 0 16px rgba(155,107,255,.45),inset 0 1px 0 rgba(255,255,255,.25)}
+.pill.off{color:#8b8798}
+.say{display:flex;gap:6px;height:44px;flex:none}
+.say .in{flex:1;border-radius:22px;display:flex;align-items:center;gap:8px;padding:0 14px;font-size:13px;color:#a9a5b6;white-space:nowrap;overflow:hidden}
+.say .in svg{flex:none;stroke:#cbbcff}
+.say .ap{border-radius:22px;padding:0 15px;font-weight:700;font-size:14px}
+.toast{height:44px;flex:none;border-radius:22px;display:flex;align-items:center;gap:8px;padding:0 6px 0 14px;font-size:12.5px}
+.toast span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast em{font-style:normal;border-radius:16px;padding:6px 10px;font-size:12px;font-weight:600}
+.stage{position:relative;flex:none;height:262px;border-radius:24px;overflow:hidden}
+.stage .glow{position:absolute;left:10%;right:10%;bottom:10px;height:60px;border-radius:50%;background:radial-gradient(closest-side,var(--gc,rgba(155,107,255,.35)),transparent);filter:blur(6px)}
+.gs,.lb{position:absolute;left:0;right:0;display:flex;justify-content:center;gap:var(--gap)}
+.gs{top:12px}
+.gs b{width:44px;text-align:center;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lb{bottom:10px}
+.lb div{width:44px;text-align:center;font-size:11px;line-height:1.25;color:#bdb9c9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb div b{display:block;font-size:12px;color:#fff}
+.rack{position:absolute;left:18px;right:18px;bottom:46px;height:178px}
+.row{position:absolute;inset:0 0 14px;display:flex;justify-content:center;align-items:flex-end;gap:var(--gap);z-index:1}
+.tube{position:relative;width:44px;height:158px;border-radius:5px 5px 22px 22px;background:linear-gradient(90deg,rgba(255,255,255,.28),rgba(255,255,255,.05) 18%,rgba(255,255,255,.02) 55%,rgba(255,255,255,.12) 80%,rgba(255,255,255,.38));box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset -6px 0 10px rgba(0,0,0,.25)}
+.tube::before{content:"";position:absolute;left:-3px;right:-3px;top:-5px;height:10px;border-radius:50%;border:1.5px solid rgba(255,255,255,.75)}
+.tube .hl{position:absolute;left:8px;top:12px;bottom:16px;width:4px;border-radius:2px;background:linear-gradient(rgba(255,255,255,.85),rgba(255,255,255,.08));z-index:2}
+.liq{position:absolute;left:1px;right:1px;bottom:1px;border-radius:0 0 21px 21px;background:radial-gradient(60% 40% at 40% 70%,color-mix(in srgb,var(--c) 45%,#fff) 0%,transparent 70%),radial-gradient(50% 30% at 60% 30%,color-mix(in srgb,var(--c) 55%,#fff) 0%,transparent 70%),linear-gradient(90deg,color-mix(in srgb,var(--c) 60%,#000),var(--c) 35%,color-mix(in srgb,var(--c) 75%,#fff) 60%,color-mix(in srgb,var(--c) 70%,#000));box-shadow:0 0 18px color-mix(in srgb,var(--c) 70%,transparent)}
+.liq::before{content:"";position:absolute;left:0;right:0;top:-4px;height:8px;border-radius:50%;background:color-mix(in srgb,var(--c) 50%,#fff);opacity:.9}
+.tube.add{border:1.5px dashed rgba(255,255,255,.4);box-shadow:none;background:rgba(255,255,255,.03);display:grid;place-items:center;font-size:22px;color:#cfcbdc}
+.tube.add::before{display:none}
+.chrome{background:linear-gradient(90deg,#55595f,#e9ecef 22%,#8b9097 45%,#f6f7f8 68%,#5c6066 100%)}
+.bar{position:absolute;left:0;right:0;top:44px;height:12px;border-radius:6px;z-index:2;box-shadow:0 6px 12px rgba(0,0,0,.45)}
+.post{position:absolute;top:44px;bottom:14px;width:8px;border-radius:4px;z-index:2}
+.plate{position:absolute;left:0;right:0;bottom:0;height:14px;border-radius:7px;z-index:2;background:linear-gradient(rgba(255,255,255,.4),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.4);box-shadow:0 8px 16px rgba(0,0,0,.5)}
+.empty{position:absolute;left:0;right:0;top:12px;text-align:center;font-size:12.5px;color:#bdb9c9}
+.empty b{font-size:13px;color:#fff;font-weight:600}
+.calc{flex:1;min-height:0;border-radius:26px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.led{height:62px;flex:none;border-radius:16px;display:flex;align-items:center;gap:10px;padding:6px 14px;background:linear-gradient(#07070b,#121019);box-shadow:inset 0 3px 10px rgba(0,0,0,.9),inset 0 0 0 1px rgba(155,107,255,.35),0 0 0 1px rgba(255,255,255,.08)}
+.led .l{flex:1}
+.led small{display:block;font-size:11px;color:#b9a6ff}
+.led .d{display:flex;justify-content:flex-end}
+.led svg{width:20px;height:31px;transform:skewX(-7deg)}
+.led .on{fill:#e9dcff;filter:drop-shadow(0 0 3px rgba(167,123,255,.95))}
+.led .off{fill:#1d1828}
+.dot{width:26px;height:26px;border-radius:50%;flex:none;box-shadow:0 0 0 1.5px rgba(255,255,255,.6),0 0 14px var(--dc,transparent),inset 0 -4px 6px rgba(0,0,0,.4),inset 0 3px 4px rgba(255,255,255,.35)}
+.sum{margin:0;text-align:center;font-size:12px;color:#d6d2e0;font-variant-numeric:tabular-nums}
+.keys{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:8px}
+.k{border-radius:14px;display:grid;place-items:center;font-size:18px;font-weight:600;color:#fff;background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 10px rgba(0,0,0,.4)}
+.k.f{background:linear-gradient(160deg,rgba(255,255,255,.3),rgba(255,255,255,.1));color:#efeaff}
+.k.t{grid-row:span 2;font-size:14px}
+.k.p{background:linear-gradient(180deg,#5d3bb0,#2b1a55);border-color:rgba(190,160,255,.8);box-shadow:0 0 18px rgba(155,107,255,.55),inset 0 1px 0 rgba(255,255,255,.35)}
+.note{position:relative;z-index:2;grid-column:1/-1;text-align:center;color:var(--mute);font-size:14px;margin:6px 0 0}
+@media(max-width:980px){.scene{grid-template-columns:minmax(0,1fr)}.intro{text-align:center}.intro p{margin:0 auto}.intro hr{margin:22px auto}.pts{justify-content:center}}
+@media(max-width:420px){.ph,.item.b .ph{width:100%;max-width:350px;transform:none}}
+</style>
+</head>
+<body>
+<div class="decor" aria-hidden="true">
+  <svg style="left:2%;top:42%;width:300px;height:340px" viewBox="0 0 300 340"><defs><linearGradient id="gv" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#8f5cff" stop-opacity=".55"/><stop offset="1" stop-color="#3a1d8a" stop-opacity=".85"/></linearGradient></defs><path d="M110 20h80v90l90 200a15 15 0 0 1-14 22H34a15 15 0 0 1-14-22l90-200z" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.35)" stroke-width="2"/><path d="M58 230h184l38 80a15 15 0 0 1-14 22H34a15 15 0 0 1-14-22z" fill="url(#gv)"/><rect x="102" y="12" width="96" height="12" rx="6" fill="rgba(255,255,255,.25)"/></svg>
+  <svg style="right:3%;top:30%;width:180px;height:300px" viewBox="0 0 180 300"><rect x="20" y="20" width="140" height="270" rx="16" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.3)" stroke-width="2"/><rect x="22" y="150" width="136" height="138" rx="14" fill="url(#gv)"/><g stroke="rgba(255,255,255,.5)" stroke-width="2">
+  <path d="M130 70h22M138 100h14M130 130h22M138 160h14M130 190h22M138 220h14M130 250h22"/></g></svg>
+</div>
+<div class="bench" aria-hidden="true"></div>
+<main class="scene">
+  <section class="intro">
+    <h1>염색 계산기</h1>
+    <p class="en">HAIR COLOR CALCULATOR</p>
+    <hr>
+    <p>말하듯 적으면 시험관에 바로 담기고, 계산기로 숫자만 고쳐요.</p>
+    <ul class="pts">
+      <li><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></i>문장으로 입력</li>
+      <li><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><path d="M9 3h6M10 3v13a2 2 0 0 0 4 0V3"/></svg></i>시험관에 실제 비율</li>
+      <li><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg></i>계산기로 바로 수정</li>
+    </ul>
+  </section>
+  <div class="phones">
+    <div class="item a"><div class="ph"><div class="scr" id="filled"></div></div><h2>말하듯 입력한 뒤</h2></div>
+    <div class="item b"><div class="ph"><div class="scr" id="empty"></div></div><h2>처음 화면 (빈 상태)</h2></div>
+  </div>
+  <p class="note">시안이에요. 숫자는 "애쉬브라운 하고 매트 1대1, 바이올렛 10%, 80g, 산화제 1대2"를 적었을 때의 계산이에요.</p>
+</main>
+<script>
+{
+const MAP={'0':'abcdef','1':'bc','2':'abged','3':'abgcd','4':'fgbc','5':'afgcd','6':'afgedc','7':'abc','8':'abcdefg','9':'abcdfg',' ':''};
+const SEG={a:'5,4 7.5,1.5 24.5,1.5 27,4 24.5,6.5 7.5,6.5',b:'28,5 30.5,7.5 30.5,24.5 28,27 25.5,24.5 25.5,7.5',c:'28,29 30.5,31.5 30.5,48.5 28,51 25.5,48.5 25.5,31.5',d:'5,52 7.5,49.5 24.5,49.5 27,52 24.5,54.5 7.5,54.5',e:'4,29 6.5,31.5 6.5,48.5 4,51 1.5,48.5 1.5,31.5',f:'4,5 6.5,7.5 6.5,24.5 4,27 1.5,24.5 1.5,7.5',g:'5,28 7.5,25.5 24.5,25.5 27,28 24.5,30.5 7.5,30.5'};
+const led=s=>s.padStart(6,' ').split('').map(ch=>`<svg viewBox="-2 0 38 58" aria-hidden="true">${Object.keys(SEG).map(k=>`<polygon class="${MAP[ch].includes(k)?'on':'off'}" points="${SEG[k]}"/>`).join('')}</svg>`).join('');
+const KEYS=[['C','f'],['←','f'],['−','f'],['+','f'],['7'],['8'],['9'],['다음','f t'],['4'],['5'],['6'],['1'],['2'],['3'],['=','p t'],['0'],['00'],['.']];
+const keys=KEYS.map(([t,c])=>`<span class="k ${c||''}">${t}</span>`).join('');
+const mic='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+function screen(el,o){
+  const mx=Math.max(1,...o.items.map(i=>i.g)),gap=o.items.length>3?'14px':'18px';
+  const tubes=o.items.map(i=>`<div class="tube"><span class="hl"></span>${i.g?`<div class="liq" style="--c:${i.c};height:${Math.max(7,i.g/mx*84)}%"></div>`:''}</div>`).join('')+(o.add?'<div class="tube add">+</div>':'');
+  const n=o.items.length+(o.add?1:0);
+  el.innerHTML=`<div class="top"><b>염색 계산기</b><button class="pill gl ${o.full?'go':'off'}">계량 시작</button></div>
+  ${o.full?`<div class="toast gl"><span>✓ 애쉬브라운 · 매트 1:1 · 바이올렛 10% · 80g · 1:2</span><em class="gl">되돌리기</em></div>`
+   :`<div class="say"><div class="in gl">${mic}말하듯 입력: 애쉬브라운 하고 매트 1대1…</div><button class="ap pill go">적용</button></div>`}
+  <div class="stage gl" style="--gap:${gap};--gc:${o.glow}"><div class="glow"></div>
+   ${o.full?`<div class="gs">${o.items.map(i=>`<b>${i.g}g</b>`).join('')}</div>`:'<div class="empty"><b>빈 시험관이에요. 위 칸에 말하듯 적어 보세요</b></div>'}
+   <div class="rack"><div class="row">${tubes}</div><div class="bar chrome"></div><div class="post chrome" style="left:2px"></div><div class="post chrome" style="right:2px"></div><div class="plate"></div></div>
+   <div class="lb">${o.items.map(i=>`<div><b>${i.sub}</b>${i.name}</div>`).join('')}${o.add?'<div><b>+</b>추가</div>':''}</div>
+  </div>
+  <div class="calc gl"><div class="led"><div class="l"><small>볼 전체 g</small><div class="d">${led(o.bowl)}</div></div><span class="dot" style="background:${o.dot};--dc:${o.dot}"></span></div>
+   <p class="sum">${o.sum}</p><div class="keys">${keys}</div></div>`;
+}
+screen(document.getElementById('filled'),{full:1,bowl:'264',dot:'#6d5a7c',glow:'rgba(155,107,255,.4)',sum:'40 + 40 + 8 = 88g · 산화제 176g · 볼 264g',
+  items:[{name:'애쉬브라운',sub:'1',g:40,c:'#8a7768'},{name:'매트',sub:'1',g:40,c:'#7d8c62'},{name:'바이올렛',sub:'10%',g:8,c:'#9b5cff'},{name:'산화제',sub:'1:2',g:176,c:'#e8e2f2'}]});
+screen(document.getElementById('empty'),{full:0,add:1,bowl:'0',dot:'#4a4656',glow:'rgba(255,255,255,.12)',sum:'컬러 0g · 산화제 0g · 볼 0g',
+  items:[{name:'컬러',sub:'—',g:0},{name:'컬러',sub:'—',g:0},{name:'산화제',sub:'—',g:0}]});
+}
+</script>
+</body>
+</html>
