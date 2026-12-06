@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0b10">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="염색 계산기">
 <title>염색 비율 계산기</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,7 +19,7 @@
    COLOUR graphite ground, frosted white glass, chrome, violet glow #9b6bff as the one accent
    TYPE Noto Serif KR title, IBM Plex Sans KR for everything else, drawn 7-segment digits
    LAYOUT one screen, no scroll: sentence box, tube stage, amount and developer chips, calculator */
-:root{color-scheme:dark;--bg:#08080c;--ink:#f1eff6;--mute:#aaa6b8;--vio:#9b6bff;--edge:rgba(255,255,255,.2)}
+:root{color-scheme:dark;--bg:#08080c;--ink:#f4f2f8;--mute:#c2bed0;--vio:#9b6bff;--edge:rgba(255,255,255,.2)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
 body{background:radial-gradient(120% 70% at 70% 0%,#2a2833 0%,#131219 45%,#08080c 100%);color:var(--ink);font:16px/1.4 "IBM Plex Sans KR",system-ui,sans-serif;overflow:hidden;word-break:keep-all}
@@ -28,7 +32,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #c9b3ff;outline-offse
 .app{position:relative;margin:0 auto;max-width:460px;height:100%;display:flex;flex-direction:column;gap:8px;padding:0 0 calc(8px + env(safe-area-inset-bottom,0px));overflow:hidden;background:linear-gradient(170deg,rgba(52,50,64,.6),rgba(18,17,25,.9) 40%,rgba(10,10,15,.96))}
 .app::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.08) 0%,transparent 30%);pointer-events:none}
 @media(min-width:520px){.app{box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 30px 80px rgba(0,0,0,.6)}}
-.gl{border:1px solid var(--edge);background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.03));box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.gl{border:1px solid var(--edge);background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.05));box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
 .go{background:linear-gradient(90deg,#241a36,#4a2c8a);border:1px solid rgba(167,123,255,.75);box-shadow:0 0 16px rgba(155,107,255,.4),inset 0 1px 0 rgba(255,255,255,.25);color:#fff}
 .ab{flex:none;height:52px;display:flex;align-items:center;gap:8px;padding:0 14px;position:relative}
 .ab h1{font-family:"Noto Serif KR",serif;font-size:20px;margin:0;margin-right:auto;letter-spacing:-.01em;background:linear-gradient(180deg,#fff,#c9c6d3);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -36,20 +40,28 @@ button:focus-visible,input:focus-visible{outline:2px solid #c9b3ff;outline-offse
 .pill.off{color:#8d899b}
 .icon{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;padding:0}
 .say{flex:none;display:flex;gap:6px;padding:0 14px;position:relative}
-.say label{flex:1;display:flex;align-items:center;gap:8px;height:44px;border-radius:22px;padding:0 6px 0 14px}
-.say label svg{flex:none;stroke:#cbbcff}
+.say .field{flex:1;display:flex;align-items:center;gap:4px;height:44px;border-radius:22px;padding:0 6px 0 4px}
+.mic{flex:none;width:38px;height:38px;border:0;border-radius:50%;background:none;display:grid;place-items:center;padding:0}
+.mic svg{stroke:#d6c8ff}
+.mic.rec{background:rgba(155,107,255,.4);box-shadow:0 0 16px rgba(155,107,255,.9);animation:pulse .8s ease-in-out infinite alternate}
+@keyframes pulse{to{box-shadow:0 0 4px rgba(155,107,255,.5)}}
+.say .field.nomic{padding-left:14px}
 .say input{flex:1;height:100%;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;padding:0;outline:none}
 .say input::placeholder{color:#8f8b9e;font-size:14px}
 .say .ap{border-radius:22px;padding:0 16px;font-weight:700;min-width:58px}
 .say .q{width:44px;border-radius:22px;font-weight:700}
-.toast{position:absolute;left:14px;right:14px;top:0;height:44px;z-index:4;border-radius:22px;padding:0 6px 0 14px;font-size:13.5px;display:flex;gap:6px;align-items:center;background:linear-gradient(145deg,#2c2440,#191524);border:1px solid rgba(167,123,255,.55)}
-.toast span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.toast button{border:1px solid var(--edge);background:rgba(255,255,255,.1);border-radius:16px;min-height:34px;padding:0 10px;font-size:13px;white-space:nowrap}
-.toast .x2{border:0;background:none;font-size:18px;padding:0 6px}
+.tst{flex:1;display:flex;align-items:center;gap:6px;min-height:36px;border-radius:12px;padding:0 4px 0 12px;background:linear-gradient(145deg,#2c2440,#1c1728);border:1px solid rgba(167,123,255,.6);font-size:13px;color:#fff}
+.tst span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.tst button{height:30px;border-radius:9px;padding:0 9px;font-size:12.5px}
+.tst .x2{border:0;background:none;width:30px;padding:0;font-size:17px}
+.quick{flex:none;display:flex;gap:5px;padding:0 14px}
+.quick button{flex:1 1 0;min-height:36px;border-radius:12px;font-size:13px;padding:0 2px;white-space:nowrap;color:#e6e2ef}
+.quick button.on{border-color:#c9b3ff;background:linear-gradient(90deg,#3a2466,#5a36a8)}
+.quick .x{flex:.8 1 0;color:#d6c8ff}
 .stage{flex:1;min-height:0;margin:0 14px;border-radius:24px;position:relative;display:flex;flex-direction:column;padding:10px 8px 8px;overflow:hidden}
-.cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,48px));justify-content:center;gap:6px}
+.cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,58px));justify-content:center;gap:6px}
 .gs{min-height:20px}
-.gs b{text-align:center;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.gs b{text-align:center;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tarea{flex:1;position:relative;min-height:0;margin-top:6px}
 .tarea::after{content:"";position:absolute;left:8%;right:8%;bottom:-6px;height:44px;border-radius:50%;background:radial-gradient(closest-side,var(--glow,rgba(255,255,255,.1)),transparent);filter:blur(6px);pointer-events:none}
 .tarea .cols{position:absolute;inset:0 6px 12px;align-items:end}
@@ -67,8 +79,8 @@ button:focus-visible,input:focus-visible{outline:2px solid #c9b3ff;outline-offse
 .liq{position:absolute;left:1px;right:1px;bottom:1px;border-radius:0 0 19px 19px;background:radial-gradient(60% 35% at 40% 72%,color-mix(in srgb,var(--c) 45%,#fff),transparent 70%),radial-gradient(50% 30% at 62% 30%,color-mix(in srgb,var(--c) 55%,#fff),transparent 70%),linear-gradient(90deg,color-mix(in srgb,var(--c) 60%,#000),var(--c) 35%,color-mix(in srgb,var(--c) 75%,#fff) 60%,color-mix(in srgb,var(--c) 70%,#000));box-shadow:0 0 16px color-mix(in srgb,var(--c) 65%,transparent);transition:height .5s cubic-bezier(.3,1.3,.5,1)}
 .liq::before{content:"";position:absolute;left:0;right:0;top:-4px;height:8px;border-radius:50%;background:color-mix(in srgb,var(--c) 50%,#fff);opacity:.9}
 .tl{padding-top:6px}
-.tl div{text-align:center;font-size:11px;line-height:1.25;color:#bdb9c9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tl div b{display:block;font-size:12px;color:#fff}
+.tl div{text-align:center;font-size:12px;line-height:1.2;color:#dcd8e6;word-break:break-all;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tl div b{display:block;font-size:13px;color:#fff}
 .hint{position:absolute;left:8px;right:8px;top:10px;text-align:center;font-size:13px;font-weight:600;z-index:3}
 .vals{flex:none;display:flex;gap:6px;padding:0 14px}
 .vals button{flex:1;min-height:40px;border-radius:14px;padding:0 12px;font-size:14px;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;color:#d9d5e4}
@@ -95,7 +107,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #c9b3ff;outline-offse
 .k{border-radius:13px;font-size:19px;font-weight:600;color:#fff;background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 10px rgba(0,0,0,.4);touch-action:manipulation;transition:transform .06s,background .06s}
 .k:active,.k.hit{transform:translateY(2px);background:rgba(255,255,255,.22)}
 .k.f{background:linear-gradient(160deg,rgba(255,255,255,.3),rgba(255,255,255,.1));color:#efeaff}
-.k.t{grid-row:span 2;font-size:15px}
+.k.t{grid-row:span 4;font-size:24px}
 .k.p{background:linear-gradient(180deg,#5d3bb0,#2b1a55);border-color:rgba(190,160,255,.8);box-shadow:0 0 18px rgba(155,107,255,.5),inset 0 1px 0 rgba(255,255,255,.35)}
 /* sheets */
 .dim{position:absolute;inset:0;background:rgba(4,4,8,.6);z-index:30}
@@ -143,7 +155,8 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--edge);background:r
 .list li small{color:var(--mute);text-align:right}
 .nav{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:10px}
 .nav button{border-radius:16px;min-height:56px;font-weight:700;font-size:17px}
-@media(max-height:700px){.ab{height:46px}.say label,.say .ap,.say .q{height:40px}.toast{height:40px}.vals button{min-height:36px}.sel{min-height:34px}.led svg{max-height:32px}.app{gap:6px}}
+body.typing .quick,body.typing .vals,body.typing .calc{display:none}
+@media(max-height:700px){.ab{height:46px}.say .field,.say .ap,.say .q{height:40px}.quick button{min-height:30px}.vals button{min-height:34px}.sel{min-height:32px}.led svg{max-height:26px}.app{gap:6px}.keys{grid-auto-rows:32px;gap:5px}.k{font-size:17px}.k.t{font-size:22px}}
 @media(prefers-reduced-motion:reduce){.liq,.k{transition:none}}
 </style>
 </head>
@@ -159,11 +172,11 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--edge);background:r
     <button class="icon gl" id="setBtn" aria-label="설정"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
   </header>
   <form class="say" id="say" autocomplete="off">
-    <label class="gl"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><input id="sayIn" enterkeyhint="done" placeholder="말하듯 입력: 애쉬브라운 하고 매트 1대1, 바이올렛 10%…" aria-label="레시피를 문장으로 입력"></label>
+    <div class="field gl"><button type="button" class="mic" id="micBtn" aria-label="음성으로 말하기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.9" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input id="sayIn" enterkeyhint="done" placeholder="말하듯 입력: 애쉬브라운 하고 매트 1대1…" aria-label="레시피를 문장으로 입력"></div>
     <button class="ap go">적용</button>
     <button type="button" class="q gl" id="tipBtn" aria-label="입력 예시 보기">?</button>
-    <div class="toast" id="toast" role="status" hidden><span id="toastTx"></span><button type="button" id="undo">되돌리기</button><button type="button" class="x2" id="toastX" aria-label="닫기">×</button></div>
   </form>
+  <div class="quick" id="quick"></div>
   <div class="stage gl">
     <div class="cols gs" id="gs"></div>
     <div class="tarea" id="tarea"><div class="bar chrome"></div><div class="post chrome" style="left:3px"></div><div class="post chrome" style="right:3px"></div><div class="plate"></div><div class="cols" id="tubes"></div></div>
@@ -175,12 +188,12 @@ textarea{width:100%;border-radius:10px;border:1px solid var(--edge);background:r
   </div>
   <div class="calc gl">
     <div class="led"><div><div class="lab" id="ledLab"></div><div id="led"></div></div><span class="dot" id="dot"></span></div>
-    <div class="sel" id="sel"></div>
+    <div class="sel" id="sel" aria-live="polite"></div>
     <div class="keys">
       <button class="k f" data-k="C">C</button><button class="k f" data-k="B" aria-label="지우기">←</button><button class="k f" data-k="-" aria-label="빼기">−</button><button class="k f" data-k="+" aria-label="더하기">+</button>
-      <button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k f t" data-k="N">다음</button>
+      <button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k p t" data-k="=" aria-label="완료">=</button>
       <button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button>
-      <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button><button class="k p t" data-k="=" aria-label="완료">=</button>
+      <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button>
       <button class="k" data-k="0">0</button><button class="k" data-k="00">00</button><button class="k" data-k=".">.</button>
     </div>
   </div>
@@ -196,12 +209,14 @@ const LSK='dyecalc_v3',reduce=matchMedia('(prefers-reduced-motion: reduce)').mat
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let uid=1;const nid=()=>'i'+(uid++);
-const blank=()=>({base:'color',amount:0,colors:[],tints:[],tintBasis:'color',dev:1,devPct:6,step:1});
-const fix=s=>{const o={...blank(),...s};o.colors=(Array.isArray(s.colors)?s.colors:[]).slice(0,4).map(c=>({name:'',hue:'brown',parts:1,...c,id:nid()}));o.tints=(Array.isArray(s.tints)?s.tints:[]).slice(0,2).map(c=>({name:'',hue:'violet',pct:10,...c,id:nid()}));delete o.cur;delete o.tgt;delete o.rules;delete o.devAuto;return o};
+const LENS=[['숏',40],['단발',60],['중단발',80],['장발',120]];
+const blank=()=>({base:'color',amount:0,colors:[],tints:[],tintBasis:'color',dev:1,devPct:6,step:1,lens:LENS.map(l=>l[1]),lastAmt:0});
+const fix=s=>{const o={...blank(),...s};o.colors=(Array.isArray(s.colors)?s.colors:[]).slice(0,4).map(c=>({name:'',hue:'brown',parts:1,...c,id:nid()}));o.tints=(Array.isArray(s.tints)?s.tints:[]).slice(0,2).map(c=>({name:'',hue:'violet',pct:10,...c,id:nid()}));if(!Array.isArray(o.lens)||o.lens.length!==4||o.lens.some(v=>!(+v>0)))o.lens=LENS.map(l=>l[1]);delete o.cur;delete o.tgt;delete o.rules;delete o.devAuto;return o};
 let S=blank(),R=[];
 try{const d=JSON.parse(localStorage.getItem(LSK)||'null');if(d&&d.S){S=fix(d.S);R=Array.isArray(d.R)?d.R:[]}else{const o=JSON.parse(localStorage.getItem('dyecalc_v2')||'null');if(o&&Array.isArray(o.R))R=o.R}}catch(e){}
-const persist=()=>{try{localStorage.setItem(LSK,JSON.stringify({S,R}))}catch(e){}};
-let act=null,buf='',fresh=true,undoS=null,wIdx=0,hueOpen=false;
+const persist=()=>{if(S.amount>0)S.lastAmt=S.amount;try{localStorage.setItem(LSK,JSON.stringify({S,R}))}catch(e){}};
+const defAmt=()=>S.lastAmt||S.lens[1];
+let act=null,buf='',fresh=true,undoS=null,wIdx=0,hueOpen=false,tMsg='',tUndo=false;
 
 const fmtN=v=>String(Number((+v||0).toFixed(2)));
 const fmtG=v=>{let s=(+v||0).toFixed(S.step<1?1:0);if(s.endsWith('.0'))s=s.slice(0,-2);return s};
@@ -221,9 +236,19 @@ function guessHue(name){const KR=[['ash',/애쉬|애시|그레이|회색|실버|
   const L=name.replace(/[^A-Za-z]/g,'').toUpperCase();
   const C={A:'ash',AB:'ash',AS:'ash',ASH:'ash',GR:'ash',MT:'green',M:'green',MA:'green',G:'yellow',GD:'yellow',Y:'yellow',O:'orange',C:'orange',CO:'orange',R:'red',RR:'red',RV:'red',P:'red',PK:'red',V:'violet',PV:'violet',B:'blue',BL:'blue',NV:'indigo',N:'brown',NB:'brown',BR:'brown',BE:'brown'};
   return C[L]||'brown'}
+const KD={영:0,공:0,일:1,이:2,삼:3,사:4,오:5,육:6,륙:6,칠:7,팔:8,구:9},KN='[영공일이삼사오육륙칠팔구십백]';
+function kn(x){const[a,b]=x.split('점');let v=0,c=0;for(const ch of a){if(ch==='백'){v+=(c||1)*100;c=0}else if(ch==='십'){v+=(c||1)*10;c=0}else c=KD[ch]}v+=c;return b?parseFloat(v+'.'+[...b].map(q=>KD[q]).join('')):v}
+function korNums(t){const run=KN+'+(?:점'+KN+'+)?';
+  for(let i=0;i<4;i++){const before=t;
+    t=t.replace(new RegExp('(^|[^가-힣])('+run+')(?=\\s*(?:대|프로|퍼센트|퍼|그램|그람|%|g|레벨))','g'),(m,p,n)=>p+kn(n));
+    t=t.replace(new RegExp('(\\d\\s*대\\s*)('+run+')(?!렌)','g'),(m,p,n)=>p+kn(n));
+    if(t===before)break}
+  t=t.replace(new RegExp('(^|[\\s,])('+run+')(?=$|[\\s,.])','g'),(m,p,n)=>p+kn(n));
+  return t}
+window.korNums=korNums;
 function parse(text){
   const out={names:[],tints:[],amount:null,base:null,dev:null,devPct:null,cur:null,tgt:null};
-  let t=' '+String(text||'')+' ';
+  let t=' '+korNums(String(text||''))+' ';
   t=t.replace(/[：]/g,':').replace(/％/g,'%').replace(/(\d)\s*(그램|그람|grams?)/gi,'$1g').replace(/(\d)\s*(퍼센트|프로|퍼)/g,'$1%').replace(/(\d)\s*(레벨|lv)/gi,'$1레벨');
   t=t.replace(/(\d)\s*(?:대|:)\s*(?=\d)/g,'$1:');
   t=t.replace(/(\d)\.(\d)/g,'$1·$2');
@@ -266,6 +291,8 @@ function parse(text){
   if(n>=2)colorR=ratios.find(r=>r.length===n)||null;
   if(!colorR&&n){const words=out.names.flatMap(x=>x.split(' ')),r=ratios.find(r=>r.length>n&&r.length===words.length);if(r){out.names=words;colorR=r}}
   out.parts=colorR||(n?out.names.map(()=>1):null);
+  if(!colorR&&n){const nn=[],pp=[];let ok=true;out.names.forEach(x=>{let b=[];x.split(' ').forEach(w=>{if(/^\d{1,2}$/.test(w)&&+w>0&&+w<=10&&b.length){nn.push(b.join(' '));pp.push(+w);b=[]}else b.push(w)});if(b.length){if(nn.length&&pp.length===nn.length&&/^\d/.test(b[0]))ok=false;nn.push(b.join(' '));pp.push(1)}});
+    if(ok&&nn.length>=2&&pp.some(v=>v!==1)){out.names=nn;out.parts=pp}}
   if(out.dev===null){const d=ratios.find(r=>r!==colorR&&r.length===2&&r[0]>0);if(d&&(n<2||colorR||r2(d)))out.dev=d[1]/d[0]}
   function r2(d){return d[0]===1}
   return out}
@@ -331,7 +358,8 @@ function render(){
     [...tubes.querySelectorAll('[data-f]')].forEach((t,n)=>{t.querySelector('.liq').style.height=(it[n].g>0?Math.max(5,it[n].g/mx*82):0)+'%';t.classList.toggle('on',it[n].f===act)});
     gs.innerHTML=it.map(i=>`<b>${fmtG(i.g)}g</b>`).join('')+(add?'<b></b>':'');
     tl.innerHTML=it.map(i=>`<div><b>${esc(i.sub)}</b>${esc(i.name)}</div>`).join('')+(add?'<div><b>+</b>추가</div>':'');
-    if(!S.amount)stage.insertAdjacentHTML('beforeend','<div class="hint" style="top:auto;bottom:44%">아래 컬러 합을 눌러 양(g)을 정해 주세요</div>')}
+    if(!S.amount)stage.insertAdjacentHTML('beforeend','<div class="hint" style="top:auto;bottom:44%">위 길이 버튼이나 아래 컬러 합으로 양을 정해 주세요</div>')}
+  $('#quick').innerHTML=LENS.map((l,i)=>`<button class="gl${S.base==='color'&&S.amount===S.lens[i]?' on':''}" data-len="${i}" aria-label="${l[0]} 컬러 ${fmtN(S.lens[i])}g">${l[0]}</button>`).join('')+'<button class="gl x" data-mul="0.5" aria-label="양 절반으로">×½</button><button class="gl x" data-mul="1.5" aria-label="양 1.5배로">×1.5</button>';
   const live=f=>act===f&&!fresh?(buf||'0'):fmtN(getF(f));
   const fa=document.querySelector('.vals [data-f=amount]'),fd=document.querySelector('.vals [data-f=dev]');
   $('#baseLbl').textContent=BASES.find(b=>b[0]===S.base)[1];
@@ -343,7 +371,8 @@ function render(){
   $('#led').innerHTML=led(act?(!fresh?(buf||'0'):fmtN(getF(act))):fmtG(r.bowl),8);
   const sel=itemOf(act),sl=$('#sel');
   if(sel&&hueOpen){sl.dataset.id='';sl.innerHTML=HUES.map(h=>`<button class="hp${sel.hue===h.k?' on':''}" data-hue="${h.k}" aria-label="${h.n}"><i style="--c:${h.c}"></i></button>`).join('')}
-  else if(sel){if(sl.dataset.id!==act){sl.dataset.id=act;sl.innerHTML=`<button class="hb gl" data-hues="1" aria-label="색 바꾸기"><i style="--c:${hue(sel.hue).c}"></i></button><input id="nmIn" maxlength="16" value="${esc(sel.name)}" placeholder="이름" aria-label="이름"><button class="gl" data-swap="1">${act.startsWith('parts')?'틴트로':'컬러로'}</button><button class="gl del" data-del="1">삭제</button>`}else{const i=sl.querySelector('.hb i');if(i)i.style.setProperty('--c',hue(sel.hue).c)}}
+  else if(sel){if(sl.dataset.id!==act){sl.dataset.id=act;sl.innerHTML=`<button class="hb gl" data-hues="1" aria-label="색 바꾸기"><i style="--c:${hue(sel.hue).c}"></i></button><input id="nmIn" maxlength="16" value="${esc(sel.name)}" placeholder="이름" aria-label="이름"><button class="gl del" data-del="1">삭제</button>`}else{const i=sl.querySelector('.hb i');if(i)i.style.setProperty('--c',hue(sel.hue).c)}}
+  else if(tMsg){sl.dataset.id='';sl.innerHTML=`<div class="tst"><span title="${esc(tMsg)}">${esc(tMsg)}</span>${tUndo?'<button class="gl" id="undo">되돌리기</button>':''}<button class="x2" id="toastX" aria-label="닫기">×</button></div>`}
   else{sl.dataset.id='';sl.innerHTML=`<p>${r.err?'컬러 0g · 산화제 0g · 볼 0g':dyes.map(i=>fmtG(i.g)).join(' + ')+' = '+fmtG(r.dye)+'g · 산화제 '+fmtG(r.devG)+'g · 볼 '+fmtG(r.bowl)+'g'}</p>`}
 }
 const update=()=>{persist();render()};
@@ -358,7 +387,6 @@ function key(k){
   else if(k==='B'){fresh=false;buf=buf.slice(0,-1)}
   else if(k==='C'){fresh=false;buf=''}
   else if(k==='+'||k==='-'){const s={amount:5,dev:.5}[act]||1;setF(act,getF(act)+(k==='+'?s:-s));buf=fmtN(getF(act));fresh=true;update();return}
-  else if(k==='N'){const o=order();selectF(o[(o.indexOf(act)+1)%o.length]);return}
   else if(k==='='){done();return}
   setF(act,parseFloat(buf)||0);update()}
 
@@ -372,10 +400,11 @@ function applySay(text){
   if(p.dev!==null&&p.dev>0){S.dev=Number(p.dev.toFixed(2));said.push('산화제 1:'+fmtN(S.dev))}
   if(p.devPct!==null){S.devPct=p.devPct;said.push('산화제 '+fmtN(p.devPct)+'%')}
   act=null;hueOpen=false;
+  if(said.length&&!S.amount&&S.colors.length){S.amount=defAmt();S.base='color';said.push('컬러 합 '+fmtN(S.amount)+'g(기본)')}
+  update();
   if(!said.length){undoS=null;toast('알아들은 내용이 없어요. ? 버튼의 예시처럼 적어 보세요.',false)}
-  else{if(!S.amount&&S.colors.length)said.push('양(g)은 아직 0이에요');toast('✓ '+said.join(' · '),true);$('#sayIn').value=''}
-  update()}
-let tT=0;function toast(msg,canUndo){$('#toastTx').textContent=msg;$('#toast').title=msg;$('#undo').hidden=!canUndo;$('#toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>{$('#toast').hidden=true},9000)}
+  else{toast('✓ '+said.join(' · '),true);$('#sayIn').value=''}}
+let tT=0;function toast(msg,canUndo){tMsg=msg;tUndo=!!canUndo;clearTimeout(tT);tT=setTimeout(()=>{tMsg='';tUndo=false;render()},9000);render()}
 
 /* ---------- sheets ---------- */
 const EXS=['7AB 하고 PB8 1대1, 블루 10%, 80g, 산화제 1대2','애쉬브라운 7 와 매트 7 1:1로 해주구요 그다음에 바이올렛 10%로만 넣어주세요 산화제는 1대2','6N 하나만 40그램, 산화제 1대1.5','레드 하고 오렌지 2대1, 핑크 5%, 컬러 합 60g, 6% 산화제 1대1','애쉬 하고 브라운 1대1, 볼 전체 150g, 1대3'];
@@ -383,16 +412,17 @@ function sheet(html){$('#layer').innerHTML=`<div class="dim" data-close="1"></di
 function closeLayer(){$('#layer').innerHTML=''}
 function setSheet(msg){
   sheet(`<h2>설정 <button class="gl" data-close="1">닫기</button></h2><div class="body">
-  <h3>무엇을 기준으로 잴까요</h3><div class="segs">${BASES.map(([k,n])=>`<button class="seg gl${S.base===k?' on':''}" data-base="${k}">${n}</button>`).join('')}</div>
+  <h3>양을 무엇으로 정할까요</h3><div class="segs">${[['color','컬러만 (컬러 합)'],['bowl','산화제까지 전부 (볼 전체)']].map(([k,n])=>`<button class="seg gl${S.base===k?' on':''}" data-base="${k}">${n}</button>`).join('')}</div>
+  <h3>머리 길이별 컬러 양 (g)</h3><div class="segs">${LENS.map((l,i)=>`<label class="seg gl" style="display:flex;align-items:center;gap:6px">${l[0]}<input class="lenIn" data-li="${i}" type="number" inputmode="decimal" min="1" max="999" value="${fmtN(S.lens[i])}" style="width:56px;height:30px;border-radius:8px;border:1px solid var(--edge);background:rgba(0,0,0,.3);color:var(--ink);font:inherit;font-size:16px;text-align:center"></label>`).join('')}</div><p class="note">매장 기준으로 바꿔 두세요. 문장에 양이 없으면 마지막에 쓴 양이 들어가요.</p>
   <h3>틴트 % 기준</h3><div class="segs">${[['color','컬러 합의 %'],['dye','염모제 전체의 %']].map(([k,n])=>`<button class="seg gl${S.tintBasis===k?' on':''}" data-tb="${k}">${n}</button>`).join('')}</div>
   <h3>산화제 비율</h3><div class="segs">${[1,1.5,2,3,4,5,6,8,10].map(d=>`<button class="seg gl${S.dev===d?' on':''}" data-dev="${d}">1:${d}</button>`).join('')}</div>
   <h3>산화제 농도</h3><div class="segs">${[3,6,9,12].map(d=>`<button class="seg gl${S.devPct===d?' on':''}" data-dp="${d}">${d}%</button>`).join('')}</div>
   <h3>저울 단위</h3><div class="segs">${[[1,'1g'],[.5,'0.5g'],[.1,'0.1g']].map(([v,n])=>`<button class="seg gl${S.step===v?' on':''}" data-step="${v}">${n}</button>`).join('')}</div>
-  <h3>레시피</h3><div class="row2"><button class="btn go" data-copy="1">레시피 문구 복사</button><button class="btn gl" data-reset="1">모두 비우기</button></div>
+  <h3>레시피</h3><div class="row2"><button class="btn go" data-share="1">링크로 보내기</button><button class="btn gl" data-copy="1">문구 복사</button><button class="btn gl" data-reset="1">모두 비우기</button></div>
   <div class="row2"><input id="rname" maxlength="24" placeholder="저장할 이름 (예: 김OO 고객 애쉬)"><button class="btn go" data-save="1">저장</button></div>
   <div class="saves">${R.map((x,i)=>`<span class="gl"><button data-load="${i}">${esc(x.n)}</button><button data-rm="${i}" aria-label="${esc(x.n)} 지우기">×</button></span>`).join('')}</div>
   <p class="msg" id="setMsg" aria-live="polite">${esc(msg||'')}</p><textarea id="copyTx" hidden readonly rows="7"></textarea>
-  <p class="note">저장한 레시피는 이 기기 브라우저에만 남아요.</p></div>`)}
+  <p class="note">저장한 레시피는 이 기기에만 남아요. 다른 폰으로는 "링크로 보내기"를 쓰세요.</p></div>`)}
 function tipSheet(){sheet(`<h2>이렇게 말하듯 적으면 돼요 <button class="gl" data-close="1">닫기</button></h2><div class="body"><div class="ex">${EXS.map((e,i)=>`<button class="gl" data-ex="${i}">${esc(e)}</button>`).join('')}</div>
   <p class="note">누르면 그대로 담겨요. 키보드의 마이크 버튼으로 말해도 돼요. "1대1", "10%"(프로·퍼센트), "80g"(그램), "산화제 1대2", "6% 산화제", "볼 전체 150g", "메인 40g"을 알아들어요. 색은 이름으로 짐작하니, 틀리면 시험관을 누르고 왼쪽 색 동그라미로 바꾸세요.</p></div>`)}
 function weigh(){const r=calc();if(r.err)return;const it=r.items;if(wIdx>=it.length)wIdx=it.length-1;const i=it[wIdx];let cum=0;const cums=it.map(x=>cum+=x.g);
@@ -409,13 +439,16 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,.dim');if
   if(d.close){closeLayer();return}
   if(d.k){key(d.k);return}
   if(d.f){if(act===d.f&&d.f!=='amount'&&d.f!=='dev'){done();return}selectF(d.f);return}
-  if(d.addtube){if(S.colors.length>=4)return;const c={id:nid(),name:'',hue:'brown',parts:1};S.colors.push(c);persist();selectF('parts:'+c.id);return}
+  if(d.addtube){if(S.colors.length>=4)return;const c={id:nid(),name:'',hue:'brown',parts:1};S.colors.push(c);if(!S.amount){S.amount=defAmt();S.base='color'}persist();selectF('parts:'+c.id);return}
   if(d.hues){hueOpen=true;render();return}
   if(d.hue){const o=itemOf(act);if(o){o.hue=d.hue;hueOpen=false;rackKey='';$('#sel').dataset.id='';update()}return}
-  if(d.swap){const o=itemOf(act);if(!o)return;if(act.startsWith('parts')){if(S.tints.length>=2)return;S.colors=S.colors.filter(x=>x!==o);const n={id:o.id,name:o.name,hue:o.hue,pct:10};S.tints.push(n);act='pct:'+n.id}else{if(S.colors.length>=4)return;S.tints=S.tints.filter(x=>x!==o);const n={id:o.id,name:o.name,hue:o.hue,parts:1};S.colors.push(n);act='parts:'+n.id}buf=fmtN(getF(act));fresh=true;$('#sel').dataset.id='';update();return}
-  if(d.del){const o=itemOf(act);if(!o)return;S.colors=S.colors.filter(x=>x!==o);S.tints=S.tints.filter(x=>x!==o);act=null;update();return}
-  if(t.id==='undo'){if(undoS){S=fix(undoS);undoS=null}$('#toast').hidden=true;act=null;update();return}
-  if(t.id==='toastX'){$('#toast').hidden=true;return}
+  if(d.del){const o=itemOf(act);if(!o)return;undoS=JSON.parse(JSON.stringify(S));const nm=o.name||hue(o.hue).n;S.colors=S.colors.filter(x=>x!==o);S.tints=S.tints.filter(x=>x!==o);act=null;update();toast(nm+' 시험관을 지웠어요',true);return}
+  if(t.id==='undo'){if(undoS){S=fix(undoS);undoS=null}clearTimeout(tT);tMsg='';act=null;update();return}
+  if(t.id==='toastX'){clearTimeout(tT);tMsg='';render();return}
+  if(t.id==='micBtn'){listen();return}
+  if(d.len){S.amount=S.lens[+d.len];S.base='color';act=null;update();return}
+  if(d.mul){if(!S.amount){toast('먼저 양을 정해 주세요.',false);return}undoS=JSON.parse(JSON.stringify(S));S.amount=Number((S.amount*+d.mul).toFixed(1));act=null;update();toast((+d.mul<1?'절반으로':'1.5배로')+' 바꿨어요 · '+BASES.find(b=>b[0]===S.base)[1]+' '+fmtN(S.amount)+'g',true);return}
+  if(d.share){shareLink();return}
   if(t.id==='tipBtn'){tipSheet();return}
   if(t.id==='setBtn'){setSheet();return}
   if(t.id==='weighBtn'){const r=calc();if(r.err||!r.bowl){toast(r.err?'먼저 컬러를 담아 주세요.':'먼저 양(g)을 정해 주세요.',false);return}wIdx=0;act=null;render();weigh();return}
@@ -425,21 +458,59 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,.dim');if
   if(d.dev){S.dev=+d.dev;update();setSheet();return}
   if(d.dp){S.devPct=+d.dp;update();setSheet();return}
   if(d.step){S.step=+d.step;update();setSheet();return}
-  if(d.reset){undoS=JSON.parse(JSON.stringify(S));S=blank();act=null;update();closeLayer();toast('모두 비웠어요.',true);return}
+  if(d.reset){undoS=JSON.parse(JSON.stringify(S));S={...blank(),lens:S.lens,lastAmt:S.lastAmt};act=null;update();closeLayer();toast('모두 비웠어요.',true);return}
   if(d.save){if(!S.colors.length){setSheet('담긴 컬러가 없어서 저장할 게 없어요.');return}const n=($('#rname').value||'').trim()||('레시피 '+(R.length+1));R.unshift({n,s:JSON.parse(JSON.stringify(S))});R=R.slice(0,30);persist();setSheet('저장했어요.');return}
   if(d.load){const x=R[+d.load];if(x){S=fix(x.s);act=null;update();closeLayer()}return}
   if(d.rm){R.splice(+d.rm,1);persist();setSheet();return}
-  if(d.copy){const r=calc();if(r.err){setSheet('담긴 컬러가 없어요.');return}const L=['[염색 레시피]'];r.items.forEach(i=>L.push(i.kind==='d'?`산화제 ${S.devPct}% (1:${fmtN(S.dev)}) ${fmtG(i.g)}g`:`${i.name} ${fmtG(i.g)}g`+(i.kind==='t'?` (틴트 ${fmtN(i.pct)}%)`:` (비율 ${i.sub})`)));L.push(`염모제 합 ${fmtG(r.dye)}g / 볼 전체 ${fmtG(r.bowl)}g`);
-    const txt=L.join('\n'),msg=$('#setMsg'),ta=$('#copyTx');const fall=()=>{ta.hidden=false;ta.value=txt;ta.select();msg.textContent='복사가 막혀 있어요. 아래 글을 길게 눌러 복사해 주세요.'};
+  if(d.copy){const r=calc();if(r.err){setSheet('담긴 컬러가 없어요.');return}
+    const txt=recipeText(r),msg=$('#setMsg'),ta=$('#copyTx');const fall=()=>{ta.hidden=false;ta.value=txt;ta.select();msg.textContent='복사가 막혀 있어요. 아래 글을 길게 눌러 복사해 주세요.'};
     try{navigator.clipboard.writeText(txt).then(()=>{msg.textContent='복사했어요. 카톡에 붙여 넣으면 돼요.'},fall)}catch(err){fall()}return}
   if(d.wprev){wIdx=Math.max(0,wIdx-1);weigh();return}
   if(d.wnext){const n=calc().items.length;if(wIdx>=n-1){closeLayer();return}wIdx++;weigh();return}
 });
+document.addEventListener('change',e=>{const el=e.target;if(!el.classList.contains('lenIn'))return;const v=+el.value;if(v>0&&v<1000){S.lens[+el.dataset.li]=v;update()}else el.value=fmtN(S.lens[+el.dataset.li])});
 document.addEventListener('input',e=>{if(e.target.id!=='nmIn')return;const o=itemOf(act);if(o){o.name=e.target.value;persist();const r=calc();const tl=$('#tl');const idx=r.items.findIndex(i=>i.f===act);if(idx>=0&&tl.children[idx])tl.children[idx].innerHTML=`<b>${esc(r.items[idx].sub)}</b>${esc(r.items[idx].name)}`;$('#ledLab').textContent=labelF(act)}});
 document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;if(e.key==='Escape'&&$('#layer').innerHTML){closeLayer();return}
   const m={Backspace:'B',Enter:'=',Escape:'=',Delete:'C','+':'+','-':'-','.':'.'};const k=/^\d$/.test(e.key)?e.key:m[e.key];if(!k||$('#layer').innerHTML)return;if(!act&&!/^\d$/.test(k))return;e.preventDefault();key(k);
   const b=document.querySelector(`.k[data-k="${k}"]`);if(b){b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),110)}});
-render();
+/* ---------- voice ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition,PH=$('#sayIn').placeholder;let rec=null;
+if(!SR){$('#micBtn').hidden=true;$('.say .field').classList.add('nomic')}
+function listen(){if(rec){rec.stop();return}
+  const inp=$('#sayIn'),mb=$('#micBtn');let said='';
+  try{rec=new SR()}catch(e){toast('이 브라우저는 음성 입력을 지원하지 않아요. 키보드 마이크를 써 주세요.',false);return}
+  rec.lang='ko-KR';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+  rec.onresult=e=>{let x='';for(const r of e.results)x+=r[0].transcript;inp.value=x;said=x};
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')toast('마이크 사용을 허용해 주세요. 주소창 옆 설정에서 바꿀 수 있어요.',false);else if(e.error==='no-speech')toast('말소리가 안 들렸어요. 마이크를 다시 눌러 말해 보세요.',false)};
+  rec.onend=()=>{rec=null;mb.classList.remove('rec');mb.setAttribute('aria-label','음성으로 말하기');inp.placeholder=PH;if(said.trim())applySay(said.trim())};
+  mb.classList.add('rec');mb.setAttribute('aria-label','듣기 멈추기');inp.placeholder='듣고 있어요. 레시피를 말해 보세요';
+  try{rec.start()}catch(e){rec=null;mb.classList.remove('rec');inp.placeholder=PH}}
+
+/* ---------- typing on phones: give the tubes the room ---------- */
+const coarse=matchMedia('(pointer:coarse)').matches;
+$('#sayIn').addEventListener('focus',()=>{if(coarse)document.body.classList.add('typing')});
+$('#sayIn').addEventListener('blur',()=>document.body.classList.remove('typing'));
+
+/* ---------- share by link ---------- */
+const b64e=x=>btoa(unescape(encodeURIComponent(x))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=x=>decodeURIComponent(escape(atob(x.replace(/-/g,'+').replace(/_/g,'/'))));
+function recipeText(r){const L=['[염색 레시피]'];r.items.forEach(i=>L.push(i.kind==='d'?`산화제 ${S.devPct}% (1:${fmtN(S.dev)}) ${fmtG(i.g)}g`:`${i.name} ${fmtG(i.g)}g`+(i.kind==='t'?` (틴트 ${fmtN(i.pct)}%)`:` (비율 ${i.sub})`)));L.push(`염모제 합 ${fmtG(r.dye)}g / 볼 전체 ${fmtG(r.bowl)}g`);return L.join('\n')}
+function shareLink(){const r=calc();if(r.err){setSheet('담긴 컬러가 없어요.');return}
+  const o={b:S.base,a:S.amount,c:S.colors.map(c=>[c.name,c.hue,c.parts]),t:S.tints.map(c=>[c.name,c.hue,c.pct]),tb:S.tintBasis,d:S.dev,p:S.devPct};
+  const url=location.origin+location.pathname+'#r='+b64e(JSON.stringify(o)),txt=recipeText(r),msg=$('#setMsg'),ta=$('#copyTx');
+  const fall=()=>{ta.hidden=false;ta.value=url;ta.select();msg.textContent='아래 링크를 길게 눌러 복사해 주세요.'};
+  if(navigator.share){navigator.share({title:'염색 레시피',text:txt,url}).then(()=>{msg.textContent='보냈어요.'},err=>{if(err&&err.name!=='AbortError')fall()});return}
+  try{navigator.clipboard.writeText(url).then(()=>{msg.textContent='링크를 복사했어요. 카톡에 붙여 넣으면 같은 레시피가 열려요.'},fall)}catch(err){fall()}}
+function openShared(){const m=location.hash.match(/^#r=([A-Za-z0-9_-]+)$/);if(!m)return;
+  try{const o=JSON.parse(b64d(m[1]));undoS=JSON.parse(JSON.stringify(S));
+    S=fix({...S,base:['main','color','dye','bowl'].includes(o.b)?o.b:'color',amount:+o.a||0,tintBasis:o.tb==='dye'?'dye':'color',dev:+o.d||1,devPct:+o.p||6,
+      colors:(o.c||[]).map(x=>({name:String(x[0]||'').slice(0,16),hue:HUES.some(h=>h.k===x[1])?x[1]:'brown',parts:+x[2]||1})),
+      tints:(o.t||[]).map(x=>({name:String(x[0]||'').slice(0,16),hue:HUES.some(h=>h.k===x[1])?x[1]:'violet',pct:+x[2]||10}))});
+    persist();toast('보내 준 레시피를 열었어요',true)}catch(e){toast('레시피 링크를 읽지 못했어요.',false)}
+  history.replaceState(null,'',location.pathname)}
+
+render();openShared();addEventListener('hashchange',openShared);
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
 </body>
