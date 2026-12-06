@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>염색 계산기 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday salon tool, shown as a design proposal
+   IDEA three phones on a grid-paper desk, like printed screen comps pinned for review
+   PICTURE the phones themselves: one-screen calculator with the level chart strip, chart opened, weighing mode
+   COLOUR grid-paper grey, slate phone screens' stage, LED red, warm wood, level colours from the salon chart
+   TYPE IBM Plex Sans KR, drawn 7-segment digits
+   LAYOUT laptop: three phones in a row with captions under each; phone: stacked one after another */
+:root{color-scheme:light dark;--bg:light-dark(#e7eaed,#0d0f11);--grid:light-dark(rgba(20,30,40,.06),rgba(255,255,255,.035));--ink:light-dark(#14171a,#eceef0);--mute:light-dark(#59616a,#9aa3ab);--led:#e5262b;--wood:#d6a466;--wood2:#a8763f;--scr:#f4f5f6;--sink:#15181b;--smute:#5f676f;--sline:#dde1e5}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:28px 28px;color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(14px,3vw)}
+.hd{padding-top:clamp(22px,3vw,40px);padding-bottom:8px}
+h1{font-size:clamp(32px,4.4vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.sub{color:var(--mute);margin:10px 0 0;max-width:66ch}
+.phones{display:flex;flex-wrap:wrap;justify-content:center;gap:28px 26px;padding:26px 0 48px}
+.item{width:328px}
+.ph{width:328px;height:700px;border-radius:46px;background:#16181b;padding:8px;box-shadow:0 0 0 2px #3a3e43 inset,0 30px 60px rgba(0,0,0,.28)}
+.scr{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:var(--scr);color:var(--sink);font-size:14px;line-height:1.3;display:flex;flex-direction:column}
+.sb{height:30px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:4px 26px 0;font-size:13px;font-weight:600}
+.sb i{width:64px;height:20px;border-radius:12px;background:#000;position:absolute;left:50%;top:7px;transform:translateX(-50%)}
+.ab{height:40px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+.ab b{font-size:17px}
+.gear{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#e4e7ea}
+.cap h2{font-size:19px;margin:14px 4px 4px}
+.cap p{margin:0 4px;color:var(--mute);font-size:15px}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:10px;background:var(--led);color:#fff;font-weight:600;vertical-align:2px;margin-left:6px}
+/* screen A */
+.top{display:grid;grid-template-columns:58px minmax(0,1fr);gap:8px;padding:0 10px;height:262px;flex:none}
+.chart{background:#141518;border-radius:8px;padding:6px 0 6px 4px;display:flex;flex-direction:column;justify-content:space-between;position:relative}
+.lv{display:flex;align-items:center;height:11.6px;position:relative}
+.lv span{width:17px;text-align:right;color:#c9ccd0;font-size:9.5px;font-variant-numeric:tabular-nums;padding-right:3px}
+.tuft{flex:1;height:9px;border-radius:0 5px 5px 0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px),linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 80%,#fff))}
+.lv.cur .tuft{outline:2px solid var(--led);outline-offset:1px}
+.lv.tgt .tuft{outline:2px dashed #fff;outline-offset:1px}
+.stage{border-radius:12px;background:radial-gradient(ellipse at 50% 0%,#46505a,#1a1e23 70%);color:#eef1f3;position:relative;padding:8px 6px 0}
+.tubes,.tl{display:flex;justify-content:center;gap:8px}
+.tubes{height:150px;align-items:flex-end;margin-top:22px;position:relative;z-index:1}
+.tube{width:30px;height:138px;border:2px solid rgba(255,255,255,.42);border-top:0;border-radius:3px 3px 15px 15px;position:relative;overflow:hidden;background:linear-gradient(90deg,rgba(255,255,255,.16),transparent 40%,rgba(255,255,255,.12))}
+.tube::before{content:"";position:absolute;left:-2px;right:-2px;top:0;height:6px;border:2px solid rgba(255,255,255,.6);border-radius:50%;z-index:3}
+.tube.sel{border-color:#ff6b6b;box-shadow:0 0 0 2px rgba(229,38,43,.45)}
+.tube.add{border-style:dashed;display:grid;place-items:center;color:rgba(255,255,255,.7);font-size:20px}
+.liq{position:absolute;left:0;right:0;bottom:0;border-radius:0 0 13px 13px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 78%,#000),var(--c) 40%,color-mix(in srgb,var(--c) 80%,#fff) 75%)}
+.g{position:absolute;top:8px;left:0;right:0;display:flex;justify-content:center;gap:8px}
+.g b{width:30px;text-align:center;font-size:13px;white-space:nowrap}
+.bar{position:absolute;left:4px;right:4px;top:66px;height:16px;border-radius:4px;z-index:2;background:linear-gradient(#e3b679,var(--wood) 55%,var(--wood2))}
+.base{height:12px;border-radius:4px;background:linear-gradient(#e0b274,var(--wood) 40%,#8f6232);margin:-2px -2px 0;position:relative;z-index:2}
+.tl{padding:6px 0 4px}
+.tl div{width:30px;text-align:center;font-size:11px;line-height:1.25;color:#c7cdd3;white-space:nowrap}
+.tl div b{display:block;color:#fff;font-size:12px}
+.info{display:flex;align-items:center;gap:8px;padding:8px 12px 0;height:42px;flex:none;font-size:13px}
+.info .sw{width:26px;height:26px;border-radius:6px;border:1px solid rgba(0,0,0,.15)}
+.info em{font-style:normal;color:var(--smute)}
+.rb{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:2px;padding:6px 12px 0;height:38px;flex:none}
+.rb i{width:26px;height:26px;margin:auto;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 55%,#fff),var(--c) 55%,color-mix(in srgb,var(--c) 75%,#000));box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.rb i.on{outline:2px solid var(--sink);outline-offset:2px}
+.calc{margin:6px 8px 8px;flex:1;border-radius:20px 20px 30px 30px;padding:9px 10px 10px;background:linear-gradient(170deg,#e4e6e8,#c3c7cb 45%,#a9aeb3);box-shadow:0 1px 0 #fff inset,0 -3px 0 rgba(0,0,0,.2) inset;display:flex;flex-direction:column}
+.led{background:#0c0405;border:4px solid #474b50;border-radius:7px;padding:4px 8px 3px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+.led .lab{font-size:11px;color:#ff8383;white-space:nowrap}
+.led svg{display:block;width:100%;height:auto}
+.led .on{fill:#ff2f2f;filter:drop-shadow(0 0 2px rgba(255,40,40,.8))}
+.led .off{fill:#2a0b0c}
+.dot{width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.5)}
+.sum{font-size:12px;color:#2d3135;text-align:center;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px;flex:1}
+.k{border-radius:8px;display:grid;place-items:center;font-size:16px;font-weight:600;color:#fff;background:linear-gradient(#45494e,#1c1e21);box-shadow:0 3px 0 #0a0b0c}
+.k.gr{background:linear-gradient(#b3b7bc,#8d9197);color:#17191b;box-shadow:0 3px 0 #5d6166}
+.k.r{background:linear-gradient(#ea4045,#b5171c);box-shadow:0 3px 0 #6a0b0e}
+.k.tall{grid-row:span 2;font-size:14px}
+/* screen B */
+.sheet{position:absolute;inset:70px 0 0;background:#fff;border-radius:24px 24px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.25);padding:10px 14px 14px;display:flex;flex-direction:column}
+.dim{position:absolute;inset:0;background:rgba(10,12,14,.45)}
+.grab{width:40px;height:5px;border-radius:3px;background:#cfd4d8;margin:0 auto 10px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs span{padding:4px 12px;border-radius:14px;border:1px solid var(--sline);font-size:13px}
+.tabs span.on{background:var(--sink);color:#fff;border-color:var(--sink)}
+.bgrid{display:grid;grid-template-columns:122px minmax(0,1fr);gap:12px;flex:1}
+.big{background:#141518;border-radius:10px;padding:8px 0 8px 6px;display:flex;flex-direction:column;justify-content:space-between}
+.big .lv{height:21px}
+.big .lv span{width:22px;font-size:13px}
+.big .tuft{height:15px}
+.big .lv em{position:absolute;right:-4px;font-style:normal;font-size:11px;font-weight:700;padding:0 5px;border-radius:8px;background:var(--led);color:#fff}
+.big .lv.tgt em{background:#fff;color:#141518}
+.side{display:flex;flex-direction:column;gap:10px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pair div{border-radius:10px;background:#f1f3f5;padding:6px 8px}
+.pair span{display:block;font-size:12px;color:var(--smute)}
+.pair b{font-size:28px;line-height:1.1}
+.diff{border-radius:10px;background:var(--led);color:#fff;padding:8px 10px;font-weight:700;font-size:15px}
+.rule{border:1px solid var(--sline);border-radius:10px;padding:8px 10px;font-size:13px}
+.rule b{display:block;margin-bottom:4px}
+.rule div{display:flex;justify-content:space-between;padding:2px 0}
+.rule div.on{font-weight:700;color:var(--led)}
+.rule small{display:block;color:var(--smute);font-size:11px;margin-top:4px}
+.swp{display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:center;font-size:12px;color:var(--smute)}
+.swp i{display:block;height:54px;border-radius:8px;margin-bottom:3px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.14) 0 1px,transparent 1px 3px),linear-gradient(180deg,color-mix(in srgb,var(--c) 85%,#fff),var(--c))}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.btns span{border-radius:10px;padding:9px 0;text-align:center;font-weight:600;font-size:13px;background:#eceff1}
+.btns span.p{background:var(--sink);color:#fff}
+/* screen C */
+.wm{flex:1;display:flex;flex-direction:column;padding:4px 16px 16px}
+.prog{display:flex;gap:6px;margin:4px 0 12px}
+.prog i{flex:1;height:6px;border-radius:3px;background:#dde1e5}
+.prog i.d{background:var(--sink)}
+.prog i.c{background:var(--led)}
+.step{font-size:13px;color:var(--smute)}
+.hero{display:grid;grid-template-columns:70px minmax(0,1fr);gap:14px;align-items:center;margin:8px 0 10px}
+.hero .tube{width:54px;height:170px;border-color:#b8c0c7;background:linear-gradient(90deg,rgba(0,0,0,.04),transparent 40%,rgba(0,0,0,.05))}
+.hero .tube::before{border-color:#b8c0c7}
+.hero h3{margin:0;font-size:22px}
+.hero .amt{font-size:64px;font-weight:700;line-height:1;letter-spacing:-.03em}
+.scale{border-radius:14px;background:#141518;color:#fff;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+.scale span{font-size:13px;color:#ff9a9a}
+.scale svg{width:150px;height:auto;display:block}
+.list{margin:12px 0 0;padding:0;list-style:none;flex:1}
+.list li{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--sline);font-size:14px;font-variant-numeric:tabular-nums}
+.list li i{width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.15)}
+.list li.done{color:var(--smute)}
+.list li.now{font-weight:700}
+.list li small{color:var(--smute);font-size:12px}
+.nav{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.nav span{border-radius:14px;padding:14px 0;text-align:center;font-weight:700;background:#e4e7ea}
+.nav span.p{background:var(--led);color:#fff}
+.notes{padding-bottom:48px}
+.notes p{color:var(--mute);margin:0;font-size:15px;max-width:80ch}
+@media(max-width:400px){.phones{gap:22px}}
+</style>
+</head>
+<body>
+<header class="wrap hd">
+  <h1>염색 계산기 한 화면 시안</h1>
+  <p class="sub">스크롤 없이 한 화면에서 끝내는 구성이에요. 왼쪽에 매장 레벨 차트(1~20)를 세로로 붙이고, 시험관을 입력 칸 겸 결과표로 씁니다. 숫자와 색은 예시예요 (메인·서브 1:1, 틴트 10%, 산화제 1:2).</p>
+</header>
+
+<main class="wrap phones">
+  <div class="item">
+    <div class="ph"><div class="scr">
+      <div class="sb"><span>9:41</span><i></i><span>100%</span></div>
+      <div class="ab"><b>염색 비율 계산기</b><span class="gear" aria-label="설정"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#14171a" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></span></div>
+      <div class="top">
+        <div class="chart" id="stripA"></div>
+        <div class="stage">
+          <div class="g" id="gA"></div>
+          <div class="bar"></div>
+          <div class="tubes" id="tubesA"></div>
+          <div class="base"></div>
+          <div class="tl" id="tlA"></div>
+        </div>
+      </div>
+      <div class="info"><span class="sw" id="bA"></span><em>9</em><span>→</span><span class="sw" id="aA"></span><em>목표 12</em><span class="tag" style="margin-left:auto">+3레벨 · 9%</span></div>
+      <div class="rb" id="rbA"></div>
+      <div class="calc">
+        <div class="led"><div><div class="lab">서브 비율 (선택됨)</div><div id="ledA"></div></div><span class="dot" id="dotA"></span></div>
+        <div class="sum">40 + 40 + 8 = 88g · 산화제 176g · 볼 264g</div>
+        <div class="keys" id="keysA"></div>
+      </div>
+    </div></div>
+    <div class="cap"><h2>1. 메인 화면</h2><p>왼쪽 띠가 레벨 차트예요. 빨간 테두리가 현재 9, 점선이 목표 12. 시험관을 누르면 그 칸이 선택되고(지금은 서브), 계산기와 무지개 색으로 바로 바꿉니다. 결과는 시험관 위 g와 LED에 모여요.</p></div>
+  </div>
+
+  <div class="item">
+    <div class="ph"><div class="scr">
+      <div class="sb"><span>9:41</span><i></i><span>100%</span></div>
+      <div class="ab"><b>염색 비율 계산기</b><span class="gear"></span></div>
+      <div class="dim"></div>
+      <div class="sheet">
+        <div class="grab"></div>
+        <div class="tabs"><span class="on">적색계 멜라닌</span><span>다른 차트 +</span></div>
+        <div class="bgrid">
+          <div class="big" id="stripB"></div>
+          <div class="side">
+            <div class="pair"><div><span>현재</span><b>9</b></div><div><span>목표</span><b>12</b></div></div>
+            <div class="diff">3레벨 올려야 해요</div>
+            <div class="rule"><b>우리 매장 산화제 기준</b><div><span>0~2레벨</span><span>6%</span></div><div class="on"><span>3~4레벨</span><span>9%</span></div><div><span>5레벨 이상</span><span>12%</span></div><small>예시 규칙이에요. 원장님이 직접 정해 둡니다.</small></div>
+            <div class="swp"><div><i id="bB"></i>베이스 9</div><div><i id="aB"></i>이 레시피 느낌</div></div>
+            <div class="btns"><span>현재로 지정</span><span class="p">목표로 지정</span></div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <div class="cap"><h2>2. 레벨 차트 펼치기</h2><p>띠를 누르면 차트가 크게 올라와요. 다발을 눌러 현재와 목표를 고르면 레벨 차이와 매장 기준 산화제 %가 바로 보이고, 고른 레벨 위에 레시피 색을 얹어 보여줍니다.</p></div>
+  </div>
+
+  <div class="item">
+    <div class="ph"><div class="scr">
+      <div class="sb"><span>9:41</span><i></i><span>100%</span></div>
+      <div class="ab"><b>계량 모드</b><span class="gear"><svg width="16" height="16" viewBox="0 0 24 24" stroke="#14171a" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></span></div>
+      <div class="wm">
+        <div class="prog"><i class="d"></i><i class="c"></i><i></i><i></i></div>
+        <div class="step">2 / 4 단계</div>
+        <div class="hero">
+          <div class="tube" style="margin:auto"><div class="liq" style="--c:#8a9096;height:62%"></div></div>
+          <div><h3>서브 · 애쉬</h3><div class="amt">40g</div></div>
+        </div>
+        <div class="scale"><div><span>저울이 이 숫자가 되면 멈춰요</span><div style="font-size:13px;color:#c9ced3;margin-top:2px">0으로 맞췄다면 40g만 넣기</div></div><div id="ledC"></div></div>
+        <ul class="list" id="listC"></ul>
+        <div class="nav"><span>이전</span><span class="p">다음 단계</span></div>
+      </div>
+    </div></div>
+    <div class="cap"><h2>3. 계량 모드</h2><p>레시피를 다 만들고 '계량 시작'을 누르면 한 단계씩 크게 보여줘요. 장갑 낀 손으로 볼을 보면서도 큰 버튼만 누르면 되고, 저울 누적 숫자를 LED로 따로 보여줍니다.</p></div>
+  </div>
+</main>
+
+<section class="wrap notes">
+  <p>톱니바퀴 안에는 자주 안 바꾸는 설정만 둬요: 기준(메인 컬러, 컬러 합, 볼 전체), 틴트 % 기준, 저울 단위, 산화제 농도, 레시피 저장. 레벨 색은 보내주신 오르디브 차트 사진을 보고 맞춘 근사치라, 실제 화면에서는 사진에서 다시 뽑아 맞춥니다.</p>
+</section>
+
+<script>
+{
+const LV=['#16171c','#1d1c20','#231f21','#2a2224','#2f2526','#362a28','#3e2e29','#47332b','#533b2e','#614532','#6f5037','#7d5c3d','#8d6b45','#a07c4e','#b38f5c','#c4a26b','#d2b47c','#dfc792','#e9dab0','#f1ead3'];
+const RB=['#d42a2f','#ee7a1c','#f4c81a','#2f9b4e','#1f6fd0','#2b3990','#7b3aa6','#7a4a2a','#8a9096'];
+const IT=[{n:'메인',r:'1',c:'#7a4a2a',g:40},{n:'서브',r:'1',c:'#8a9096',g:40,sel:1},{n:'틴트',r:'10%',c:'#7b3aa6',g:8},{n:'산화제',r:'1:2',c:'#f1ece1',g:176}];
+const $=s=>document.querySelector(s);
+const lin=x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4};
+const gam=v=>{v=Math.min(1,Math.max(0,v));return Math.round(255*(v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055))};
+const toL=h=>[1,3,5].map(i=>lin(parseInt(h.slice(i,i+2),16)));
+const toH=a=>'#'+a.map(v=>gam(v).toString(16).padStart(2,'0')).join('');
+const ks=r=>{r=Math.max(r,.002);return (1-r)**2/(2*r)};
+const unks=k=>1+k-Math.sqrt(k*k+2*k);
+const mix=l=>{const W=l.reduce((a,x)=>a+x.w,0),o=[0,0,0];l.forEach(x=>{const L=toL(x.c);for(let i=0;i<3;i++)o[i]+=x.w/W*ks(L[i])});return toH(o.map(unks))};
+const onBase=(b,m)=>{const B=toL(b),M=toL(m);return toH(B.map((v,i)=>Math.min(1,v*1.25*(M[i]*.72+.28))))};
+const M=mix(IT.slice(0,3).map(i=>({c:i.c,w:i.g}))),cur=9,tgt=12,after=onBase(LV[cur-1],M);
+
+const strip=(big)=>LV.map((c,i)=>i+1).reverse().map(n=>`<div class="lv${n===cur?' cur':''}${n===tgt?' tgt':''}"><span>${n}</span><div class="tuft" style="--c:${LV[n-1]}"></div>${big&&n===cur?'<em>현재</em>':''}${big&&n===tgt?'<em>목표</em>':''}</div>`).join('');
+$('#stripA').innerHTML=strip(0);$('#stripB').innerHTML=strip(1);
+const mx=Math.max(...IT.map(i=>i.g));
+$('#tubesA').innerHTML=IT.map(i=>`<div class="tube${i.sel?' sel':''}"><div class="liq" style="--c:${i.c};height:${Math.max(5,i.g/mx*58)}%"></div></div>`).join('')+'<div class="tube add">+</div>';
+$('#gA').innerHTML=IT.map(i=>`<b>${i.g}g</b>`).join('')+'<b></b>';
+$('#tlA').innerHTML=IT.map(i=>`<div><b>${i.r}</b>${i.n}</div>`).join('')+'<div>추가</div>';
+$('#rbA').innerHTML=RB.map((c,i)=>`<i style="--c:${c}" class="${i===8?'on':''}"></i>`).join('');
+for(const [b,a] of [['#bA','#aA']]){$(b).style.background=LV[cur-1];$(a).style.background=after}
+$('#bB').style.setProperty('--c',LV[cur-1]);$('#aB').style.setProperty('--c',after);$('#dotA').style.background=M;
+const K=[['C','gr'],['←','gr'],['−','gr'],['+','gr'],['7'],['8'],['9'],['다음','gr tall'],['4'],['5'],['6'],['1'],['2'],['3'],['=','gr tall'],['0','r'],['00'],['.']];
+$('#keysA').innerHTML=K.map(([t,c])=>`<span class="k ${c||''}">${t}</span>`).join('');
+let cum=0;$('#listC').innerHTML=IT.map((i,n)=>{cum+=i.g;return `<li class="${n<1?'done':n===1?'now':''}"><i style="background:${i.c}"></i><span>${n<1?'✓ ':''}${i.n} <small>${i.r}</small></span><span>${i.g}g</span><small>${cum}g</small></li>`}).join('');
+/* 7-seg */
+const T=5,hz=(x1,x2,y)=>`${x1},${y} ${x1+T/2},${y-T/2} ${x2-T/2},${y-T/2} ${x2},${y} ${x2-T/2},${y+T/2} ${x1+T/2},${y+T/2}`;
+const vt=(x,y1,y2)=>`${x},${y1} ${x+T/2},${y1+T/2} ${x+T/2},${y2-T/2} ${x},${y2} ${x-T/2},${y2-T/2} ${x-T/2},${y1+T/2}`;
+const SEG={a:hz(5,27,4),b:vt(28,5,27),c:vt(28,29,51),d:hz(5,27,52),e:vt(4,29,51),f:vt(4,5,27),g:hz(5,27,28)};
+const MAP={'0':'abcdef','1':'bc','2':'abged','3':'abgcd','4':'fgbc','5':'afgcd','6':'afgedc','7':'abc','8':'abcdefg','9':'abcdfg',' ':''};
+const led=(s,n)=>{const c=s.padStart(n,' ').slice(-n).split('');return `<svg viewBox="-4 0 ${n*38+4} 58" aria-hidden="true">`+c.map((ch,i)=>`<g transform="translate(${i*38+6} 1) skewX(-7)">`+Object.keys(SEG).map(k=>`<polygon class="${MAP[ch].includes(k)?'on':'off'}" points="${SEG[k]}"/>`).join('')+'</g>').join('')+'</svg>'};
+$('#ledA').innerHTML=`<div class="led" style="border:0;padding:0;display:block">${led('1',7)}</div>`;
+$('#ledC').innerHTML=`<div class="led" style="border:0;padding:0;display:block;background:none">${led('80',4)}</div>`;
+}
+</script>
+</body>
+</html>
