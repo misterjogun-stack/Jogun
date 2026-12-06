@@ -2,204 +2,186 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b10">
 <title>염색 비율 계산기</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE everyday salon tool, quick and exact, used with gloves on
-   IDEA a lab bench: level chart, glass test tubes in a wooden rack, a desk calculator with red LED
-   PICTURE tubes filled to true relative grams beside the salon's 1-20 level chart
-   COLOUR light working surface, slate stage, LED red accent, warm wood, level colours from the salon chart
-   TYPE IBM Plex Sans KR, hand-drawn 7-segment digits
-   LAYOUT one screen, no scroll: sentence box, chart strip + tubes, base/level line, rainbow, calculator */
-:root{color-scheme:light dark;--bg:light-dark(#e7eaed,#0b0d0f);--grid:light-dark(rgba(20,30,40,.06),rgba(255,255,255,.035));--app:light-dark(#f4f5f6,#141619);--ink:light-dark(#14171a,#eceef0);--mute:light-dark(#5b636b,#9aa3ab);--line:light-dark(#d9dde1,#2c3136);--field:light-dark(#fff,#1d2024);--led:#e5262b;--wood:#d6a466;--wood2:#a8763f}
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
+/* VOICE everyday salon tool, quick and exact, dressed like a premium lab product
+   IDEA a dark lab bench at night: frosted glass panels, glass test tubes in a chrome rack, a glass calculator
+   PICTURE tubes filled to true relative grams, glowing in their colours
+   COLOUR graphite ground, frosted white glass, chrome, violet glow #9b6bff as the one accent
+   TYPE Noto Serif KR title, IBM Plex Sans KR for everything else, drawn 7-segment digits
+   LAYOUT one screen, no scroll: sentence box, tube stage, amount and developer chips, calculator */
+:root{color-scheme:dark;--bg:#08080c;--ink:#f1eff6;--mute:#aaa6b8;--vio:#9b6bff;--edge:rgba(255,255,255,.2)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
-body{background:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:28px 28px;color:var(--ink);font:16px/1.4 "IBM Plex Sans KR",system-ui,sans-serif;overflow:hidden}
+body{background:radial-gradient(120% 70% at 70% 0%,#2a2833 0%,#131219 45%,#08080c 100%);color:var(--ink);font:16px/1.4 "IBM Plex Sans KR",system-ui,sans-serif;overflow:hidden;word-break:keep-all}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-button:focus-visible,input:focus-visible{outline:3px solid color-mix(in srgb,var(--led) 60%,transparent);outline-offset:2px}
-.app{position:relative;margin:0 auto;max-width:460px;height:100%;display:flex;flex-direction:column;background:var(--app);overflow:hidden;padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(min-width:520px){.app{box-shadow:0 0 0 1px var(--line),0 20px 60px rgba(0,0,0,.18)}}
-.ab{flex:none;height:48px;display:flex;align-items:center;gap:8px;padding:0 12px}
-.ab h1{font-size:19px;margin:0;margin-right:auto;letter-spacing:-.01em}
-.pill{border:0;border-radius:18px;min-height:36px;padding:0 14px;background:var(--led);color:#fff;font-weight:700;font-size:14px}
-.icon{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--field);display:grid;place-items:center;padding:0}
-.icon svg{stroke:currentColor}
-.say{flex:none;display:flex;gap:6px;padding:0 12px 8px}
-.say input{flex:1;height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--field);padding:0 12px;font:inherit;font-size:16px;color:inherit}
-.say input::placeholder{color:var(--mute);font-size:14px}
-.say .go{border:0;border-radius:12px;padding:0 14px;background:var(--ink);color:var(--app);font-weight:700;min-width:56px}
-.say .q{width:44px;border-radius:12px;border:1px solid var(--line);background:var(--field);font-weight:700}
-.top{flex:1;min-height:0;display:grid;grid-template-columns:54px minmax(0,1fr);gap:8px;padding:0 10px}
-.strip{border:0;padding:6px 0 6px 4px;border-radius:9px;background:#141518;display:flex;flex-direction:column;justify-content:space-between;min-height:0}
-.lv{flex:1;display:flex;align-items:center;min-height:0;max-height:22px}
-.lv span{width:17px;text-align:right;color:#c9ccd0;font-size:9.5px;padding-right:3px;font-variant-numeric:tabular-nums}
-.tuft{flex:1;height:72%;max-height:13px;border-radius:0 5px 5px 0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px),linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 80%,#fff))}
-.lv.cur .tuft{outline:2px solid var(--led);outline-offset:1px}
-.lv.tgt .tuft{outline:2px dashed #fff;outline-offset:1px}
-.stage{position:relative;border-radius:14px;background:radial-gradient(ellipse at 50% 0%,#46505a,#1a1e23 70%);color:#eef1f3;display:flex;flex-direction:column;padding:8px 6px 6px;min-height:0;overflow:hidden}
-.cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,46px));justify-content:center;gap:2px}
-.gs b{text-align:center;font-size:13px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.tarea{flex:1;position:relative;min-height:0;margin-top:4px}
-.tarea .cols{position:absolute;inset:0;align-items:end}
-.bar{position:absolute;left:0;right:0;top:15%;height:clamp(10px,7%,16px);border-radius:4px;z-index:2;background:linear-gradient(#e3b679,var(--wood) 55%,var(--wood2));box-shadow:0 4px 8px rgba(0,0,0,.35);pointer-events:none}
-.tube{justify-self:center;width:min(30px,90%);height:94%;border:2px solid rgba(255,255,255,.42);border-top:0;border-radius:3px 3px 15px 15px;position:relative;overflow:hidden;padding:0;background:linear-gradient(90deg,rgba(255,255,255,.16),transparent 40%,rgba(255,255,255,.12))}
-.tube::before{content:"";position:absolute;left:-2px;right:-2px;top:0;height:6px;border:2px solid rgba(255,255,255,.6);border-radius:50%;z-index:3}
-.tube.on{border-color:#ff6b6b;box-shadow:0 0 0 3px rgba(229,38,43,.5)}
-.tube.add{border-style:dashed;color:rgba(255,255,255,.75);font-size:20px;display:grid;place-items:center}
-.liq{position:absolute;left:0;right:0;bottom:0;border-radius:0 0 13px 13px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 78%,#000),var(--c) 40%,color-mix(in srgb,var(--c) 80%,#fff) 75%);transition:height .5s cubic-bezier(.3,1.3,.5,1)}
-.liq::before{content:"";position:absolute;left:0;right:0;top:-3px;height:6px;border-radius:50%;background:color-mix(in srgb,var(--c) 60%,#fff)}
-.base{height:11px;border-radius:4px;background:linear-gradient(#e0b274,var(--wood) 40%,#8f6232);margin:-2px -2px 0;position:relative;z-index:2;flex:none}
-.tl{padding-top:5px}
-.tl div{text-align:center;font-size:11px;line-height:1.25;color:#c7cdd3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tl div b{display:block;color:#fff;font-size:12px}
-.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:14px;color:#c9d0d6;padding:16px;z-index:3}
+button:focus-visible,input:focus-visible{outline:2px solid #c9b3ff;outline-offset:2px}
 [hidden]{display:none!important}
-.say{position:relative}
-.toast{position:absolute;left:12px;right:12px;top:0;height:44px;z-index:4;background:var(--ink);color:var(--app);border-radius:12px;padding:0 6px 0 12px;font-size:14px;display:flex;gap:6px;align-items:center}
+.decor{position:fixed;inset:0;pointer-events:none;display:none}
+.decor svg{position:absolute;filter:blur(1.5px);opacity:.9}
+@media(min-width:900px){.decor{display:block}}
+.app{position:relative;margin:0 auto;max-width:460px;height:100%;display:flex;flex-direction:column;gap:8px;padding:0 0 calc(8px + env(safe-area-inset-bottom,0px));overflow:hidden;background:linear-gradient(170deg,rgba(52,50,64,.6),rgba(18,17,25,.9) 40%,rgba(10,10,15,.96))}
+.app::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.08) 0%,transparent 30%);pointer-events:none}
+@media(min-width:520px){.app{box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 30px 80px rgba(0,0,0,.6)}}
+.gl{border:1px solid var(--edge);background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.03));box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.go{background:linear-gradient(90deg,#241a36,#4a2c8a);border:1px solid rgba(167,123,255,.75);box-shadow:0 0 16px rgba(155,107,255,.4),inset 0 1px 0 rgba(255,255,255,.25);color:#fff}
+.ab{flex:none;height:52px;display:flex;align-items:center;gap:8px;padding:0 14px;position:relative}
+.ab h1{font-family:"Noto Serif KR",serif;font-size:20px;margin:0;margin-right:auto;letter-spacing:-.01em;background:linear-gradient(180deg,#fff,#c9c6d3);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pill{border-radius:20px;min-height:38px;padding:0 15px;font-size:14px;font-weight:600}
+.pill.off{color:#8d899b}
+.icon{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;padding:0}
+.say{flex:none;display:flex;gap:6px;padding:0 14px;position:relative}
+.say label{flex:1;display:flex;align-items:center;gap:8px;height:44px;border-radius:22px;padding:0 6px 0 14px}
+.say label svg{flex:none;stroke:#cbbcff}
+.say input{flex:1;height:100%;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;padding:0;outline:none}
+.say input::placeholder{color:#8f8b9e;font-size:14px}
+.say .ap{border-radius:22px;padding:0 16px;font-weight:700;min-width:58px}
+.say .q{width:44px;border-radius:22px;font-weight:700}
+.toast{position:absolute;left:14px;right:14px;top:0;height:44px;z-index:4;border-radius:22px;padding:0 6px 0 14px;font-size:13.5px;display:flex;gap:6px;align-items:center;background:linear-gradient(145deg,#2c2440,#191524);border:1px solid rgba(167,123,255,.55)}
 .toast span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.toast button{border:0;background:var(--led);color:#fff;border-radius:8px;min-height:34px;padding:0 10px;font-size:13px;white-space:nowrap}
-.toast .x2{background:none;color:inherit;padding:0 4px;font-size:18px}
-.info{flex:none;display:flex;gap:6px;padding:8px 12px 0}
-.info button{min-height:40px;border-radius:12px;border:1.5px solid var(--line);background:var(--field);padding:0 10px;font-size:14px;white-space:nowrap;display:flex;align-items:center;gap:6px}
-.info .fld b{font-size:17px;font-variant-numeric:tabular-nums}
-.info .fld.on{border-color:var(--led);box-shadow:0 0 0 3px color-mix(in srgb,var(--led) 25%,transparent)}
-.info .lvb{flex:1;justify-content:flex-start;overflow:hidden}
-.info .sw{width:20px;height:20px;border-radius:5px;flex:none}
-.info .tag{margin-left:auto;background:var(--led);color:#fff;border-radius:9px;padding:1px 7px;font-size:13px;font-weight:600}
-.rb{flex:none;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));padding:6px 10px 0}
-.rb button{border:0;background:none;padding:0;height:38px;display:grid;place-items:center}
-.rb i{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 55%,#fff),var(--c) 55%,color-mix(in srgb,var(--c) 75%,#000));box-shadow:0 1px 3px rgba(0,0,0,.3)}
-.rb button.on i{outline:2.5px solid var(--ink);outline-offset:2px}
-.calc{flex:none;margin:6px 8px 8px;border-radius:20px;padding:9px 10px 10px;background:linear-gradient(170deg,#e4e6e8,#c3c7cb 45%,#a9aeb3);color:#1b1d20;box-shadow:0 1px 0 #fff inset,0 -3px 0 rgba(0,0,0,.2) inset,0 10px 24px rgba(0,0,0,.2)}
-.led{background:#0c0405;border:4px solid #474b50;border-radius:8px;padding:4px 8px 4px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
-.led .lab{font-size:12px;color:#ff8383;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.led svg{display:block;width:100%;height:auto;max-height:44px}
-.led .on{fill:#ff2f2f;filter:drop-shadow(0 0 2px rgba(255,40,40,.8))}
-.led .off{fill:#2a0b0c}
-.dot{width:24px;height:24px;border-radius:50%;border:2px solid rgba(255,255,255,.5)}
-.sel{display:flex;gap:6px;align-items:center;min-height:38px;margin:6px 0;font-size:13px;color:#2d3135;font-variant-numeric:tabular-nums}
+.toast button{border:1px solid var(--edge);background:rgba(255,255,255,.1);border-radius:16px;min-height:34px;padding:0 10px;font-size:13px;white-space:nowrap}
+.toast .x2{border:0;background:none;font-size:18px;padding:0 6px}
+.stage{flex:1;min-height:0;margin:0 14px;border-radius:24px;position:relative;display:flex;flex-direction:column;padding:10px 8px 8px;overflow:hidden}
+.cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,48px));justify-content:center;gap:6px}
+.gs{min-height:20px}
+.gs b{text-align:center;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tarea{flex:1;position:relative;min-height:0;margin-top:6px}
+.tarea::after{content:"";position:absolute;left:8%;right:8%;bottom:-6px;height:44px;border-radius:50%;background:radial-gradient(closest-side,var(--glow,rgba(255,255,255,.1)),transparent);filter:blur(6px);pointer-events:none}
+.tarea .cols{position:absolute;inset:0 6px 12px;align-items:end}
+.chrome{background:linear-gradient(90deg,#55595f,#e9ecef 22%,#8b9097 45%,#f6f7f8 68%,#5c6066)}
+.bar{position:absolute;left:4px;right:4px;top:22%;height:10px;border-radius:5px;z-index:2;box-shadow:0 6px 12px rgba(0,0,0,.45);pointer-events:none}
+.post{position:absolute;top:22%;bottom:12px;width:7px;border-radius:4px;z-index:2;pointer-events:none}
+.plate{position:absolute;left:0;right:0;bottom:0;height:13px;border-radius:7px;z-index:2;background:linear-gradient(rgba(255,255,255,.38),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.38);box-shadow:0 8px 16px rgba(0,0,0,.5);pointer-events:none}
+.tube{justify-self:center;width:min(40px,88%);height:96%;position:relative;padding:0;border:0;border-radius:5px 5px 20px 20px;background:linear-gradient(90deg,rgba(255,255,255,.28),rgba(255,255,255,.05) 18%,rgba(255,255,255,.02) 55%,rgba(255,255,255,.12) 80%,rgba(255,255,255,.38));box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset -6px 0 10px rgba(0,0,0,.25)}
+.tube::before{content:"";position:absolute;left:-3px;right:-3px;top:-5px;height:10px;border-radius:50%;border:1.5px solid rgba(255,255,255,.75);z-index:3}
+.tube .hl{position:absolute;left:22%;top:12px;bottom:16px;width:4px;border-radius:2px;background:linear-gradient(rgba(255,255,255,.85),rgba(255,255,255,.08));z-index:2}
+.tube.on{box-shadow:inset 0 0 0 1.5px #c9b3ff,0 0 0 3px rgba(155,107,255,.55),0 0 18px rgba(155,107,255,.5)}
+.tube.add{border:1.5px dashed rgba(255,255,255,.4);box-shadow:none;background:rgba(255,255,255,.03);display:grid;place-items:center;font-size:22px;color:#cfcbdc}
+.tube.add::before,.tube.ghost .hl{display:none}
+.tube.ghost{opacity:.75}
+.liq{position:absolute;left:1px;right:1px;bottom:1px;border-radius:0 0 19px 19px;background:radial-gradient(60% 35% at 40% 72%,color-mix(in srgb,var(--c) 45%,#fff),transparent 70%),radial-gradient(50% 30% at 62% 30%,color-mix(in srgb,var(--c) 55%,#fff),transparent 70%),linear-gradient(90deg,color-mix(in srgb,var(--c) 60%,#000),var(--c) 35%,color-mix(in srgb,var(--c) 75%,#fff) 60%,color-mix(in srgb,var(--c) 70%,#000));box-shadow:0 0 16px color-mix(in srgb,var(--c) 65%,transparent);transition:height .5s cubic-bezier(.3,1.3,.5,1)}
+.liq::before{content:"";position:absolute;left:0;right:0;top:-4px;height:8px;border-radius:50%;background:color-mix(in srgb,var(--c) 50%,#fff);opacity:.9}
+.tl{padding-top:6px}
+.tl div{text-align:center;font-size:11px;line-height:1.25;color:#bdb9c9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl div b{display:block;font-size:12px;color:#fff}
+.hint{position:absolute;left:8px;right:8px;top:10px;text-align:center;font-size:13px;font-weight:600;z-index:3}
+.vals{flex:none;display:flex;gap:6px;padding:0 14px}
+.vals button{flex:1;min-height:40px;border-radius:14px;padding:0 12px;font-size:14px;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;color:#d9d5e4}
+.vals b{font-size:17px;color:#fff;font-variant-numeric:tabular-nums}
+.vals small{font-size:12px;color:var(--mute)}
+.vals button.on{border-color:#c9b3ff;box-shadow:0 0 0 3px rgba(155,107,255,.35),inset 0 1px 0 rgba(255,255,255,.25)}
+.calc{flex:none;margin:0 14px;border-radius:24px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.led{border-radius:14px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:4px 12px;background:linear-gradient(#07070b,#121019);box-shadow:inset 0 3px 10px rgba(0,0,0,.9),inset 0 0 0 1px rgba(155,107,255,.35)}
+.led .lab{font-size:12px;color:#b9a6ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.led svg{display:block;width:100%;height:auto;max-height:40px}
+.led .on{fill:#e9dcff;filter:drop-shadow(0 0 3px rgba(167,123,255,.95))}
+.led .off{fill:#1d1828}
+.dot{width:26px;height:26px;border-radius:50%;box-shadow:0 0 0 1.5px rgba(255,255,255,.55),inset 0 -4px 6px rgba(0,0,0,.4),inset 0 3px 4px rgba(255,255,255,.3)}
+.sel{display:flex;gap:6px;align-items:center;min-height:38px;font-size:12.5px;color:#d6d2e0;font-variant-numeric:tabular-nums}
 .sel p{margin:0;flex:1;text-align:center;line-height:1.3}
-.sel input{flex:1;height:36px;border-radius:9px;border:1px solid #8d9197;background:#f7f8f9;padding:0 8px;font:inherit;font-size:16px;color:#14171a}
-.sel button{height:36px;border-radius:9px;border:0;padding:0 10px;font-size:13px;font-weight:600;background:#2a2d31;color:#fff;white-space:nowrap}
-.sel button.del{background:#b5171c}
-.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:clamp(34px,5.6vh,50px);gap:7px}
-.k{border:0;border-radius:9px;font-size:19px;font-weight:600;color:#fff;background:linear-gradient(#45494e,#1c1e21);box-shadow:0 3px 0 #0a0b0c,0 5px 8px rgba(0,0,0,.25);touch-action:manipulation;transition:transform .06s,box-shadow .06s}
-.k:active,.k.hit{transform:translateY(3px);box-shadow:0 0 0 #0a0b0c}
-.k.g{background:linear-gradient(#b3b7bc,#8d9197);color:#17191b;box-shadow:0 3px 0 #5d6166,0 5px 8px rgba(0,0,0,.2)}
-.k.r{background:linear-gradient(#ea4045,#b5171c);box-shadow:0 3px 0 #6a0b0e,0 5px 8px rgba(0,0,0,.25)}
-.k.tall{grid-row:span 2;font-size:15px}
+.sel input{flex:1;height:36px;border-radius:10px;border:1px solid var(--edge);background:rgba(0,0,0,.3);padding:0 10px;font:inherit;font-size:16px;color:var(--ink)}
+.sel button{height:36px;border-radius:10px;padding:0 10px;font-size:13px;font-weight:600;white-space:nowrap}
+.sel button.del{color:#ffb4b4}
+.sel .hb{width:36px;padding:0;display:grid;place-items:center}
+.sel .hb i,.sel .hp i{display:block;width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 55%,#fff),var(--c) 55%,color-mix(in srgb,var(--c) 70%,#000));box-shadow:0 0 8px color-mix(in srgb,var(--c) 60%,transparent)}
+.sel .hp{flex:1;width:auto;height:36px;padding:0;border:0;background:none;display:grid;place-items:center}
+.sel .hp.on i{outline:2px solid #fff;outline-offset:2px}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:clamp(34px,5.4vh,48px);gap:7px}
+.k{border-radius:13px;font-size:19px;font-weight:600;color:#fff;background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 10px rgba(0,0,0,.4);touch-action:manipulation;transition:transform .06s,background .06s}
+.k:active,.k.hit{transform:translateY(2px);background:rgba(255,255,255,.22)}
+.k.f{background:linear-gradient(160deg,rgba(255,255,255,.3),rgba(255,255,255,.1));color:#efeaff}
+.k.t{grid-row:span 2;font-size:15px}
+.k.p{background:linear-gradient(180deg,#5d3bb0,#2b1a55);border-color:rgba(190,160,255,.8);box-shadow:0 0 18px rgba(155,107,255,.5),inset 0 1px 0 rgba(255,255,255,.35)}
 /* sheets */
-.dim{position:absolute;inset:0;background:rgba(10,12,14,.5);z-index:30}
-.sheet{position:absolute;left:0;right:0;bottom:0;max-height:calc(100% - 40px);z-index:31;background:var(--app);border-radius:22px 22px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;box-shadow:0 -10px 30px rgba(0,0,0,.25)}
-.sheet .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px;flex:none}
-.sheet h2{font-size:18px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center}
-.sheet h2 button{border:0;background:var(--field);border-radius:16px;min-height:34px;padding:0 12px;font-size:14px}
+.dim{position:absolute;inset:0;background:rgba(4,4,8,.6);z-index:30}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:calc(100% - 40px);z-index:31;border-radius:24px 24px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;background:linear-gradient(170deg,#2a2836,#15141c 40%);border-top:1px solid rgba(255,255,255,.25);box-shadow:0 -10px 30px rgba(0,0,0,.5)}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.3);margin:0 auto 10px;flex:none}
+.sheet h2{font-size:18px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sheet h2 button{border-radius:16px;min-height:34px;padding:0 12px;font-size:14px}
 .sheet .body{overflow:auto;min-height:0}
 .sheet h3{font-size:15px;margin:14px 0 6px}
 .segs{display:flex;flex-wrap:wrap;gap:6px}
-.seg{min-height:40px;padding:0 12px;border-radius:20px;border:1px solid var(--line);background:var(--field);font-size:14px}
-.seg.on{background:var(--ink);color:var(--app);border-color:var(--ink)}
-.note{font-size:13px;color:var(--mute);margin:6px 0 0}
-.cgrid{display:grid;grid-template-columns:132px minmax(0,1fr);gap:12px}
-.big{background:#141518;border-radius:10px;padding:6px 0 6px 6px;display:flex;flex-direction:column;gap:2px}
-.big button{border:0;background:none;padding:0;height:21px;display:flex;align-items:center;position:relative}
-.big .lv span{width:24px;font-size:13px}
-.big .tuft{height:15px;max-height:15px}
-.big em{position:absolute;right:2px;font-style:normal;font-size:11px;font-weight:700;padding:0 5px;border-radius:8px;background:var(--led);color:#fff}
-.big .tgt em{background:#fff;color:#141518}
-.side{display:flex;flex-direction:column;gap:8px}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.pair button{border:1.5px solid var(--line);border-radius:10px;background:var(--field);padding:5px 8px;text-align:left}
-.pair button.on{border-color:var(--led)}
-.pair span{display:block;font-size:12px;color:var(--mute)}
-.pair b{font-size:26px;line-height:1.1}
-.diff{border-radius:10px;background:var(--led);color:#fff;padding:7px 10px;font-weight:700;font-size:14px}
-.rule{border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px}
-.rule div{display:flex;justify-content:space-between;align-items:center;min-height:32px}
-.rule div.on{font-weight:700;color:var(--led)}
-.rule button{border:1px solid var(--line);background:var(--field);border-radius:8px;min-width:52px;min-height:30px;font-weight:600}
-.swp{display:grid;grid-template-columns:1fr 1fr;gap:6px;text-align:center;font-size:12px;color:var(--mute)}
-.swp i{display:block;height:48px;border-radius:8px;margin-bottom:2px;background:repeating-linear-gradient(90deg,rgba(0,0,0,.14) 0 1px,transparent 1px 3px),linear-gradient(180deg,color-mix(in srgb,var(--c) 85%,#fff),var(--c))}
+.seg{min-height:40px;padding:0 12px;border-radius:20px;font-size:14px}
+.seg.on{background:linear-gradient(90deg,#3a2466,#5a36a8);border-color:rgba(190,160,255,.8)}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
 .ex{display:flex;flex-direction:column;gap:6px}
-.ex button{text-align:left;border:1px solid var(--line);background:var(--field);border-radius:10px;padding:9px 12px;font-size:14px;line-height:1.4}
-.btn{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--field);font-weight:600}
-.btn.pri{background:var(--ink);color:var(--app);border-color:var(--ink)}
+.ex button{text-align:left;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45}
+.btn{min-height:44px;padding:0 14px;border-radius:12px;font-weight:600}
 .row2{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.row2 input{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--field);padding:0 10px;font:inherit;color:inherit}
+.row2 input{flex:1;height:44px;border-radius:12px;border:1px solid var(--edge);background:rgba(0,0,0,.3);padding:0 12px;font:inherit;font-size:16px;color:var(--ink)}
 .saves{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.saves span{display:inline-flex;border:1px solid var(--line);border-radius:18px;background:var(--field)}
+.saves span{display:inline-flex;border-radius:18px}
 .saves button{border:0;background:none;min-height:36px;padding:0 6px 0 12px}
 .saves button+button{padding:0 12px 0 4px;color:var(--mute)}
-.msg{font-size:13px;color:var(--led);min-height:1em;margin:6px 0 0}
+.msg{font-size:13px;color:#cbb6ff;min-height:1em;margin:6px 0 0}
+textarea{width:100%;border-radius:10px;border:1px solid var(--edge);background:rgba(0,0,0,.3);color:var(--ink);font:inherit;font-size:14px;padding:8px}
 /* weigh mode */
-.wm{position:absolute;inset:0;z-index:40;background:var(--app);display:flex;flex-direction:column;padding:0 16px calc(14px + env(safe-area-inset-bottom,0px))}
+.wm{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;padding:0 16px calc(14px + env(safe-area-inset-bottom,0px));background:linear-gradient(170deg,#2a2836,#121118 40%,#0a0a0f)}
+.wm .ab{padding:0}
 .prog{display:flex;gap:6px;margin:4px 0 8px}
-.prog i{flex:1;height:6px;border-radius:3px;background:var(--line)}
-.prog i.d{background:var(--ink)}
-.prog i.c{background:var(--led)}
-.hero{display:grid;grid-template-columns:70px minmax(0,1fr);gap:14px;align-items:center;margin:6px 0 10px}
-.hero .tube{width:54px;height:clamp(120px,22vh,180px);border-color:color-mix(in srgb,var(--ink) 30%,transparent);justify-self:center}
-.hero .tube::before{border-color:color-mix(in srgb,var(--ink) 30%,transparent)}
-.hero h3{margin:0;font-size:22px;overflow-wrap:anywhere}
+.prog i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.15)}
+.prog i.d{background:#e9e5f3}
+.prog i.c{background:var(--vio);box-shadow:0 0 10px rgba(155,107,255,.8)}
+.hero{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;align-items:center;margin:10px 0 12px}
+.hero .tube{width:52px;height:clamp(130px,24vh,190px)}
+.hero h3{margin:0;font-size:21px;overflow-wrap:anywhere}
 .hero .amt{font-size:clamp(52px,16vw,72px);font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.scale{border-radius:14px;background:#141518;color:#fff;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) 150px;align-items:center;gap:8px}
-.scale span{font-size:13px;color:#ff9a9a}
-.scale small{display:block;font-size:13px;color:#c9ced3}
-.scale .led{border:0;padding:0;background:none;display:block}
-.list{margin:10px 0 0;padding:0;list-style:none;flex:1;overflow:auto}
-.list li{display:grid;grid-template-columns:18px minmax(0,1fr) auto 56px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
-.list li i{width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.15)}
-.list li.done{color:var(--mute)}
+.scale{border-radius:16px;padding:10px 12px;display:grid;grid-template-columns:minmax(0,1fr) 150px;align-items:center;gap:8px;background:linear-gradient(#07070b,#121019);box-shadow:inset 0 0 0 1px rgba(155,107,255,.35)}
+.scale span{font-size:13px;color:#c9b6ff}
+.scale small{display:block;font-size:13px;color:#bdb9c9}
+.scale .led{background:none;box-shadow:none;padding:0;display:block}
+.list{margin:12px 0 0;padding:0;list-style:none;flex:1;overflow:auto}
+.list li{display:grid;grid-template-columns:18px minmax(0,1fr) auto 56px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.1);font-size:14px;font-variant-numeric:tabular-nums}
+.list li i{width:14px;height:14px;border-radius:50%;box-shadow:0 0 8px currentColor}
+.list li.done{color:#8d899b}
 .list li.now{font-weight:700}
 .list li small{color:var(--mute);text-align:right}
 .nav{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:10px}
-.nav button{border:0;border-radius:14px;min-height:56px;font-weight:700;font-size:17px;background:color-mix(in srgb,var(--ink) 10%,var(--app))}
-.nav button.p{background:var(--led);color:#fff}
-@media(max-height:700px){.strip .lv:nth-child(even) span{visibility:hidden}.ab{height:42px}.say{padding-bottom:6px}.say input,.say .go,.say .q{height:40px}.rb button{height:34px}.rb i{width:24px;height:24px}.info button{min-height:36px}.sel{min-height:34px;margin:4px 0}.led svg{max-height:34px}}
+.nav button{border-radius:16px;min-height:56px;font-weight:700;font-size:17px}
+@media(max-height:700px){.ab{height:46px}.say label,.say .ap,.say .q{height:40px}.toast{height:40px}.vals button{min-height:36px}.sel{min-height:34px}.led svg{max-height:32px}.app{gap:6px}}
 @media(prefers-reduced-motion:reduce){.liq,.k{transition:none}}
 </style>
 </head>
 <body>
+<div class="decor" aria-hidden="true">
+  <svg style="left:3%;bottom:4%;width:300px;height:340px" viewBox="0 0 300 340"><defs><linearGradient id="gv" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#8f5cff" stop-opacity=".55"/><stop offset="1" stop-color="#3a1d8a" stop-opacity=".85"/></linearGradient></defs><path d="M110 20h80v90l90 200a15 15 0 0 1-14 22H34a15 15 0 0 1-14-22l90-200z" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.35)" stroke-width="2"/><path d="M58 230h184l38 80a15 15 0 0 1-14 22H34a15 15 0 0 1-14-22z" fill="url(#gv)"/><rect x="102" y="12" width="96" height="12" rx="6" fill="rgba(255,255,255,.25)"/></svg>
+  <svg style="right:4%;bottom:10%;width:180px;height:300px" viewBox="0 0 180 300"><rect x="20" y="20" width="140" height="270" rx="16" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.3)" stroke-width="2"/><rect x="22" y="150" width="136" height="138" rx="14" fill="url(#gv)"/><path d="M130 70h22M138 100h14M130 130h22M138 160h14M130 190h22M138 220h14M130 250h22" stroke="rgba(255,255,255,.5)" stroke-width="2"/></svg>
+</div>
 <div class="app" id="app">
   <header class="ab">
     <h1>염색 계산기</h1>
-    <button class="pill" id="weighBtn">계량 시작</button>
-    <button class="icon" id="setBtn" aria-label="설정"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
+    <button class="pill gl off" id="weighBtn">계량 시작</button>
+    <button class="icon gl" id="setBtn" aria-label="설정"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
   </header>
   <form class="say" id="say" autocomplete="off">
-    <input id="sayIn" enterkeyhint="done" placeholder="말하듯 입력: 7AB 하고 PB8 1대1, 블루 10%, 80g, 1대2" aria-label="레시피를 문장으로 입력">
-    <button class="go">적용</button>
-    <button type="button" class="q" id="tipBtn" aria-label="입력 예시 보기">?</button>
+    <label class="gl"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><input id="sayIn" enterkeyhint="done" placeholder="말하듯 입력: 애쉬브라운 하고 매트 1대1, 바이올렛 10%…" aria-label="레시피를 문장으로 입력"></label>
+    <button class="ap go">적용</button>
+    <button type="button" class="q gl" id="tipBtn" aria-label="입력 예시 보기">?</button>
     <div class="toast" id="toast" role="status" hidden><span id="toastTx"></span><button type="button" id="undo">되돌리기</button><button type="button" class="x2" id="toastX" aria-label="닫기">×</button></div>
   </form>
-  <div class="top">
-    <button class="strip" id="strip" aria-label="레벨 차트 열기"></button>
-    <div class="stage">
-      <div class="cols gs" id="gs"></div>
-      <div class="tarea"><div class="bar"></div><div class="cols" id="tubes"></div></div>
-      <div class="base"></div>
-      <div class="cols tl" id="tl"></div>
-    </div>
+  <div class="stage gl">
+    <div class="cols gs" id="gs"></div>
+    <div class="tarea" id="tarea"><div class="bar chrome"></div><div class="post chrome" style="left:3px"></div><div class="post chrome" style="right:3px"></div><div class="plate"></div><div class="cols" id="tubes"></div></div>
+    <div class="cols tl" id="tl"></div>
   </div>
-  <div class="info">
-    <button class="fld" data-f="amount"><span id="baseLbl">컬러 합</span><b class="v"></b>g</button>
-    <button class="lvb" id="lvBtn" aria-label="레벨 차트 열기"><i class="sw" id="lvB"></i><span id="lvTx"></span><i class="sw" id="lvA"></i><span class="tag" id="lvTag"></span></button>
+  <div class="vals">
+    <button class="gl" data-f="amount"><small id="baseLbl">컬러 합</small><b class="v">0</b>g</button>
+    <button class="gl" data-f="dev"><small>산화제</small>1 : <b class="v">1</b><small id="dpct"></small></button>
   </div>
-  <div class="rb" id="rb"></div>
-  <div class="calc">
+  <div class="calc gl">
     <div class="led"><div><div class="lab" id="ledLab"></div><div id="led"></div></div><span class="dot" id="dot"></span></div>
     <div class="sel" id="sel"></div>
     <div class="keys">
-      <button class="k g" data-k="C">C</button><button class="k g" data-k="B" aria-label="지우기">←</button><button class="k g" data-k="-" aria-label="빼기">−</button><button class="k g" data-k="+" aria-label="더하기">+</button>
-      <button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k g tall" data-k="N">다음</button>
+      <button class="k f" data-k="C">C</button><button class="k f" data-k="B" aria-label="지우기">←</button><button class="k f" data-k="-" aria-label="빼기">−</button><button class="k f" data-k="+" aria-label="더하기">+</button>
+      <button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k f t" data-k="N">다음</button>
       <button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button>
-      <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button><button class="k g tall" data-k="=" aria-label="완료">=</button>
-      <button class="k r" data-k="0">0</button><button class="k" data-k="00">00</button><button class="k" data-k=".">.</button>
+      <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button><button class="k p t" data-k="=" aria-label="완료">=</button>
+      <button class="k" data-k="0">0</button><button class="k" data-k="00">00</button><button class="k" data-k=".">.</button>
     </div>
   </div>
   <div id="layer"></div>
@@ -207,20 +189,19 @@ button:focus-visible,input:focus-visible{outline:3px solid color-mix(in srgb,var
 
 <script>
 {
-const HUES=[{k:'red',n:'빨강',c:'#d42a2f'},{k:'orange',n:'주황',c:'#ee7a1c'},{k:'yellow',n:'노랑',c:'#f4c81a'},{k:'green',n:'초록',c:'#2f9b4e'},{k:'blue',n:'파랑',c:'#1f6fd0'},{k:'indigo',n:'남색',c:'#2b3990'},{k:'violet',n:'보라',c:'#7b3aa6'},{k:'brown',n:'브라운',c:'#7a4a2a'},{k:'ash',n:'애쉬',c:'#8a9096'}];
+const HUES=[{k:'red',n:'빨강',c:'#e0353b'},{k:'orange',n:'주황',c:'#f08a2a'},{k:'yellow',n:'노랑',c:'#f4cf2a'},{k:'green',n:'초록',c:'#5fa86a'},{k:'blue',n:'파랑',c:'#3a82e0'},{k:'indigo',n:'남색',c:'#4652b8'},{k:'violet',n:'보라',c:'#9b5cff'},{k:'brown',n:'브라운',c:'#8a6a52'},{k:'ash',n:'애쉬',c:'#9aa0a8'}];
 const hue=k=>HUES.find(h=>h.k===k)||HUES[7];
-const LV=['#16171c','#1d1c20','#231f21','#2a2224','#2f2526','#362a28','#3e2e29','#47332b','#533b2e','#614532','#6f5037','#7d5c3d','#8d6b45','#a07c4e','#b38f5c','#c4a26b','#d2b47c','#dfc792','#e9dab0','#f1ead3'];
-const DEVC='#f1ece1',BASES=[['main','메인 컬러'],['color','컬러 합'],['dye','염모제 합'],['bowl','볼 전체']];
-const LSK='dyecalc_v2',reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DEVC='#e8e2f2',BASES=[['main','메인 컬러'],['color','컬러 합'],['dye','염모제 합'],['bowl','볼 전체']];
+const LSK='dyecalc_v3',reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let uid=1;const nid=()=>'i'+(uid++);
-const example=()=>({base:'color',amount:80,colors:[{id:nid(),name:'7AB',hue:'ash',parts:1},{id:nid(),name:'PB8',hue:'brown',parts:1}],tints:[{id:nid(),name:'블루',hue:'blue',pct:10}],tintBasis:'color',dev:2,devPct:9,devAuto:true,step:1,cur:9,tgt:12,rules:[6,9,12]});
-const fix=s=>{const o={...example(),...s};o.colors=(Array.isArray(s.colors)?s.colors:[]).slice(0,4).map(c=>({name:'',hue:'brown',parts:1,...c,id:nid()}));o.tints=(Array.isArray(s.tints)?s.tints:[]).slice(0,2).map(c=>({name:'',hue:'violet',pct:10,...c,id:nid()}));if(!Array.isArray(o.rules)||o.rules.length!==3)o.rules=[6,9,12];return o};
-let S=example(),R=[];
-try{const d=JSON.parse(localStorage.getItem(LSK)||'null');if(d&&d.S){S=fix(d.S);R=Array.isArray(d.R)?d.R:[]}}catch(e){}
+const blank=()=>({base:'color',amount:0,colors:[],tints:[],tintBasis:'color',dev:1,devPct:6,step:1});
+const fix=s=>{const o={...blank(),...s};o.colors=(Array.isArray(s.colors)?s.colors:[]).slice(0,4).map(c=>({name:'',hue:'brown',parts:1,...c,id:nid()}));o.tints=(Array.isArray(s.tints)?s.tints:[]).slice(0,2).map(c=>({name:'',hue:'violet',pct:10,...c,id:nid()}));delete o.cur;delete o.tgt;delete o.rules;delete o.devAuto;return o};
+let S=blank(),R=[];
+try{const d=JSON.parse(localStorage.getItem(LSK)||'null');if(d&&d.S){S=fix(d.S);R=Array.isArray(d.R)?d.R:[]}else{const o=JSON.parse(localStorage.getItem('dyecalc_v2')||'null');if(o&&Array.isArray(o.R))R=o.R}}catch(e){}
 const persist=()=>{try{localStorage.setItem(LSK,JSON.stringify({S,R}))}catch(e){}};
-let act=null,buf='',fresh=true,undoS=null,wIdx=0,pickMode='cur';
+let act=null,buf='',fresh=true,undoS=null,wIdx=0,hueOpen=false;
 
 const fmtN=v=>String(Number((+v||0).toFixed(2)));
 const fmtG=v=>{let s=(+v||0).toFixed(S.step<1?1:0);if(s.endsWith('.0'))s=s.slice(0,-2);return s};
@@ -297,8 +278,7 @@ const toL=h=>[1,3,5].map(i=>lin(parseInt(h.slice(i,i+2),16)));
 const toH=a=>'#'+a.map(v=>gam(v).toString(16).padStart(2,'0')).join('');
 const ks=r=>{r=Math.max(r,.002);return (1-r)**2/(2*r)};
 const unks=k=>1+k-Math.sqrt(k*k+2*k);
-function mix(list){const W=list.reduce((a,x)=>a+x.w,0);if(!W)return '#777777';const o=[0,0,0];list.forEach(x=>{const L=toL(x.c);for(let i=0;i<3;i++)o[i]+=x.w/W*ks(L[i])});return toH(o.map(unks))}
-const onBase=(b,m)=>{const B=toL(b),M=toL(m);return toH(B.map((v,i)=>Math.min(1,v*1.25*(M[i]*.72+.28))))};
+function mix(list){const W=list.reduce((a,x)=>a+x.w,0);if(!W)return '#4a4656';const o=[0,0,0];list.forEach(x=>{const L=toL(x.c);for(let i=0;i<3;i++)o[i]+=x.w/W*ks(L[i])});return toH(o.map(unks))}
 
 /* ---------- fields + calc ---------- */
 const listOf=t=>t==='parts'?S.colors:S.tints;
@@ -307,14 +287,12 @@ function getF(f){if(f==='amount')return S.amount;if(f==='dev')return S.dev;const
 function setF(f,v){v=Math.max(0,+v||0);if(f==='amount')S.amount=Math.min(v,5000);else if(f==='dev')S.dev=Math.min(v,20);else{const o=itemOf(f);if(o)o[f.split(':')[0]]=Math.min(v,f.startsWith('pct')?99:100)}}
 function labelF(f){if(f==='amount')return BASES.find(b=>b[0]===S.base)[1]+' g';if(f==='dev')return '산화제 1 : ?';const o=itemOf(f);const n=o?(o.name||hue(o.hue).n):'';return f.startsWith('parts')?n+' 비율':n+' %'}
 const order=()=>['amount',...S.colors.map(c=>'parts:'+c.id),...S.tints.map(t=>'pct:'+t.id),'dev'];
-const ruleIdx=()=>{const d=Math.max(0,S.tgt-S.cur);return d<=2?0:d<=4?1:2};
-function autoDev(){if(S.devAuto)S.devPct=S.rules[ruleIdx()]}
 function calc(){
   const cs=S.colors.filter(c=>c.parts>0),ts=S.tints.filter(t=>t.pct>0);
   const P=cs.reduce((a,c)=>a+c.parts,0),Q=ts.reduce((a,t)=>a+t.pct,0)/100;
   const none={items:[],dye:0,devG:0,bowl:0,C:0};
-  if(!cs.length)return{...none,err:'+ 시험관을 누르거나 위 칸에 레시피를 말하듯 적어 보세요.'};
-  if(S.tintBasis==='dye'&&Q>=1)return{...none,err:'틴트 합이 100% 이상이에요.'};
+  if(!cs.length)return{...none,err:1};
+  if(S.tintBasis==='dye'&&Q>=1)return{...none,err:2};
   const k=S.tintBasis==='color'?1+Q:1/(1-Q),a=S.amount;
   const C=S.base==='main'?a*P/cs[0].parts:S.base==='color'?a:S.base==='dye'?a/k:a/(k*(1+S.dev));
   const st=S.step,rd=v=>Number((Math.round(v/st)*st).toFixed(2));const items=[];
@@ -335,40 +313,46 @@ function led(str,n){const cells=[];for(const ch of str){if(ch==='.'){if(cells.le
 
 /* ---------- render ---------- */
 let rackKey='',lastR=null;
+const tubeHTML=(f,hex,label,extra)=>`<button class="tube${extra||''}"${f?` data-f="${f}"`:''} aria-label="${esc(label)}"><span class="hl"></span>${hex?`<div class="liq" style="--c:${hex};height:0%"></div>`:''}</button>`;
 function render(){
   const r=calc();lastR=r;const dyes=r.items.filter(i=>i.kind!=='d');
-  const m=dyes.length?mix(dyes.map(i=>({c:i.hex,w:i.g}))):'#777777';
-  $('#strip').innerHTML=LV.map((c,i)=>i+1).reverse().map(n=>`<div class="lv${n===S.cur?' cur':''}${n===S.tgt?' tgt':''}"><span>${n}</span><div class="tuft" style="--c:${LV[n-1]}"></div></div>`).join('');
-  const tubes=$('#tubes'),gs=$('#gs'),tl=$('#tl'),stage=tubes.closest('.stage');
-  const old=stage.querySelector('.empty');if(old)old.remove();
-  if(r.err){rackKey='';const N=1;[gs,tubes,tl].forEach(e=>e.style.setProperty('--n',N));gs.innerHTML='<b></b>';tl.innerHTML='<div>추가</div>';tubes.innerHTML='<button class="tube add" data-addtube="1" aria-label="컬러 추가">+</button>';stage.insertAdjacentHTML('beforeend',`<div class="empty" style="top:60%">${esc(r.err)}</div>`)}
-  else{const it=r.items,N=it.length+(S.colors.length<4?1:0),mx=Math.max(1,...it.map(i=>i.g));
+  const m=dyes.some(i=>i.g>0)?mix(dyes.map(i=>({c:i.hex,w:i.g||0}))):(dyes.length?mix(dyes.map(i=>({c:i.hex,w:1}))):'#4a4656');
+  const tubes=$('#tubes'),gs=$('#gs'),tl=$('#tl'),stage=$('.stage');
+  const old=stage.querySelector('.hint');if(old)old.remove();
+  $('#tarea').style.setProperty('--glow',dyes.length?m+'99':'rgba(255,255,255,.1)');
+  if(r.err){rackKey='';const N=4;[gs,tubes,tl].forEach(e=>e.style.setProperty('--n',N));gs.innerHTML='';
+    tubes.innerHTML=tubeHTML('',null,'빈 시험관',' ghost').repeat(2)+tubeHTML('',null,'빈 시험관',' ghost')+'<button class="tube add" data-addtube="1" aria-label="컬러 추가">+</button>';
+    tl.innerHTML='<div><b>—</b>컬러</div><div><b>—</b>컬러</div><div><b>—</b>산화제</div><div><b>+</b>추가</div>';
+    stage.insertAdjacentHTML('beforeend',`<div class="hint">${r.err===2?'틴트 합이 100% 이상이에요':S.tints.length?'컬러를 하나 이상 담아 주세요':'빈 시험관이에요. 위 칸에 말하듯 적어 보세요'}</div>`)}
+  else{const it=r.items,add=S.colors.length<4,N=it.length+(add?1:0),mx=Math.max(1,...it.map(i=>i.g));
     [gs,tubes,tl].forEach(e=>e.style.setProperty('--n',N));
     const key=it.map(i=>i.f+i.hex).join('|')+N;
-    if(key!==rackKey){rackKey=key;tubes.innerHTML=it.map(i=>`<button class="tube" data-f="${i.f}" aria-label="${esc(i.name)}"><div class="liq" style="--c:${i.hex};height:0%"></div></button>`).join('')+(N>it.length?'<button class="tube add" data-addtube="1" aria-label="컬러 추가">+</button>':'');void tubes.offsetHeight}
-    [...tubes.querySelectorAll('[data-f]')].forEach((t,n)=>{t.firstChild.style.height=(it[n].g>0?Math.max(4,it[n].g/mx*72):0)+'%';t.classList.toggle('on',it[n].f===act)});
-    gs.innerHTML=it.map(i=>`<b>${fmtG(i.g)}g</b>`).join('')+(N>it.length?'<b></b>':'');
-    tl.innerHTML=it.map(i=>`<div><b>${esc(i.sub)}</b>${esc(i.name)}</div>`).join('')+(N>it.length?'<div><b>+</b>추가</div>':'')}
+    if(key!==rackKey){rackKey=key;tubes.innerHTML=it.map(i=>tubeHTML(i.f,i.hex,i.name)).join('')+(add?'<button class="tube add" data-addtube="1" aria-label="컬러 추가">+</button>':'');void tubes.offsetHeight}
+    [...tubes.querySelectorAll('[data-f]')].forEach((t,n)=>{t.querySelector('.liq').style.height=(it[n].g>0?Math.max(5,it[n].g/mx*82):0)+'%';t.classList.toggle('on',it[n].f===act)});
+    gs.innerHTML=it.map(i=>`<b>${fmtG(i.g)}g</b>`).join('')+(add?'<b></b>':'');
+    tl.innerHTML=it.map(i=>`<div><b>${esc(i.sub)}</b>${esc(i.name)}</div>`).join('')+(add?'<div><b>+</b>추가</div>':'');
+    if(!S.amount)stage.insertAdjacentHTML('beforeend','<div class="hint" style="top:auto;bottom:44%">아래 컬러 합을 눌러 양(g)을 정해 주세요</div>')}
+  const live=f=>act===f&&!fresh?(buf||'0'):fmtN(getF(f));
+  const fa=document.querySelector('.vals [data-f=amount]'),fd=document.querySelector('.vals [data-f=dev]');
   $('#baseLbl').textContent=BASES.find(b=>b[0]===S.base)[1];
-  const fb=document.querySelector('.info [data-f=amount]');fb.querySelector('.v').textContent=act==='amount'&&!fresh?(buf||'0'):fmtN(S.amount);fb.classList.toggle('on',act==='amount');
-  $('#lvB').style.background=LV[S.cur-1];$('#lvA').style.background=onBase(LV[S.cur-1],m);
-  const d=S.tgt-S.cur;$('#lvTx').textContent=`${S.cur} → ${S.tgt}`;$('#lvTag').textContent=`${d>0?'+'+d:d}레벨 · ${S.devPct}%`;
-  const sel=itemOf(act);
-  $('#rb').innerHTML=HUES.map(h=>`<button data-hue="${h.k}" class="${sel&&sel.hue===h.k?'on':''}" aria-label="${h.n}"><i style="--c:${h.c}"></i></button>`).join('');
+  fa.querySelector('.v').textContent=live('amount');fa.classList.toggle('on',act==='amount');
+  fd.querySelector('.v').textContent=live('dev');fd.classList.toggle('on',act==='dev');$('#dpct').textContent=' · '+S.devPct+'%';
+  const wb=$('#weighBtn'),ready=!r.err&&r.bowl>0;wb.classList.toggle('go',ready);wb.classList.toggle('off',!ready);
   $('#dot').style.background=m;
   $('#ledLab').textContent=act?labelF(act):'볼 전체 g';
-  $('#led').innerHTML=led(act?(act==='amount'||!fresh?(buf||'0'):fmtN(getF(act))):fmtG(r.bowl),8);
-  const sl=$('#sel');
-  if(sel){if(!sl.dataset.id||sl.dataset.id!==act){sl.dataset.id=act;sl.innerHTML=`<input id="nmIn" maxlength="16" value="${esc(sel.name)}" placeholder="이름" aria-label="이름"><button data-swap="1">${act.startsWith('parts')?'틴트로':'컬러로'}</button><button class="del" data-del="1">삭제</button>`}}
-  else{sl.dataset.id='';sl.innerHTML=`<p>${r.err?'':dyes.map(i=>fmtG(i.g)).join(' + ')+' = '+fmtG(r.dye)+'g · 산화제 '+fmtG(r.devG)+'g · 볼 '+fmtG(r.bowl)+'g'}</p>`}
+  $('#led').innerHTML=led(act?(!fresh?(buf||'0'):fmtN(getF(act))):fmtG(r.bowl),8);
+  const sel=itemOf(act),sl=$('#sel');
+  if(sel&&hueOpen){sl.dataset.id='';sl.innerHTML=HUES.map(h=>`<button class="hp${sel.hue===h.k?' on':''}" data-hue="${h.k}" aria-label="${h.n}"><i style="--c:${h.c}"></i></button>`).join('')}
+  else if(sel){if(sl.dataset.id!==act){sl.dataset.id=act;sl.innerHTML=`<button class="hb gl" data-hues="1" aria-label="색 바꾸기"><i style="--c:${hue(sel.hue).c}"></i></button><input id="nmIn" maxlength="16" value="${esc(sel.name)}" placeholder="이름" aria-label="이름"><button class="gl" data-swap="1">${act.startsWith('parts')?'틴트로':'컬러로'}</button><button class="gl del" data-del="1">삭제</button>`}else{const i=sl.querySelector('.hb i');if(i)i.style.setProperty('--c',hue(sel.hue).c)}}
+  else{sl.dataset.id='';sl.innerHTML=`<p>${r.err?'컬러 0g · 산화제 0g · 볼 0g':dyes.map(i=>fmtG(i.g)).join(' + ')+' = '+fmtG(r.dye)+'g · 산화제 '+fmtG(r.devG)+'g · 볼 '+fmtG(r.bowl)+'g'}</p>`}
 }
 const update=()=>{persist();render()};
 
 /* ---------- keypad ---------- */
-function selectF(f){act=f;buf=fmtN(getF(f));fresh=true;render()}
-function done(){act=null;render()}
+function selectF(f){act=f;hueOpen=false;buf=fmtN(getF(f));fresh=true;render()}
+function done(){act=null;hueOpen=false;render()}
 function key(k){
-  if(!act){if(k==='='||k==='N'&&false)return;selectF('amount')}
+  if(!act){if(k==='=')return;selectF('amount')}
   if(/^\d+$/.test(k)){if(fresh){buf='';fresh=false}if(buf==='0')buf='';if(buf.replace('.','').length<6)buf+=k}
   else if(k==='.'){if(fresh){buf='0';fresh=false}if(!buf.includes('.'))buf=(buf||'0')+'.'}
   else if(k==='B'){fresh=false;buf=buf.slice(0,-1)}
@@ -382,84 +366,70 @@ function key(k){
 function applySay(text){
   const p=parse(text),said=[];
   undoS=JSON.parse(JSON.stringify(S));
-  if(p.names.length){S.colors=p.names.slice(0,4).map((n,i)=>({id:nid(),name:n,hue:guessHue(n),parts:p.parts[i]||1}));S.tints=[];said.push('컬러 '+p.names.slice(0,4).join(' · ')+' ('+p.parts.slice(0,4).map(fmtN).join(':')+')');if(p.names.length>4)said.push('컬러는 4개까지만 넣었어요')}
-  if(p.tints.length){S.tints=p.tints.slice(0,2).map(t=>({id:nid(),name:t.name,hue:guessHue(t.name||''),pct:t.pct}));said.push('틴트 '+p.tints.slice(0,2).map(t=>(t.name||'틴트')+' '+fmtN(t.pct)+'%').join(', '))}
+  if(p.names.length){S.colors=p.names.slice(0,4).map((n,i)=>({id:nid(),name:n,hue:guessHue(n),parts:p.parts[i]||1}));S.tints=[];said.push(p.names.slice(0,4).join(' · ')+' '+p.parts.slice(0,4).map(fmtN).join(':'));if(p.names.length>4)said.push('컬러는 4개까지만 넣었어요')}
+  if(p.tints.length){S.tints=p.tints.slice(0,2).map(t=>({id:nid(),name:t.name,hue:guessHue(t.name||''),pct:t.pct}));said.push(p.tints.slice(0,2).map(t=>(t.name||'틴트')+' '+fmtN(t.pct)+'%').join(', '))}
   if(p.amount!==null){S.amount=p.amount;S.base=p.base;said.push(BASES.find(b=>b[0]===p.base)[1]+' '+fmtN(p.amount)+'g')}
   if(p.dev!==null&&p.dev>0){S.dev=Number(p.dev.toFixed(2));said.push('산화제 1:'+fmtN(S.dev))}
-  if(p.cur!==null&&p.cur>=1&&p.cur<=20){S.cur=p.cur;said.push('베이스 '+p.cur+'레벨')}
-  if(p.tgt!==null&&p.tgt>=1&&p.tgt<=20){S.tgt=p.tgt;said.push('목표 '+p.tgt+'레벨')}
-  if(p.cur!==null||p.tgt!==null){S.devAuto=true;autoDev()}
-  if(p.devPct!==null){S.devPct=p.devPct;S.devAuto=false;said.push('산화제 '+fmtN(p.devPct)+'%')}
-  act=null;
+  if(p.devPct!==null){S.devPct=p.devPct;said.push('산화제 '+fmtN(p.devPct)+'%')}
+  act=null;hueOpen=false;
   if(!said.length){undoS=null;toast('알아들은 내용이 없어요. ? 버튼의 예시처럼 적어 보세요.',false)}
-  else{toast('✓ '+said.join(' · '),true);$('#sayIn').value=''}
+  else{if(!S.amount&&S.colors.length)said.push('양(g)은 아직 0이에요');toast('✓ '+said.join(' · '),true);$('#sayIn').value=''}
   update()}
 let tT=0;function toast(msg,canUndo){$('#toastTx').textContent=msg;$('#toast').title=msg;$('#undo').hidden=!canUndo;$('#toast').hidden=false;clearTimeout(tT);tT=setTimeout(()=>{$('#toast').hidden=true},9000)}
 
 /* ---------- sheets ---------- */
-const EXS=['7AB 하고 PB8 1대1, 블루 10%, 80g, 산화제 1대2','애쉬브라운 7 와 매트 7 1:1로 해주구요 그다음에 바이올렛 10%로만 넣어주세요 산화제는 1대2','6N 하나만 40그램, 산화제 1대1.5','베이스 9레벨 목표 12레벨, 볼 전체 150g, 1대3','레드 하고 오렌지 2대1, 핑크 5%, 컬러 합 60g, 6% 산화제 1대1'];
+const EXS=['7AB 하고 PB8 1대1, 블루 10%, 80g, 산화제 1대2','애쉬브라운 7 와 매트 7 1:1로 해주구요 그다음에 바이올렛 10%로만 넣어주세요 산화제는 1대2','6N 하나만 40그램, 산화제 1대1.5','레드 하고 오렌지 2대1, 핑크 5%, 컬러 합 60g, 6% 산화제 1대1','애쉬 하고 브라운 1대1, 볼 전체 150g, 1대3'];
 function sheet(html){$('#layer').innerHTML=`<div class="dim" data-close="1"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`}
 function closeLayer(){$('#layer').innerHTML=''}
-function chartSheet(){const r=lastR||calc(),dyes=r.items.filter(i=>i.kind!=='d'),m=dyes.length?mix(dyes.map(i=>({c:i.hex,w:i.g}))):'#777777',d=S.tgt-S.cur,ri=ruleIdx();
-  sheet(`<h2>레벨 차트 <button data-close="1">닫기</button></h2><div class="body"><div class="cgrid">
-  <div class="big">${LV.map((c,i)=>i+1).reverse().map(n=>`<button class="lv${n===S.cur?' cur':''}${n===S.tgt?' tgt':''}" data-lvpick="${n}" aria-label="${n}레벨"><span>${n}</span><div class="tuft" style="--c:${LV[n-1]}"></div>${n===S.cur?'<em>현재</em>':''}${n===S.tgt?'<em>목표</em>':''}</button>`).join('')}</div>
-  <div class="side"><div class="pair"><button data-pm="cur" class="${pickMode==='cur'?'on':''}"><span>현재 고르기</span><b>${S.cur}</b></button><button data-pm="tgt" class="${pickMode==='tgt'?'on':''}"><span>목표 고르기</span><b>${S.tgt}</b></button></div>
-  <div class="diff">${d>0?d+'레벨 올려야 해요':d===0?'레벨 그대로예요':(-d)+'레벨 낮춰요'}</div>
-  <div class="rule"><b style="display:block;margin-bottom:2px">우리 매장 산화제 기준</b>${['0~2레벨','3~4레벨','5레벨 이상'].map((t,i)=>`<div class="${i===ri?'on':''}"><span>${t}</span><button data-rule="${i}">${S.rules[i]}%</button></div>`).join('')}<p class="note" style="margin:2px 0 0">% 버튼을 눌러 매장 기준으로 바꿔 두세요. 레벨을 고르면 산화제 %가 이 기준을 따라가요.</p></div>
-  <div class="swp"><div><i style="--c:${LV[S.cur-1]}"></i>베이스 ${S.cur}</div><div><i style="--c:${onBase(LV[S.cur-1],m)}"></i>이 레시피 느낌</div></div>
-  <p class="note" style="margin:0">색은 차트 사진을 보고 맞춘 참고용이에요.</p></div></div></div>`)}
 function setSheet(msg){
-  sheet(`<h2>설정 <button data-close="1">닫기</button></h2><div class="body">
-  <h3>무엇을 기준으로 잴까요</h3><div class="segs">${BASES.map(([k,n])=>`<button class="seg${S.base===k?' on':''}" data-base="${k}">${n}</button>`).join('')}</div>
-  <h3>틴트 % 기준</h3><div class="segs">${[['color','컬러 합의 %'],['dye','염모제 전체의 %']].map(([k,n])=>`<button class="seg${S.tintBasis===k?' on':''}" data-tb="${k}">${n}</button>`).join('')}</div>
-  <h3>산화제 비율</h3><div class="segs">${[1,1.5,2,3,4,5,6,8,10].map(d=>`<button class="seg${S.dev===d?' on':''}" data-dev="${d}">1:${d}</button>`).join('')}</div>
-  <h3>산화제 농도</h3><div class="segs"><button class="seg${S.devAuto?' on':''}" data-dp="auto">레벨 차이에 맞춰 자동</button>${[3,6,9,12].map(d=>`<button class="seg${!S.devAuto&&S.devPct===d?' on':''}" data-dp="${d}">${d}%</button>`).join('')}</div>
-  <h3>저울 단위</h3><div class="segs">${[[1,'1g'],[.5,'0.5g'],[.1,'0.1g']].map(([v,n])=>`<button class="seg${S.step===v?' on':''}" data-step="${v}">${n}</button>`).join('')}</div>
-  <h3>레시피</h3><div class="row2"><button class="btn pri" data-copy="1">레시피 문구 복사</button><button class="btn" data-reset="1">처음 예시로</button></div>
-  <div class="row2"><input id="rname" maxlength="24" placeholder="저장할 이름 (예: 김OO 고객 애쉬)"><button class="btn pri" data-save="1">저장</button></div>
-  <div class="saves">${R.map((x,i)=>`<span><button data-load="${i}">${esc(x.n)}</button><button data-rm="${i}" aria-label="${esc(x.n)} 지우기">×</button></span>`).join('')}</div>
-  <p class="msg" id="setMsg" aria-live="polite">${esc(msg||'')}</p><textarea id="copyTx" hidden readonly rows="7" style="width:100%;font:inherit;font-size:14px"></textarea>
+  sheet(`<h2>설정 <button class="gl" data-close="1">닫기</button></h2><div class="body">
+  <h3>무엇을 기준으로 잴까요</h3><div class="segs">${BASES.map(([k,n])=>`<button class="seg gl${S.base===k?' on':''}" data-base="${k}">${n}</button>`).join('')}</div>
+  <h3>틴트 % 기준</h3><div class="segs">${[['color','컬러 합의 %'],['dye','염모제 전체의 %']].map(([k,n])=>`<button class="seg gl${S.tintBasis===k?' on':''}" data-tb="${k}">${n}</button>`).join('')}</div>
+  <h3>산화제 비율</h3><div class="segs">${[1,1.5,2,3,4,5,6,8,10].map(d=>`<button class="seg gl${S.dev===d?' on':''}" data-dev="${d}">1:${d}</button>`).join('')}</div>
+  <h3>산화제 농도</h3><div class="segs">${[3,6,9,12].map(d=>`<button class="seg gl${S.devPct===d?' on':''}" data-dp="${d}">${d}%</button>`).join('')}</div>
+  <h3>저울 단위</h3><div class="segs">${[[1,'1g'],[.5,'0.5g'],[.1,'0.1g']].map(([v,n])=>`<button class="seg gl${S.step===v?' on':''}" data-step="${v}">${n}</button>`).join('')}</div>
+  <h3>레시피</h3><div class="row2"><button class="btn go" data-copy="1">레시피 문구 복사</button><button class="btn gl" data-reset="1">모두 비우기</button></div>
+  <div class="row2"><input id="rname" maxlength="24" placeholder="저장할 이름 (예: 김OO 고객 애쉬)"><button class="btn go" data-save="1">저장</button></div>
+  <div class="saves">${R.map((x,i)=>`<span class="gl"><button data-load="${i}">${esc(x.n)}</button><button data-rm="${i}" aria-label="${esc(x.n)} 지우기">×</button></span>`).join('')}</div>
+  <p class="msg" id="setMsg" aria-live="polite">${esc(msg||'')}</p><textarea id="copyTx" hidden readonly rows="7"></textarea>
   <p class="note">저장한 레시피는 이 기기 브라우저에만 남아요.</p></div>`)}
-function tipSheet(){sheet(`<h2>이렇게 말하듯 적으면 돼요 <button data-close="1">닫기</button></h2><div class="body"><div class="ex">${EXS.map((e,i)=>`<button data-ex="${i}">${esc(e)}</button>`).join('')}</div>
-  <p class="note">키보드의 마이크 버튼으로 말해도 돼요. "1대1", "10%"(프로·퍼센트), "80g"(그램), "산화제 1대2", "6% 산화제", "9레벨", "목표 12레벨", "볼 전체 150g", "메인 40g"을 알아들어요. 컬러 이름은 그대로 적혀요. 색은 이름으로 짐작하니 틀리면 시험관을 누르고 아래 무지개에서 바꾸세요.</p></div>`)}
+function tipSheet(){sheet(`<h2>이렇게 말하듯 적으면 돼요 <button class="gl" data-close="1">닫기</button></h2><div class="body"><div class="ex">${EXS.map((e,i)=>`<button class="gl" data-ex="${i}">${esc(e)}</button>`).join('')}</div>
+  <p class="note">누르면 그대로 담겨요. 키보드의 마이크 버튼으로 말해도 돼요. "1대1", "10%"(프로·퍼센트), "80g"(그램), "산화제 1대2", "6% 산화제", "볼 전체 150g", "메인 40g"을 알아들어요. 색은 이름으로 짐작하니, 틀리면 시험관을 누르고 왼쪽 색 동그라미로 바꾸세요.</p></div>`)}
 function weigh(){const r=calc();if(r.err)return;const it=r.items;if(wIdx>=it.length)wIdx=it.length-1;const i=it[wIdx];let cum=0;const cums=it.map(x=>cum+=x.g);
-  $('#layer').innerHTML=`<div class="wm" role="dialog" aria-modal="true"><header class="ab"><h1>계량 모드</h1><button class="icon" data-close="1" aria-label="닫기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  $('#layer').innerHTML=`<div class="wm" role="dialog" aria-modal="true"><header class="ab"><h1>계량 모드</h1><button class="icon gl" data-close="1" aria-label="닫기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
   <div class="prog">${it.map((x,n)=>`<i class="${n<wIdx?'d':n===wIdx?'c':''}"></i>`).join('')}</div><div class="note" style="margin:0">${wIdx+1} / ${it.length} 단계</div>
-  <div class="hero"><div class="tube"><div class="liq" style="--c:${i.hex};height:${Math.max(6,Math.min(80,i.g/Math.max(...it.map(x=>x.g))*80))}%"></div></div><div><h3>${esc(i.name)} · ${esc(i.kind==='d'?S.devPct+'% 1:'+fmtN(S.dev):i.hn)}</h3><div class="amt">${fmtG(i.g)}g</div></div></div>
+  <div class="hero"><div class="tube" style="justify-self:center"><span class="hl"></span><div class="liq" style="--c:${i.hex};height:${Math.max(6,Math.min(80,i.g/Math.max(...it.map(x=>x.g))*80))}%"></div></div><div><h3>${esc(i.name)} · ${esc(i.kind==='d'?S.devPct+'% 1:'+fmtN(S.dev):i.hn)}</h3><div class="amt">${fmtG(i.g)}g</div></div></div>
   <div class="scale"><div><span>저울이 이 숫자가 되면 멈춰요</span><small>0으로 맞췄다면 ${fmtG(i.g)}g만 넣기</small></div><div class="led">${led(fmtG(cums[wIdx]),4)}</div></div>
-  <ul class="list">${it.map((x,n)=>`<li class="${n<wIdx?'done':n===wIdx?'now':''}"><i style="background:${x.hex}"></i><span>${n<wIdx?'✓ ':''}${esc(x.name)}</span><span>${fmtG(x.g)}g</span><small>${fmtG(cums[n])}g</small></li>`).join('')}</ul>
-  <div class="nav"><button data-wprev="1">이전</button><button class="p" data-wnext="1">${wIdx===it.length-1?'완료':'다음 단계'}</button></div></div>`}
+  <ul class="list">${it.map((x,n)=>`<li class="${n<wIdx?'done':n===wIdx?'now':''}"><i style="background:${x.hex};color:${x.hex}"></i><span>${n<wIdx?'✓ ':''}${esc(x.name)}</span><span>${fmtG(x.g)}g</span><small>${fmtG(cums[n])}g</small></li>`).join('')}</ul>
+  <div class="nav"><button class="gl" data-wprev="1">이전</button><button class="go" data-wnext="1">${wIdx===it.length-1?'완료':'다음 단계'}</button></div></div>`}
 
 /* ---------- events ---------- */
 $('#say').addEventListener('submit',e=>{e.preventDefault();const v=$('#sayIn').value.trim();if(v)applySay(v);$('#sayIn').blur()});
 document.addEventListener('click',e=>{const t=e.target.closest('button,.dim');if(!t)return;const d=t.dataset;
   if(d.close){closeLayer();return}
   if(d.k){key(d.k);return}
-  if(d.f){if(act===d.f&&d.f!=='amount'){done();return}selectF(d.f);return}
+  if(d.f){if(act===d.f&&d.f!=='amount'&&d.f!=='dev'){done();return}selectF(d.f);return}
   if(d.addtube){if(S.colors.length>=4)return;const c={id:nid(),name:'',hue:'brown',parts:1};S.colors.push(c);persist();selectF('parts:'+c.id);return}
-  if(d.hue){const o=itemOf(act);if(o){o.hue=d.hue;update()}else if(S.colors.length<4){const c={id:nid(),name:'',hue:d.hue,parts:1};S.colors.push(c);persist();selectF('parts:'+c.id)}return}
+  if(d.hues){hueOpen=true;render();return}
+  if(d.hue){const o=itemOf(act);if(o){o.hue=d.hue;hueOpen=false;rackKey='';$('#sel').dataset.id='';update()}return}
   if(d.swap){const o=itemOf(act);if(!o)return;if(act.startsWith('parts')){if(S.tints.length>=2)return;S.colors=S.colors.filter(x=>x!==o);const n={id:o.id,name:o.name,hue:o.hue,pct:10};S.tints.push(n);act='pct:'+n.id}else{if(S.colors.length>=4)return;S.tints=S.tints.filter(x=>x!==o);const n={id:o.id,name:o.name,hue:o.hue,parts:1};S.colors.push(n);act='parts:'+n.id}buf=fmtN(getF(act));fresh=true;$('#sel').dataset.id='';update();return}
   if(d.del){const o=itemOf(act);if(!o)return;S.colors=S.colors.filter(x=>x!==o);S.tints=S.tints.filter(x=>x!==o);act=null;update();return}
   if(t.id==='undo'){if(undoS){S=fix(undoS);undoS=null}$('#toast').hidden=true;act=null;update();return}
   if(t.id==='toastX'){$('#toast').hidden=true;return}
-  if(t.id==='strip'||t.id==='lvBtn'){chartSheet();return}
   if(t.id==='tipBtn'){tipSheet();return}
   if(t.id==='setBtn'){setSheet();return}
-  if(t.id==='weighBtn'){if(calc().err){toast('먼저 컬러를 담아 주세요.',false);return}wIdx=0;act=null;render();weigh();return}
+  if(t.id==='weighBtn'){const r=calc();if(r.err||!r.bowl){toast(r.err?'먼저 컬러를 담아 주세요.':'먼저 양(g)을 정해 주세요.',false);return}wIdx=0;act=null;render();weigh();return}
   if(d.ex){$('#sayIn').value=EXS[+d.ex];closeLayer();applySay(EXS[+d.ex]);return}
-  if(d.lvpick){S[pickMode]=+d.lvpick;if(pickMode==='cur')pickMode='tgt';S.devAuto=true;autoDev();update();chartSheet();return}
-  if(d.pm){pickMode=d.pm;chartSheet();return}
-  if(d.rule){const v=[3,6,9,12],i=+d.rule;S.rules[i]=v[(v.indexOf(S.rules[i])+1)%v.length];autoDev();update();chartSheet();return}
   if(d.base){const r=calc();if(!r.err){const v={main:r.items[0].g,color:r.items.filter(i=>i.kind==='c').reduce((a,i)=>a+i.g,0),dye:r.dye,bowl:r.bowl}[d.base];S.amount=Number(v.toFixed(2))}S.base=d.base;update();setSheet();return}
   if(d.tb){S.tintBasis=d.tb;update();setSheet();return}
   if(d.dev){S.dev=+d.dev;update();setSheet();return}
-  if(d.dp){if(d.dp==='auto'){S.devAuto=true;autoDev()}else{S.devAuto=false;S.devPct=+d.dp}update();setSheet();return}
+  if(d.dp){S.devPct=+d.dp;update();setSheet();return}
   if(d.step){S.step=+d.step;update();setSheet();return}
-  if(d.reset){S=example();act=null;update();setSheet('처음 예시로 돌렸어요.');return}
-  if(d.save){const n=($('#rname').value||'').trim()||('레시피 '+(R.length+1));R.unshift({n,s:JSON.parse(JSON.stringify(S))});R=R.slice(0,30);persist();setSheet('저장했어요.');return}
+  if(d.reset){undoS=JSON.parse(JSON.stringify(S));S=blank();act=null;update();closeLayer();toast('모두 비웠어요.',true);return}
+  if(d.save){if(!S.colors.length){setSheet('담긴 컬러가 없어서 저장할 게 없어요.');return}const n=($('#rname').value||'').trim()||('레시피 '+(R.length+1));R.unshift({n,s:JSON.parse(JSON.stringify(S))});R=R.slice(0,30);persist();setSheet('저장했어요.');return}
   if(d.load){const x=R[+d.load];if(x){S=fix(x.s);act=null;update();closeLayer()}return}
   if(d.rm){R.splice(+d.rm,1);persist();setSheet();return}
-  if(d.copy){const r=calc();if(r.err)return;const L=['[염색 레시피]'];r.items.forEach(i=>L.push(i.kind==='d'?`산화제 ${S.devPct}% (1:${fmtN(S.dev)}) ${fmtG(i.g)}g`:`${i.name} ${fmtG(i.g)}g`+(i.kind==='t'?` (틴트 ${fmtN(i.pct)}%)`:` (비율 ${i.sub})`)));L.push(`염모제 합 ${fmtG(r.dye)}g / 볼 전체 ${fmtG(r.bowl)}g`,`베이스 ${S.cur}레벨 → 목표 ${S.tgt}레벨`);
+  if(d.copy){const r=calc();if(r.err){setSheet('담긴 컬러가 없어요.');return}const L=['[염색 레시피]'];r.items.forEach(i=>L.push(i.kind==='d'?`산화제 ${S.devPct}% (1:${fmtN(S.dev)}) ${fmtG(i.g)}g`:`${i.name} ${fmtG(i.g)}g`+(i.kind==='t'?` (틴트 ${fmtN(i.pct)}%)`:` (비율 ${i.sub})`)));L.push(`염모제 합 ${fmtG(r.dye)}g / 볼 전체 ${fmtG(r.bowl)}g`);
     const txt=L.join('\n'),msg=$('#setMsg'),ta=$('#copyTx');const fall=()=>{ta.hidden=false;ta.value=txt;ta.select();msg.textContent='복사가 막혀 있어요. 아래 글을 길게 눌러 복사해 주세요.'};
     try{navigator.clipboard.writeText(txt).then(()=>{msg.textContent='복사했어요. 카톡에 붙여 넣으면 돼요.'},fall)}catch(err){fall()}return}
   if(d.wprev){wIdx=Math.max(0,wIdx-1);weigh();return}
