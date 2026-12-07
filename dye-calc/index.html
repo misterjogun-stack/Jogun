@@ -1,195 +1,80 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0b10">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="염색 계산기">
-<title>염색 비율 계산기</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@600;700&display=swap" rel="stylesheet">
-<style>
-/* One flow only: type the dye total on the calculator, pick "how many times" (1-10) for each tube,
-   pick the developer ratio the same way, read the grams. Dark lab glass, violet glow. */
-:root{color-scheme:dark;--ink:#f4f2f8;--mute:#c2bed0;--edge:rgba(255,255,255,.2)}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%}
-body{background:radial-gradient(120% 70% at 70% 0%,#2a2833 0%,#131219 45%,#08080c 100%);color:var(--ink);font:16px/1.4 "IBM Plex Sans KR",system-ui,sans-serif;overflow:hidden;word-break:keep-all}
-button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-button:focus-visible{outline:2px solid #c9b3ff;outline-offset:2px}
-[hidden]{display:none!important}
-.app{position:relative;margin:0 auto;max-width:460px;height:100%;display:flex;flex-direction:column;gap:8px;padding:0 0 calc(10px + env(safe-area-inset-bottom,0px));overflow:hidden;background:linear-gradient(170deg,rgba(52,50,64,.6),rgba(18,17,25,.9) 40%,rgba(10,10,15,.96))}
-.app::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.08) 0%,transparent 30%);pointer-events:none}
-@media(min-width:520px){.app{box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 30px 80px rgba(0,0,0,.6)}}
-.gl{border:1px solid var(--edge);background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.05));box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
-.ab{flex:none;height:54px;display:flex;align-items:center;gap:8px;padding:0 14px;position:relative}
-.ab h1{font-family:"Noto Serif KR",serif;font-size:21px;margin:0;margin-right:auto;background:linear-gradient(180deg,#fff,#c9c6d3);-webkit-background-clip:text;background-clip:text;color:transparent}
-.ab button{border-radius:18px;min-height:36px;padding:0 14px;font-size:13.5px;font-weight:600;color:#ddd8ea}
-.guide{flex:none;margin:-6px 14px 0;font-size:13px;color:var(--mute);text-align:center}
-.guide b{color:#fff;font-weight:600}
-/* tubes */
-.stage{flex:1;min-height:150px;margin:0 14px;border-radius:24px;position:relative;display:flex;flex-direction:column;padding:10px 8px 8px;overflow:hidden}
-.cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,62px));justify-content:center;gap:6px}
-.cols .gap{width:0}
-.gs{min-height:22px}
-.gs b{text-align:center;font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.tarea{flex:1;position:relative;min-height:0;margin-top:6px}
-.tarea::after{content:"";position:absolute;left:8%;right:8%;bottom:-6px;height:44px;border-radius:50%;background:radial-gradient(closest-side,rgba(155,107,255,.45),transparent);filter:blur(6px);pointer-events:none}
-.tarea .cols{position:absolute;inset:0 6px 12px;align-items:end}
-.chrome{background:linear-gradient(90deg,#55595f,#e9ecef 22%,#8b9097 45%,#f6f7f8 68%,#5c6066)}
-.bar{position:absolute;left:4px;right:4px;top:22%;height:10px;border-radius:5px;z-index:2;box-shadow:0 6px 12px rgba(0,0,0,.45);pointer-events:none}
-.post{position:absolute;top:22%;bottom:12px;width:7px;border-radius:4px;z-index:2;pointer-events:none}
-.plate{position:absolute;left:0;right:0;bottom:0;height:13px;border-radius:7px;z-index:2;background:linear-gradient(rgba(255,255,255,.38),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.38);box-shadow:0 8px 16px rgba(0,0,0,.5);pointer-events:none}
-.tube{justify-self:center;width:min(42px,88%);height:96%;position:relative;padding:0;border:0;border-radius:5px 5px 20px 20px;background:linear-gradient(90deg,rgba(255,255,255,.28),rgba(255,255,255,.05) 18%,rgba(255,255,255,.02) 55%,rgba(255,255,255,.12) 80%,rgba(255,255,255,.38));box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset -6px 0 10px rgba(0,0,0,.25);touch-action:manipulation}
-.tube::before{content:"";position:absolute;left:-3px;right:-3px;top:-5px;height:10px;border-radius:50%;border:1.5px solid rgba(255,255,255,.75);z-index:3}
-.tube .hl{position:absolute;left:22%;top:12px;bottom:16px;width:4px;border-radius:2px;background:linear-gradient(rgba(255,255,255,.85),rgba(255,255,255,.08));z-index:2}
-.tube.on{box-shadow:inset 0 0 0 1.5px #c9b3ff,0 0 0 3px rgba(155,107,255,.6),0 0 20px rgba(155,107,255,.55)}
-.tube.add{border:1.5px dashed rgba(255,255,255,.4);box-shadow:none;background:rgba(255,255,255,.03);display:grid;place-items:center;font-size:22px;color:#cfcbdc}
-.tube.add::before{display:none}
-.liq{position:absolute;left:1px;right:1px;bottom:1px;border-radius:0 0 19px 19px;background:radial-gradient(60% 35% at 40% 72%,color-mix(in srgb,var(--c) 45%,#fff),transparent 70%),linear-gradient(90deg,color-mix(in srgb,var(--c) 60%,#000),var(--c) 35%,color-mix(in srgb,var(--c) 75%,#fff) 60%,color-mix(in srgb,var(--c) 70%,#000));box-shadow:0 0 16px color-mix(in srgb,var(--c) 65%,transparent);transition:height .45s cubic-bezier(.3,1.3,.5,1)}
-.liq::before{content:"";position:absolute;left:0;right:0;top:-4px;height:8px;border-radius:50%;background:color-mix(in srgb,var(--c) 50%,#fff);opacity:.9}
-.tl{padding-top:6px}
-.tl div{text-align:center;font-size:12px;line-height:1.2;color:#dcd8e6}
-.tl div b{display:block;font-size:17px;color:#fff;font-variant-numeric:tabular-nums}
-/* ratio picker */
-.pick{flex:none;margin:0 14px;border-radius:20px;padding:8px 10px 10px}
-.ph{display:flex;align-items:center;gap:8px;min-height:30px;margin-bottom:6px;font-size:14px}
-.ph span{flex:1}
-.ph b{color:#fff}
-.ph small{color:var(--mute);font-size:12.5px}
-.ph button{border-radius:10px;min-height:30px;padding:0 12px;font-size:13px;font-weight:600;color:#ffb4b4}
-.nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-.nums button{min-height:40px;border-radius:12px;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;touch-action:manipulation}
-.nums button.on{background:linear-gradient(180deg,#6a44c4,#3a2470);border-color:rgba(200,170,255,.9);box-shadow:0 0 14px rgba(155,107,255,.6),inset 0 1px 0 rgba(255,255,255,.35);color:#fff}
-/* result + calculator */
-.res{flex:none;margin:0 14px;text-align:center;font-size:14px;line-height:1.45;color:#dcd8e6;font-variant-numeric:tabular-nums;min-height:42px}
-.res b{color:#fff;font-size:15px}
-.calc{flex:none;margin:0 14px;border-radius:24px;padding:10px;display:flex;flex-direction:column;gap:8px}
-.led{border-radius:14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px 12px;background:linear-gradient(#07070b,#121019);box-shadow:inset 0 3px 10px rgba(0,0,0,.9),inset 0 0 0 1px rgba(155,107,255,.35)}
-.led .lab{font-size:13px;color:#c9b6ff;white-space:nowrap}
-.led .u{font-size:18px;color:#c9b6ff;font-weight:600}
-.led svg{display:block;width:100%;height:auto;max-height:40px}
-.led .on{fill:#e9dcff;filter:drop-shadow(0 0 3px rgba(167,123,255,.95))}
-.led .off{fill:#1d1828}
-.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:clamp(36px,5.6vh,50px);gap:7px}
-.k{border-radius:13px;font-size:20px;font-weight:600;color:#fff;background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 4px 10px rgba(0,0,0,.4);touch-action:manipulation;transition:transform .06s,background .06s}
-.k:active{transform:translateY(2px);background:rgba(255,255,255,.22)}
-.k.f{background:linear-gradient(160deg,rgba(255,255,255,.3),rgba(255,255,255,.1));color:#efeaff}
-.k.w{grid-column:span 2}
-.k.p{grid-row:span 2;font-size:17px;background:linear-gradient(180deg,#5d3bb0,#2b1a55);border-color:rgba(190,160,255,.8);box-shadow:0 0 18px rgba(155,107,255,.5),inset 0 1px 0 rgba(255,255,255,.35)}
-@media(max-height:700px){.ab{height:46px}.app{gap:6px}.nums button{min-height:34px;font-size:16px}.keys{grid-auto-rows:34px;gap:5px}.k{font-size:18px}.led svg{max-height:28px}.res{min-height:40px;font-size:13px}.guide{font-size:12px}}
-@media(prefers-reduced-motion:reduce){.liq,.k{transition:none}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b10">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="염색 계산기">
+  <title>염색 비율 계산기</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@600;700&display=swap">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="app">
-  <header class="ab">
-    <h1>염색 계산기</h1>
-    <button class="gl" id="resetBtn">처음부터</button>
-  </header>
-  <p class="guide"><b>약 총량</b>을 계산기로 넣고, 시험관마다 <b>몇 배</b> 넣을지 고르세요.</p>
+  <main class="app">
+    <header class="top">
+      <h1>염색 계산기</h1>
+      <button class="glass" id="resetBtn">처음부터</button>
+    </header>
+    <p class="guide"><b>약 총량</b>을 계산기로 넣고, 시험관마다 <b>몇 배</b> 넣을지 고르세요.</p>
 
-  <div class="stage gl">
-    <div class="cols gs" id="gs"></div>
-    <div class="tarea"><div class="bar chrome"></div><div class="post chrome" style="left:3px"></div><div class="post chrome" style="right:3px"></div><div class="plate"></div><div class="cols" id="tubes"></div></div>
-    <div class="cols tl" id="tl"></div>
-  </div>
+    <!-- 시험관: 위에 그램, 아래에 배수와 이름 -->
+    <section class="stage glass" aria-label="시험관">
+      <div class="cols grams" id="grams"></div>
+      <div class="rack">
+        <div class="bar chrome"></div>
+        <div class="post l chrome"></div>
+        <div class="post r chrome"></div>
+        <div class="plate"></div>
+        <div class="cols" id="tubes"></div>
+      </div>
+      <div class="cols labels" id="labels"></div>
+    </section>
 
-  <div class="pick gl">
-    <div class="ph"><span id="pickLab"></span><button class="gl" id="delBtn">빼기</button></div>
-    <div class="nums" id="nums"></div>
-  </div>
+    <!-- 고른 시험관의 배수 1~10 -->
+    <section class="picker glass" aria-label="몇 배 고르기">
+      <div class="picker-head">
+        <span id="pickerLabel"></span>
+        <button class="glass" id="removeBtn">빼기</button>
+      </div>
+      <div class="numbers" id="numbers"></div>
+    </section>
 
-  <div class="res" id="res" aria-live="polite"></div>
+    <p class="result" id="result" aria-live="polite"></p>
 
-  <div class="calc gl">
-    <div class="led"><span class="lab">약 총량</span><div id="led"></div><span class="u">g</span></div>
-    <div class="keys">
-      <button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button><button class="k f" data-k="B" aria-label="한 글자 지우기">←</button>
-      <button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button><button class="k f" data-k="C" aria-label="모두 지우기">C</button>
-      <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button><button class="k p" data-k="=">완료</button>
-      <button class="k w" data-k="0">0</button><button class="k" data-k=".">.</button>
-    </div>
-  </div>
-</div>
+    <!-- 약 총량 입력 -->
+    <section class="calc glass" aria-label="계산기">
+      <div class="screen">
+        <span class="label">약 총량</span>
+        <div id="screen"></div>
+        <span class="unit">g</span>
+      </div>
+      <div class="keys">
+        <button class="key" data-key="7">7</button>
+        <button class="key" data-key="8">8</button>
+        <button class="key" data-key="9">9</button>
+        <button class="key fn" data-key="back" aria-label="한 글자 지우기">←</button>
 
-<script>
-{
-const $=s=>document.querySelector(s);
-const COLORS=['#9b5cff','#e0609a','#e8a23a','#3fb5a8'],DEVC='#e8e2f2',MAXD=4,LSK='dyecalc_simple';
-const blank=()=>({amt:0,dyes:[1,1],dev:1});
-let S=blank(),act=0,buf='',fresh=true; // act: dye index, or 'dev'
-try{const o=JSON.parse(localStorage.getItem(LSK)||'null');
-  if(o&&Array.isArray(o.dyes)&&o.dyes.length){S={amt:Math.max(0,+o.amt||0),dyes:o.dyes.slice(0,MAXD).map(v=>Math.min(10,Math.max(1,Math.round(+v)||1))),dev:Math.min(10,Math.max(1,Math.round(+o.dev)||1))}}}catch(e){}
-const save=()=>{try{localStorage.setItem(LSK,JSON.stringify(S))}catch(e){}};
-const fmt=v=>{const s=(Math.round(v*10)/10).toFixed(1);return s.endsWith('.0')?s.slice(0,-2):s};
+        <button class="key" data-key="4">4</button>
+        <button class="key" data-key="5">5</button>
+        <button class="key" data-key="6">6</button>
+        <button class="key fn" data-key="clear" aria-label="모두 지우기">C</button>
 
-/* split the total by the ratios; whole grams (0.1 g under 20 g) that always add up to the total */
-function split(total,parts){
-  const step=total<20?.1:1,P=parts.reduce((a,b)=>a+b,0),units=Math.round(total/step);
-  const raw=parts.map(p=>units*p/P),base=raw.map(Math.floor);let left=units-base.reduce((a,b)=>a+b,0);
-  raw.map((r,i)=>[r-base[i],i]).sort((a,b)=>b[0]-a[0]).forEach(([,i])=>{if(left>0){base[i]++;left--}});
-  return base.map(u=>Number((u*step).toFixed(1)))}
-function calc(){const g=S.amt>0?split(S.amt,S.dyes):S.dyes.map(()=>0);const dev=Number((S.amt*S.dev).toFixed(1));return{g,dev,bowl:Number((S.amt+dev).toFixed(1))}}
+        <button class="key" data-key="1">1</button>
+        <button class="key" data-key="2">2</button>
+        <button class="key" data-key="3">3</button>
+        <button class="key done" data-key="done">완료</button>
 
-/* 7-segment display */
-const T=5,hz=(x1,x2,y)=>`${x1},${y} ${x1+T/2},${y-T/2} ${x2-T/2},${y-T/2} ${x2},${y} ${x2-T/2},${y+T/2} ${x1+T/2},${y+T/2}`;
-const vt=(x,y1,y2)=>`${x},${y1} ${x+T/2},${y1+T/2} ${x+T/2},${y2-T/2} ${x},${y2} ${x-T/2},${y2-T/2} ${x-T/2},${y1+T/2}`;
-const SEG={a:hz(5,27,4),b:vt(28,5,27),c:vt(28,29,51),d:hz(5,27,52),e:vt(4,29,51),f:vt(4,5,27),g:hz(5,27,28)};
-const MAP={'0':'abcdef','1':'bc','2':'abged','3':'abgcd','4':'fgbc','5':'afgcd','6':'afgedc','7':'abc','8':'abcdefg','9':'abcdfg',' ':''};
-function led(str,n){const cells=[];for(const ch of str){if(ch==='.'){if(cells.length&&!cells[cells.length-1].dp)cells[cells.length-1].dp=1;else cells.push({ch:'0',dp:1})}else cells.push({ch:MAP[ch]!==undefined?ch:' ',dp:0})}
-  while(cells.length<n)cells.unshift({ch:' ',dp:0});
-  return `<svg viewBox="-4 0 ${n*38+4} 58" aria-label="${str}">`+cells.slice(-n).map((c,i)=>`<g transform="translate(${i*38+6} 1) skewX(-7)">`+Object.keys(SEG).map(s=>`<polygon class="${MAP[c.ch].includes(s)?'on':'off'}" points="${SEG[s]}"/>`).join('')+`<circle cx="33" cy="52" r="3" class="${c.dp?'on':'off'}"/></g>`).join('')+'</svg>'}
+        <button class="key wide" data-key="0">0</button>
+        <button class="key" data-key=".">.</button>
+      </div>
+    </section>
+  </main>
 
-const name=i=>'약 '+(i+1);
-function render(){
-  const r=calc(),add=S.dyes.length<MAXD;
-  const items=S.dyes.map((p,i)=>({k:i,c:COLORS[i],g:r.g[i],top:p,lab:name(i)}));
-  items.push({k:'dev',c:DEVC,g:r.dev,top:'1:'+S.dev,lab:'산화제'});
-  const cols=[...items.slice(0,-1),...(add?[{k:'add'}]:[]),items[items.length-1]];
-  const n=cols.length,mx=Math.max(1,...items.map(i=>i.g));
-  ['#gs','#tubes','#tl'].forEach(s=>$(s).style.setProperty('--n',n));
-  $('#gs').innerHTML=cols.map(c=>c.k==='add'?'<b></b>':`<b>${S.amt>0?fmt(c.g)+'g':'—'}</b>`).join('');
-  $('#tubes').innerHTML=cols.map(c=>c.k==='add'?'<button class="tube add" data-add="1" aria-label="약 추가">+</button>'
-    :`<button class="tube${act===c.k?' on':''}" data-t="${c.k}" aria-label="${c.lab} 고르기"><span class="hl"></span><div class="liq" style="--c:${c.c};height:${c.g>0?Math.max(6,c.g/mx*82):0}%"></div></button>`).join('');
-  $('#tl').innerHTML=cols.map(c=>c.k==='add'?'<div><b>+</b>추가</div>':`<div><b>${c.top}</b>${c.lab}</div>`).join('');
-  // picker
-  const isDev=act==='dev',cur=isDev?S.dev:S.dyes[act];
-  $('#pickLab').innerHTML=isDev?'<b>산화제</b> 약의 몇 배? <small>(1 : 숫자)</small>':`<b>${name(act)}</b> 몇 배 넣을까요?`;
-  $('#delBtn').hidden=isDev||S.dyes.length<2;
-  $('#nums').innerHTML=Array.from({length:10},(_,i)=>`<button class="gl${cur===i+1?' on':''}" data-n="${i+1}" aria-label="${isDev?'1 대 '+(i+1):(i+1)+'배'}">${i+1}</button>`).join('');
-  // result
-  $('#res').innerHTML=S.amt>0
-    ?`${S.dyes.join(' : ')} → <b>${r.g.map(fmt).join('g + ')}g</b> = ${fmt(S.amt)}g<br>산화제 1:${S.dev} → <b>${fmt(r.dev)}g</b> · 볼 전체 <b>${fmt(r.bowl)}g</b>`
-    :'아래 계산기로 약 총량(g)을 넣어 주세요';
-  $('#led').innerHTML=led(!fresh?(buf||'0'):fmt(S.amt),6);
-  save()}
-
-function key(k){
-  if(/^\d$/.test(k)){if(fresh){buf='';fresh=false}if(buf==='0')buf='';if(buf.replace('.','').length<5&&!(buf.includes('.')&&buf.split('.')[1].length>=1))buf+=k}
-  else if(k==='.'){if(fresh){buf='0';fresh=false}if(!buf.includes('.'))buf=(buf||'0')+'.'}
-  else if(k==='B'){if(fresh){buf=fmt(S.amt);fresh=false}buf=buf.slice(0,-1)}
-  else if(k==='C'){fresh=false;buf=''}
-  else if(k==='='){fresh=true;render();return}
-  S.amt=Math.min(9999,parseFloat(buf)||0);render()}
-
-document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
-  if(d.k){key(d.k);return}
-  if(d.t!==undefined){act=d.t==='dev'?'dev':+d.t;render();return}
-  if(d.n){const v=+d.n;if(act==='dev')S.dev=v;else S.dyes[act]=v;render();return}
-  if(d.add){if(S.dyes.length<MAXD){S.dyes.push(1);act=S.dyes.length-1;render()}return}
-  if(t.id==='delBtn'){if(act!=='dev'&&S.dyes.length>1){S.dyes.splice(act,1);act=Math.min(act,S.dyes.length-1);render()}return}
-  if(t.id==='resetBtn'){S=blank();act=0;buf='';fresh=true;render();return}
-});
-document.addEventListener('keydown',e=>{const m={Backspace:'B',Delete:'C',Escape:'C',Enter:'=','.':'.'};const k=/^\d$/.test(e.key)?e.key:m[e.key];if(!k)return;e.preventDefault();key(k)});
-
-render();
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-}
-</script>
+  <script src="app.js"></script>
 </body>
 </html>
