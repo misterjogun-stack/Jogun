@@ -1,7 +1,7 @@
 // 홈 화면 앱용 오프라인 캐시
 // 이 사이트의 파일은 늘 인터넷에서 새로 받고, 끊겼을 때만 저장해 둔 것을 쓴다.
 // 글꼴은 바뀌지 않으니 저장해 둔 것을 먼저 쓴다.
-const CACHE = 'dyecalc-v9';
+const CACHE = 'dyecalc-v10';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-192.png'];
 
 self.addEventListener('install', (e) => {

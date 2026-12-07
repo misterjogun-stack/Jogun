@@ -610,7 +610,7 @@
   render();
 
   // ---------- 여는 화면 ----------
-  // 직접 바꾼 제목을 보여 주고, 1.7초 뒤(누르면 바로) 사라진다.
+  // 직접 바꾼 제목을 보여 주고, 3.2초 뒤(누르면 바로) 사라진다. 시험관이 다 차고 글씨를 읽을 시간을 둔다.
   const splash = $('#splash');
   $('#splashTitle').textContent = titleOf();
   const hideSplash = () => {
@@ -619,7 +619,7 @@
     setTimeout(() => splash.remove(), 500);
   };
   splash.addEventListener('pointerdown', hideSplash);
-  setTimeout(hideSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 700 : 1700);
+  setTimeout(hideSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 2000 : 3200);
 
   // 홈 화면에 추가했을 때 인터넷이 끊겨도 열리도록
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

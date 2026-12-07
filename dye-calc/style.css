@@ -415,7 +415,7 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
   box-shadow: 0 0 40px rgba(var(--violet), .45);
 }
 .splash .tube { display: block; width: 46px; height: 150px; }
-.splash .liquid { height: 0; animation: fill .9s cubic-bezier(.3, 1.2, .5, 1) var(--d) forwards; }
+.splash .liquid { height: 0; animation: fill 1.2s cubic-bezier(.3, 1.2, .5, 1) var(--d) forwards; }
 @keyframes fill { to { height: var(--h); } }
 .splash-title {
   margin: 6px 0 0;
@@ -428,9 +428,9 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
   background-clip: text;
   color: transparent;
   opacity: 0;
-  animation: rise .6s ease .5s forwards;
+  animation: rise .7s ease .9s forwards;
 }
-.splash-sub { margin: -8px 0 0; font-size: 14px; color: var(--mute); opacity: 0; animation: rise .6s ease .75s forwards; }
+.splash-sub { margin: -8px 0 0; font-size: 14px; color: var(--mute); opacity: 0; animation: rise .7s ease 1.3s forwards; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
