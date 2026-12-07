@@ -1,8 +1,9 @@
-// 비율 계산기 (기본 이름: 염색 계산기)
+// 믹스랩: 비율 계산기
 // 총량(g)을 시험관마다 고른 배수(1~10)대로 나누고, 마지막 시험관(기본 이름: 산화제)은 총량의 1~10배로 계산한다.
 // 첨가제는 총량의 5~50%(5% 단위)로 더한다. 예) 총량 100g, 첨가제 10% → 10g
 // 예) 100g, 약 1 = 1배, 약 2 = 2배, 산화제 1:2 → 33g + 67g, 산화제 200g, 볼 전체 300g
 // 제목과 시험관 이름은 바꿀 수 있어서 염색 말고 다른 배합에도 쓸 수 있다.
+// 배합은 레시피로 이름을 붙여 이 기기에 저장해 두고 다시 불러올 수 있다.
 
 (() => {
   'use strict';
@@ -15,14 +16,20 @@
   const MAX_TOTAL = 9999;
   const MAX_NAME = 8;   // 시험관 이름 (시험관 아래에 들어갈 길이)
   const MAX_TITLE = 14;
-  const DEFAULT_TITLE = '염색 계산기';
+  const DEFAULT_TITLE = '믹스랩';
+  const OLD_TITLES = ['염색 계산기', '비율계산기', '비율 계산기']; // 예전 기본 이름은 새 이름으로 바꿔 보여 준다
   const DEFAULT_DEV_NAME = '산화제';
   const DEFAULT_MIX_NAME = '첨가제';
   const STORAGE_KEY = 'dyecalc_simple';
   const SOUND_KEY = 'dyecalc_sound';
+  const RECIPE_KEY = 'mixlab_recipes';
+  const MAX_RECIPES = 50;
+  const MAX_RECIPE_NAME = 16;
+  const FEEDBACK_URL = 'https://ig.me/m/soowan_jg'; // 인스타그램 DM 창이 바로 열린다
 
   const $ = (sel) => document.querySelector(sel);
   const clampRatio = (v) => Math.min(10, Math.max(1, Math.round(+v) || 1));
+  const clampTotal = (v) => Math.min(MAX_TOTAL, Math.max(0, +v || 0));
   const clampPercent = (v) => Math.min(50, Math.max(0, Math.round((+v || 0) / 5) * 5)); // 0 = 첨가제 없음
   const cleanName = (v, max = MAX_NAME) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
   const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -105,21 +112,27 @@
     devName: keep.devName || '',
   });
 
+  // 저장해 둔 배합(마지막 화면이나 레시피)을 믿지 않고 범위 안으로 다시 맞춘다
+  function cleanMix(saved) {
+    const dyes = saved.dyes.slice(0, MAX_DYES).map(clampRatio);
+    return {
+      total: clampTotal(saved.total ?? saved.amt), // amt: 예전 저장 형식
+      dyes,
+      names: dyes.map((_, i) => cleanName((saved.names || [])[i])),
+      mix: clampPercent(saved.mix),
+      mixName: cleanName(saved.mixName),
+      dev: clampRatio(saved.dev),
+      devName: cleanName(saved.devName),
+    };
+  }
+  const isMix = (v) => v && Array.isArray(v.dyes) && v.dyes.length > 0;
+
   function loadState() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-      if (!saved || !Array.isArray(saved.dyes) || !saved.dyes.length) return newState();
-      const dyes = saved.dyes.slice(0, MAX_DYES).map(clampRatio);
-      return {
-        title: cleanName(saved.title, MAX_TITLE),
-        total: Math.min(MAX_TOTAL, Math.max(0, +(saved.total ?? saved.amt) || 0)),
-        dyes,
-        names: dyes.map((_, i) => cleanName((saved.names || [])[i])),
-        mix: clampPercent(saved.mix),
-        mixName: cleanName(saved.mixName),
-        dev: clampRatio(saved.dev),
-        devName: cleanName(saved.devName),
-      };
+      if (!isMix(saved)) return newState();
+      const title = cleanName(saved.title, MAX_TITLE);
+      return { title: OLD_TITLES.includes(title) ? '' : title, ...cleanMix(saved) };
     } catch {
       return newState();
     }
@@ -140,31 +153,23 @@
   const devName = () => state.devName || DEFAULT_DEV_NAME;
   const mixName = () => state.mixName || DEFAULT_MIX_NAME;
   const selectedName = () => (selected === 'dev' ? devName() : selected === 'mix' ? mixName() : dyeName(selected));
+  const selectedColor = () => (selected === 'dev' ? DEV_COLOR : selected === 'mix' ? MIX_COLOR : DYE_COLORS[selected]);
 
   // ---------- 계산 ----------
   const round1 = (v) => Math.round(v * 10) / 10;
   const fmt = (v) => String(round1(v));
 
-  // 총량을 비율대로 나눈다. 1g 단위(20g 미만이면 0.1g)로 반올림하되 합은 꼭 총량과 같게 맞춘다.
+  // 총량을 비율대로 나눈다. 같은 배수는 늘 같은 양이 되도록 칸마다 따로 0.1g 단위로 반올림한다.
+  // 예) 200g을 1:1:1 → 66.7g씩 (1g 단위로 억지로 합을 맞추면 67g, 67g, 66g처럼 달라 보인다)
   function splitByRatio(total, ratios) {
-    const step = total < 20 ? 0.1 : 1;
-    const units = Math.round(total / step);
     const sum = ratios.reduce((a, b) => a + b, 0);
-    const exact = ratios.map((r) => (units * r) / sum);
-    const parts = exact.map(Math.floor);
-    let left = units - parts.reduce((a, b) => a + b, 0);
-    exact
-      .map((v, i) => ({ i, rest: v - parts[i] }))
-      .sort((a, b) => b.rest - a.rest)
-      .forEach(({ i }) => { if (left > 0) { parts[i]++; left--; } });
-    return parts.map((u) => round1(u * step));
+    return ratios.map((r) => round1((total * r) / sum));
   }
 
   function calculate() {
     const dyeGrams = state.total > 0 ? splitByRatio(state.total, state.dyes) : state.dyes.map(() => 0);
     const devGrams = round1(state.total * state.dev);
-    const step = state.total < 20 ? 0.1 : 1; // 약과 같은 단위로 반올림
-    const mixGrams = round1(Math.round((state.total * state.mix) / 100 / step) * step);
+    const mixGrams = round1((state.total * state.mix) / 100);
     return { dyeGrams, devGrams, mixGrams, bowl: round1(state.total + devGrams + mixGrams) };
   }
 
@@ -242,12 +247,15 @@
     const most = Math.max(1, ...filled.map((c) => c.grams));
     ['#grams', '#tubes', '#labels'].forEach((sel) => $(sel).style.setProperty('--n', cols.length));
 
+    // 고른 시험관은 그램과 이름도 그 시험관 색으로 밝힌다
+    const mark = (c) => (String(selected) === c.key ? ` class="on" style="--c:${c.color}"` : '');
     $('#grams').innerHTML = cols.map((c) =>
-      c.key === 'add' ? '<b></b>' : `<b>${state.total > 0 && !(c.key === 'mix' && !state.mix) ? fmt(c.grams) + 'g' : '—'}</b>`
+      c.key === 'add' ? '<b></b>' : `<b${mark(c)}>${state.total > 0 && !(c.key === 'mix' && !state.mix) ? fmt(c.grams) + 'g' : '—'}</b>`
     ).join('');
     $('#labels').innerHTML = cols.map((c) =>
-      c.key === 'add' ? '<div><b>+</b>추가</div>' : `<div><b>${c.top}</b>${esc(c.name)}</div>`
+      c.key === 'add' ? '<div><b>+</b>추가</div>' : `<div${mark(c)}><b>${c.top}</b>${esc(c.name)}</div>`
     ).join('');
+    $('.stage').classList.toggle('crowded', cols.length > 5); // 칸이 많으면 글씨를 조금 줄인다
 
     const shape = cols.map((c) => c.key).join(',');
     if (shape !== rackShape) {
@@ -255,13 +263,14 @@
       $('#tubes').innerHTML = cols.map((c) =>
         c.key === 'add'
           ? '<button class="tube add" data-add aria-label="시험관 추가">+</button>'
-          : `<button class="tube" data-tube="${c.key}"><span class="shine"></span><span class="liquid" style="--c:${c.color};height:0%"></span></button>`
+          : `<button class="tube" data-tube="${c.key}" style="--c:${c.color}"><span class="shine"></span><span class="liquid" style="height:0%"></span></button>`
       ).join('');
       void $('#tubes').offsetHeight; // 높이 0%에서 시작해 차오르도록
     }
     for (const c of filled) {
       const tube = $(`#tubes [data-tube="${c.key}"]`);
       tube.setAttribute('aria-label', `${c.name} 고르기`);
+      tube.setAttribute('aria-pressed', String(String(selected) === c.key));
       tube.classList.toggle('on', String(selected) === c.key);
       tube.querySelector('.liquid').style.height = c.grams > 0 ? `${Math.max(6, (c.grams / most) * 82)}%` : '0%';
     }
@@ -270,7 +279,7 @@
   function renderPicker() {
     const isDev = selected === 'dev';
     const isMix = selected === 'mix';
-    const name = esc(selectedName());
+    const name = `<i class="dot" style="--c:${selectedColor()}"></i>${esc(selectedName())}`;
 
     if (editing === 'tube') {
       if (!$('#pickerHead [data-name-form]')) {
@@ -358,6 +367,106 @@
     render();
   }
 
+  // ---------- 레시피 ----------
+  // 지금 배합(총량, 배수, 이름, 첨가제, 산화제)을 이름 붙여 이 기기에 저장한다. 같은 이름이면 덮어쓴다.
+  const sheet = $('#recipeSheet');
+  let recipes = loadRecipes();
+  let armed = null; // '지우기'를 한 번 누른 레시피. 한 번 더 눌러야 지운다.
+
+  function loadRecipes() {
+    try {
+      const list = JSON.parse(localStorage.getItem(RECIPE_KEY) || '[]');
+      if (!Array.isArray(list)) return [];
+      return list.filter(isMix).slice(0, MAX_RECIPES).map((r, i) => ({
+        id: String(r.id || `r${i}`),
+        name: cleanName(r.name, MAX_RECIPE_NAME) || '이름 없음',
+        ...cleanMix(r),
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  function storeRecipes() {
+    try { localStorage.setItem(RECIPE_KEY, JSON.stringify(recipes)); return true; } catch { return false; }
+  }
+
+  // 예) 애쉬그레이·약 2 = 1:2 · 산화제 1:2 · 첨가제 10% · 총량 100g
+  function describe(m) {
+    const names = m.dyes.map((_, i) => esc(m.names[i] || `약 ${i + 1}`)).join('·');
+    const parts = [`${names} = ${m.dyes.join(':')}`, `${esc(m.devName || DEFAULT_DEV_NAME)} 1:${m.dev}`];
+    if (m.mix) parts.push(`${esc(m.mixName || DEFAULT_MIX_NAME)} ${m.mix}%`);
+    parts.push(m.total > 0 ? `총량 ${fmt(m.total)}g` : '총량 없음');
+    return parts.join(' · ');
+  }
+
+  function renderSheet(message = '') {
+    $('#recipeNow').innerHTML = `<b>지금 배합</b> ${describe(state)}`;
+    $('#recipeMsg').textContent = message;
+    $('#recipeList').innerHTML = recipes.length
+      ? recipes.map((r) => {
+        const sure = armed === r.id;
+        return `<li><button class="recipe-load" data-load="${esc(r.id)}" aria-label="${esc(r.name)} 불러오기"><b>${esc(r.name)}</b><span>${describe(r)}</span></button>` +
+          `<button class="glass recipe-del${sure ? ' armed' : ''}" data-del="${esc(r.id)}" aria-label="${esc(r.name)} ${sure ? '정말 지우기' : '지우기'}">${sure ? '정말<br>지우기' : '지우기'}</button></li>`;
+      }).join('')
+      : '<li class="empty">아직 저장한 레시피가 없어요.<br>배합을 맞춘 뒤 이름을 넣고 저장해 보세요.</li>';
+  }
+
+  function openSheet() {
+    armed = null;
+    renderSheet();
+    sheet.showModal();
+    sound.play('tube');
+  }
+
+  function saveRecipe() {
+    const input = $('#recipeName');
+    const name = cleanName(input.value, MAX_RECIPE_NAME) || `레시피 ${recipes.length + 1}`;
+    const same = recipes.findIndex((r) => r.name === name);
+    if (same < 0 && recipes.length >= MAX_RECIPES) {
+      return renderSheet(`레시피는 ${MAX_RECIPES}개까지 저장돼요. 안 쓰는 것을 지워 주세요.`);
+    }
+    const recipe = { id: same >= 0 ? recipes[same].id : `r${Date.now()}`, name, ...cleanMix(state) };
+    if (same >= 0) recipes.splice(same, 1);
+    recipes.unshift(recipe); // 새로 저장한 것이 맨 위
+    armed = null;
+    if (!storeRecipes()) return renderSheet('이 기기에 저장하지 못했어요. 사파리 개인정보 보호 모드인지 확인해 주세요.');
+    input.value = '';
+    input.blur();
+    sound.play('save');
+    renderSheet(same >= 0 ? `"${name}"을(를) 새 배합으로 덮어썼어요.` : `"${name}" 저장했어요.`);
+  }
+
+  function useRecipe(id) {
+    const r = recipes.find((x) => x.id === id);
+    if (!r) return;
+    const { id: _id, name: _name, ...mix } = r;
+    state = { ...state, ...mix, total: mix.total > 0 ? mix.total : state.total }; // 제목은 그대로 둔다
+    selected = 0;
+    typed = '';
+    startFresh = true;
+    sheet.close();
+    sound.play('done');
+    render();
+  }
+
+  function deleteRecipe(id) {
+    if (armed !== id) {
+      armed = id;
+      sound.play('key');
+      return renderSheet();
+    }
+    const r = recipes.find((x) => x.id === id);
+    recipes = recipes.filter((x) => x.id !== id);
+    armed = null;
+    storeRecipes();
+    sound.play('remove');
+    renderSheet(r ? `"${r.name}" 지웠어요.` : '');
+  }
+
+  sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); }); // 바깥 어두운 곳을 누르면 닫힌다
+  $('#feedbackLink').href = FEEDBACK_URL;
+
   // ---------- 계산기 ----------
   function pressKey(k) {
     if (/^\d$/.test(k)) {
@@ -389,6 +498,7 @@
   // ---------- 동작 ----------
   document.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (e.target.matches('[data-recipe-form]')) return saveRecipe();
     finishEditing();
   });
 
@@ -409,6 +519,8 @@
     const d = btn.dataset;
 
     if (d.key) return pressKey(d.key);
+    if (d.load) return useRecipe(d.load);
+    if (d.del) return deleteRecipe(d.del);
 
     if (d.tube !== undefined) {
       selected = d.tube === 'dev' || d.tube === 'mix' ? d.tube : Number(d.tube);
@@ -459,6 +571,12 @@
       case 'renameBtn':
         startEditing('tube');
         break;
+      case 'recipeBtn':
+        openSheet();
+        break;
+      case 'closeSheetBtn':
+        sheet.close();
+        break;
       case 'titleBtn':
         startEditing('title');
         break;
@@ -482,7 +600,7 @@
   const KEYBOARD = { Backspace: 'back', Delete: 'clear', Escape: 'clear', Enter: 'done', '.': '.' };
   document.addEventListener('keydown', (e) => {
     if (editing && e.key === 'Escape') return cancelEditing(); // 이름 바꾸기 취소
-    if (editing || e.target.matches('input')) return;
+    if (editing || sheet.open || e.target.matches('input')) return;
     const k = /^\d$/.test(e.key) ? e.key : KEYBOARD[e.key];
     if (!k) return;
     e.preventDefault();

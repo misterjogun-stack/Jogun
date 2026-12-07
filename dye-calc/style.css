@@ -1,4 +1,4 @@
-/* 염색 비율 계산기
+/* 믹스랩: 비율 계산기
    한 화면, 한 흐름: 약 총량을 계산기로 넣고, 시험관마다 몇 배(1~10)인지 고른다.
    어두운 실험실 느낌: 유리 패널, 크롬 거치대, 보라색 빛 하나만 포인트로 쓴다. */
 
@@ -107,7 +107,9 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
 /* 그램 줄, 시험관 줄, 이름 줄이 같은 칸에 맞춰지도록 세 줄 모두 같은 격자를 쓴다 */
 .cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 80px)); justify-content: center; gap: 4px; }
 .grams { min-height: 22px; }
-.grams b { text-align: center; font-size: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.grams b { text-align: center; font-size: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; color: #b9b4c8; transition: color .2s; }
+.grams b.on { color: #fff; text-shadow: 0 0 10px var(--c), 0 0 2px var(--c); }
+.stage.crowded .grams b { font-size: 14px; }
 .rack { flex: 1; min-height: 0; margin-top: 6px; position: relative; }
 .rack::after {
   content: "";
@@ -145,6 +147,7 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
   position: relative;
   background: linear-gradient(90deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, .05) 18%, rgba(255, 255, 255, .02) 55%, rgba(255, 255, 255, .12) 80%, rgba(255, 255, 255, .38));
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .55), inset -6px 0 10px rgba(0, 0, 0, .25);
+  transition: transform .3s cubic-bezier(.3, 1.5, .5, 1), opacity .2s, filter .2s, box-shadow .2s;
 }
 .tube::before { /* 입구 테두리 */
   content: "";
@@ -163,7 +166,18 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
   background: linear-gradient(rgba(255, 255, 255, .85), rgba(255, 255, 255, .08));
   z-index: 2;
 }
-.tube.on { box-shadow: inset 0 0 0 1.5px #c9b3ff, 0 0 0 3px rgba(var(--violet), .6), 0 0 20px rgba(var(--violet), .55); }
+/* 고른 시험관: 살짝 들어 올리고 제 색으로 빛나게, 나머지는 어둡게 */
+.tube.on {
+  transform: translateY(-10px) scale(1.04);
+  box-shadow:
+    inset 0 0 0 2px #fff,
+    0 0 0 3px var(--c),
+    0 0 22px color-mix(in srgb, var(--c) 85%, transparent),
+    0 0 48px color-mix(in srgb, var(--c) 45%, transparent);
+  z-index: 1;
+}
+.tube.on::before { border-color: #fff; }
+#tubes:has(.on) .tube:not(.on):not(.add) { opacity: .5; filter: saturate(.55) brightness(.8); }
 .tube.add {
   display: grid;
   place-items: center;
@@ -199,6 +213,25 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
 .labels { padding-top: 6px; }
 .labels div { text-align: center; font-size: 12.5px; line-height: 1.2; color: #dcd8e6; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .labels b { display: block; font-size: 17px; color: #fff; font-variant-numeric: tabular-nums; }
+.labels div.on {
+  margin: 0 -2px;
+  padding: 2px 2px 3px;
+  border-radius: 10px;
+  color: #fff;
+  background: color-mix(in srgb, var(--c) 30%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--c);
+}
+.stage.crowded .labels div { font-size: 11.5px; letter-spacing: -.03em; }
+.stage.crowded .labels b { font-size: 15px; letter-spacing: 0; }
+.picker-head .dot {
+  display: inline-block;
+  width: 11px; height: 11px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 0;
+  background: var(--c);
+  box-shadow: 0 0 8px var(--c);
+}
 
 /* ---------- 몇 배 고르기 ---------- */
 .picker { flex: none; margin: 0 14px; padding: 8px 10px 10px; border-radius: 20px; }
@@ -261,6 +294,87 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
   border-color: rgba(190, 160, 255, .8);
   box-shadow: 0 0 18px rgba(var(--violet), .5), inset 0 1px 0 rgba(255, 255, 255, .35);
 }
+
+/* ---------- 의견 보내기 ---------- */
+.feedback { flex: none; align-self: center; margin-top: -2px; padding: 2px 8px; font-size: 12px; color: var(--mute); text-decoration: none; }
+.feedback span { color: #c9b6ff; text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---------- 레시피 (아래에서 올라오는 판) ---------- */
+.sheet {
+  width: min(460px, 100%);
+  max-width: 100%;
+  max-height: 82dvh;
+  margin: auto auto 0;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-bottom: 0;
+  border-radius: 24px 24px 0 0;
+  background: linear-gradient(170deg, #2b2936, #121118 60%);
+  color: var(--ink);
+  box-shadow: 0 -20px 60px rgba(0, 0, 0, .6);
+}
+.sheet[open] { animation: sheet-up .3s cubic-bezier(.2, 1, .3, 1); }
+.sheet::backdrop { background: rgba(5, 5, 10, .6); backdrop-filter: blur(3px); }
+@keyframes sheet-up { from { transform: translateY(40%); opacity: 0; } }
+.sheet-body {
+  max-height: 82dvh;
+  padding: 14px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sheet-head { display: flex; align-items: center; gap: 8px; }
+.sheet-head h2 { flex: 1; margin: 0; font-family: "Noto Serif KR", serif; font-size: 20px; }
+.sheet button { color: #ece6fa; }
+.sheet-head button { min-height: 36px; padding: 0 14px; border-radius: 12px; font-size: 13.5px; font-weight: 600; }
+.recipe-save { display: flex; gap: 6px; }
+.recipe-save input {
+  flex: 1;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--edge);
+  background: rgba(0, 0, 0, .35);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+.recipe-save input:focus { border-color: #c9b3ff; box-shadow: 0 0 0 3px rgba(var(--violet), .3); }
+.recipe-save .save {
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(190, 160, 255, .8);
+  background: linear-gradient(180deg, #5d3bb0, #2b1a55);
+  box-shadow: 0 0 14px rgba(var(--violet), .45), inset 0 1px 0 rgba(255, 255, 255, .3);
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+}
+.recipe-now { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--mute); }
+.recipe-now b { color: #e6dcff; margin-right: 4px; }
+.recipe-msg { margin: 0; font-size: 13px; color: #c9b6ff; }
+.recipe-msg:empty { display: none; }
+.recipe-list { min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.recipe-list li { display: flex; gap: 6px; }
+.recipe-load {
+  flex: 1;
+  padding: 9px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--edge);
+  background: rgba(255, 255, 255, .06);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.recipe-load:active { background: rgba(var(--violet), .25); }
+.recipe-load b { font-size: 15px; color: #fff; }
+.recipe-load span { font-size: 12.5px; line-height: 1.4; color: var(--mute); }
+.recipe-del { flex: none; width: 58px; padding: 0 6px; border-radius: 14px; font-size: 12.5px; font-weight: 600; line-height: 1.25; color: #ffb4b4 !important; }
+.recipe-del.armed { background: #8a2a3a; border-color: #ff8a9a; color: #fff !important; }
+.recipe-list .empty { display: block; padding: 22px 8px; text-align: center; font-size: 13.5px; line-height: 1.6; color: var(--mute); }
 
 /* ---------- 작은 폰 (아이폰 SE 등) ---------- */
 @media (max-height: 700px) {

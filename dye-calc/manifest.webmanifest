@@ -1,6 +1,6 @@
 {
-  "name": "염색 비율 계산기",
-  "short_name": "염색계산",
+  "name": "믹스랩 - 비율 계산기",
+  "short_name": "믹스랩",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
