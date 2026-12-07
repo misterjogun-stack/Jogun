@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0b10">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="염색 계산기">
-  <title>염색 비율 계산기</title>
+  <title>염색 계산기</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,10 +17,11 @@
 <body>
   <main class="app">
     <header class="top">
-      <h1>염색 계산기</h1>
+      <div class="title-slot" id="titleSlot"></div>
+      <button class="glass icon" id="soundBtn"></button>
       <button class="glass" id="resetBtn">처음부터</button>
     </header>
-    <p class="guide"><b>약 총량</b>을 계산기로 넣고, 시험관마다 <b>몇 배</b> 넣을지 고르세요.</p>
+    <p class="guide"><b>총량</b>을 계산기로 넣고, 시험관마다 <b>몇 배</b> 넣을지 고르세요.</p>
 
     <!-- 시험관: 위에 그램, 아래에 배수와 이름 -->
     <section class="stage glass" aria-label="시험관">
@@ -37,19 +38,16 @@
 
     <!-- 고른 시험관의 배수 1~10 -->
     <section class="picker glass" aria-label="몇 배 고르기">
-      <div class="picker-head">
-        <span id="pickerLabel"></span>
-        <button class="glass" id="removeBtn">빼기</button>
-      </div>
+      <div class="picker-head" id="pickerHead"></div>
       <div class="numbers" id="numbers"></div>
     </section>
 
     <p class="result" id="result" aria-live="polite"></p>
 
-    <!-- 약 총량 입력 -->
+    <!-- 총량 입력 -->
     <section class="calc glass" aria-label="계산기">
       <div class="screen">
-        <span class="label">약 총량</span>
+        <span class="label">총량</span>
         <div id="screen"></div>
         <span class="unit">g</span>
       </div>

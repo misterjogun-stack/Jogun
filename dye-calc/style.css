@@ -57,7 +57,7 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
 /* ---------- 머리글 ---------- */
 .top { flex: none; height: 54px; padding: 0 14px; display: flex; align-items: center; gap: 8px; }
 .top h1 {
-  margin: 0 auto 0 0;
+  margin: 0;
   font-family: "Noto Serif KR", serif;
   font-size: 21px;
   background: linear-gradient(180deg, #fff, #c9c6d3);
@@ -66,13 +66,36 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
   color: transparent;
 }
 .top button { min-height: 36px; padding: 0 14px; border-radius: 18px; font-size: 13.5px; font-weight: 600; color: #ddd8ea; }
+/* 제목: 눌러서 이름을 바꾼다 */
+.top .title-slot { flex: 1; min-width: 0; display: flex; }
+.top .title { max-width: 100%; padding: 0 4px; border: 0; background: none; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.top .title h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top .title svg { flex: none; opacity: .55; }
+.top .icon { width: 38px; padding: 0; display: grid; place-items: center; }
+.top .icon.off svg { opacity: .45; }
+.name-edit { flex: 1; display: flex; gap: 6px; align-items: center; min-width: 0; }
+.name-edit input {
+  flex: 1;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid #c9b3ff;
+  background: rgba(0, 0, 0, .35);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(var(--violet), .3);
+}
+.name-edit button { min-height: 36px; padding: 0 12px; border-radius: 10px; font-size: 13.5px; font-weight: 600; color: #fff; }
+.top .name-edit input { font-weight: 600; }
 .guide { flex: none; margin: -6px 14px 0; font-size: 13px; color: var(--mute); text-align: center; }
 .guide b { color: #fff; font-weight: 600; }
 
 /* ---------- 시험관 거치대 ---------- */
 .stage {
   flex: 1;
-  min-height: 150px;
+  min-height: 190px;
   margin: 0 14px;
   padding: 10px 8px 8px;
   border-radius: 24px;
@@ -82,9 +105,9 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
   overflow: hidden;
 }
 /* 그램 줄, 시험관 줄, 이름 줄이 같은 칸에 맞춰지도록 세 줄 모두 같은 격자를 쓴다 */
-.cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 62px)); justify-content: center; gap: 6px; }
+.cols { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 80px)); justify-content: center; gap: 4px; }
 .grams { min-height: 22px; }
-.grams b { text-align: center; font-size: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.grams b { text-align: center; font-size: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rack { flex: 1; min-height: 0; margin-top: 6px; position: relative; }
 .rack::after {
   content: "";
@@ -114,11 +137,11 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
 
 .tube {
   justify-self: center;
-  width: min(42px, 88%);
+  width: min(60px, 84%);
   height: 96%;
   padding: 0;
   border: 0;
-  border-radius: 5px 5px 20px 20px;
+  border-radius: 6px 6px 50% 50% / 6px 6px 26px 26px;
   position: relative;
   background: linear-gradient(90deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, .05) 18%, rgba(255, 255, 255, .02) 55%, rgba(255, 255, 255, .12) 80%, rgba(255, 255, 255, .38));
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .55), inset -6px 0 10px rgba(0, 0, 0, .25);
@@ -134,7 +157,7 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
 }
 .tube .shine {
   position: absolute;
-  left: 22%; top: 12px; bottom: 16px;
+  left: 20%; top: 12px; bottom: 16px;
   width: 4px;
   border-radius: 2px;
   background: linear-gradient(rgba(255, 255, 255, .85), rgba(255, 255, 255, .08));
@@ -157,7 +180,7 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
   display: block;
   position: absolute;
   left: 1px; right: 1px; bottom: 1px;
-  border-radius: 0 0 19px 19px;
+  border-radius: 0 0 50% 50% / 0 0 25px 25px;
   background:
     radial-gradient(60% 35% at 40% 72%, color-mix(in srgb, var(--c) 45%, #fff), transparent 70%),
     linear-gradient(90deg, color-mix(in srgb, var(--c) 60%, #000), var(--c) 35%, color-mix(in srgb, var(--c) 75%, #fff) 60%, color-mix(in srgb, var(--c) 70%, #000));
@@ -174,7 +197,7 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
   opacity: .9;
 }
 .labels { padding-top: 6px; }
-.labels div { text-align: center; font-size: 12px; line-height: 1.2; color: #dcd8e6; }
+.labels div { text-align: center; font-size: 12.5px; line-height: 1.2; color: #dcd8e6; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .labels b { display: block; font-size: 17px; color: #fff; font-variant-numeric: tabular-nums; }
 
 /* ---------- 몇 배 고르기 ---------- */
@@ -183,9 +206,10 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
 .picker-head span { flex: 1; }
 .picker-head b { color: #fff; }
 .picker-head small { color: var(--mute); font-size: 12.5px; }
-.picker-head button { min-height: 30px; padding: 0 12px; border-radius: 10px; font-size: 13px; font-weight: 600; color: #ffb4b4; }
+.picker-head > button { min-height: 30px; padding: 0 12px; border-radius: 10px; font-size: 13px; font-weight: 600; color: #e6dcff; }
+.picker-head > button.remove { color: #ffb4b4; }
 .numbers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.numbers button { min-height: 40px; border-radius: 12px; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.numbers button { min-height: 38px; border-radius: 12px; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .numbers button.on {
   background: linear-gradient(180deg, #6a44c4, #3a2470);
   border-color: rgba(200, 170, 255, .9);
@@ -215,7 +239,7 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
 .seg-on { fill: #e9dcff; filter: drop-shadow(0 0 3px rgba(167, 123, 255, .95)); }
 .seg-off { fill: #1d1828; }
 
-.keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: clamp(36px, 5.6vh, 50px); gap: 7px; }
+.keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: clamp(34px, 5.2vh, 46px); gap: 6px; }
 .key {
   border-radius: 13px;
   border: 1px solid rgba(255, 255, 255, .2);
@@ -242,10 +266,11 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
   .app { gap: 6px; }
   .top { height: 46px; }
   .guide { font-size: 12px; }
-  .numbers button { min-height: 34px; font-size: 16px; }
+  .numbers button { min-height: 32px; font-size: 16px; }
+  .stage { min-height: 150px; }
   .result { min-height: 40px; font-size: 13px; }
   .screen svg { max-height: 28px; }
-  .keys { grid-auto-rows: 34px; gap: 5px; }
+  .keys { grid-auto-rows: 32px; gap: 5px; }
   .key { font-size: 18px; }
 }
 
