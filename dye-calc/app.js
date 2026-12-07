@@ -1,5 +1,6 @@
 // 비율 계산기 (기본 이름: 염색 계산기)
 // 총량(g)을 시험관마다 고른 배수(1~10)대로 나누고, 마지막 시험관(기본 이름: 산화제)은 총량의 1~10배로 계산한다.
+// 첨가제는 총량의 5~50%(5% 단위)로 더한다. 예) 총량 100g, 첨가제 10% → 10g
 // 예) 100g, 약 1 = 1배, 약 2 = 2배, 산화제 1:2 → 33g + 67g, 산화제 200g, 볼 전체 300g
 // 제목과 시험관 이름은 바꿀 수 있어서 염색 말고 다른 배합에도 쓸 수 있다.
 
@@ -8,17 +9,21 @@
 
   const DYE_COLORS = ['#9b5cff', '#e0609a', '#e8a23a', '#3fb5a8'];
   const DEV_COLOR = '#e8e2f2';
+  const MIX_COLOR = '#5ec8f2';
+  const MIX_STEPS = Array.from({ length: 10 }, (_, i) => (i + 1) * 5); // 5, 10, … 50 (%)
   const MAX_DYES = DYE_COLORS.length;
   const MAX_TOTAL = 9999;
   const MAX_NAME = 8;   // 시험관 이름 (시험관 아래에 들어갈 길이)
   const MAX_TITLE = 14;
   const DEFAULT_TITLE = '염색 계산기';
   const DEFAULT_DEV_NAME = '산화제';
+  const DEFAULT_MIX_NAME = '첨가제';
   const STORAGE_KEY = 'dyecalc_simple';
   const SOUND_KEY = 'dyecalc_sound';
 
   const $ = (sel) => document.querySelector(sel);
   const clampRatio = (v) => Math.min(10, Math.max(1, Math.round(+v) || 1));
+  const clampPercent = (v) => Math.min(50, Math.max(0, Math.round((+v || 0) / 5) * 5)); // 0 = 첨가제 없음
   const cleanName = (v, max = MAX_NAME) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
   const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -87,12 +92,15 @@
   })();
 
   // ---------- 상태 ----------
-  // total: 총량(g), dyes: 시험관마다 몇 배, names: 시험관 이름('' = 기본 이름), dev: 마지막 시험관 1:dev
+  // total: 총량(g), dyes: 시험관마다 몇 배, names: 시험관 이름('' = 기본 이름),
+  // mix: 첨가제 %(0 = 없음), dev: 마지막 시험관 1:dev
   const newState = (keep = {}) => ({
     title: keep.title || '',
     total: 0,
     dyes: [1, 1],
     names: (keep.names || []).slice(0, 2),
+    mix: 0,
+    mixName: keep.mixName || '',
     dev: 1,
     devName: keep.devName || '',
   });
@@ -107,6 +115,8 @@
         total: Math.min(MAX_TOTAL, Math.max(0, +(saved.total ?? saved.amt) || 0)),
         dyes,
         names: dyes.map((_, i) => cleanName((saved.names || [])[i])),
+        mix: clampPercent(saved.mix),
+        mixName: cleanName(saved.mixName),
         dev: clampRatio(saved.dev),
         devName: cleanName(saved.devName),
       };
@@ -120,7 +130,7 @@
   }
 
   let state = loadState();
-  let selected = 0;      // 고른 시험관: 번호(0부터) 또는 'dev'
+  let selected = 0;      // 고른 시험관: 번호(0부터), 'mix'(첨가제) 또는 'dev'
   let editing = null;    // 이름을 바꾸는 중인 것: 'title', 'tube' 또는 null
   let typed = '';        // 계산기로 지금 치고 있는 숫자
   let startFresh = true; // 다음 숫자를 누르면 새로 입력할지
@@ -128,7 +138,8 @@
   const titleOf = () => state.title || DEFAULT_TITLE;
   const dyeName = (i) => state.names[i] || `약 ${i + 1}`;
   const devName = () => state.devName || DEFAULT_DEV_NAME;
-  const selectedName = () => (selected === 'dev' ? devName() : dyeName(selected));
+  const mixName = () => state.mixName || DEFAULT_MIX_NAME;
+  const selectedName = () => (selected === 'dev' ? devName() : selected === 'mix' ? mixName() : dyeName(selected));
 
   // ---------- 계산 ----------
   const round1 = (v) => Math.round(v * 10) / 10;
@@ -152,7 +163,9 @@
   function calculate() {
     const dyeGrams = state.total > 0 ? splitByRatio(state.total, state.dyes) : state.dyes.map(() => 0);
     const devGrams = round1(state.total * state.dev);
-    return { dyeGrams, devGrams, bowl: round1(state.total + devGrams) };
+    const step = state.total < 20 ? 0.1 : 1; // 약과 같은 단위로 반올림
+    const mixGrams = round1(Math.round((state.total * state.mix) / 100 / step) * step);
+    return { dyeGrams, devGrams, mixGrams, bowl: round1(state.total + devGrams + mixGrams) };
   }
 
   // ---------- 7세그먼트 숫자 ----------
@@ -207,9 +220,10 @@
     const dyes = state.dyes.map((ratio, i) => ({
       key: String(i), color: DYE_COLORS[i], grams: result.dyeGrams[i], top: ratio, name: dyeName(i),
     }));
-    const dev = { key: 'dev', color: DEV_COLOR, grams: result.devGrams, top: `1:${state.dev}`, name: devName() };
     const add = state.dyes.length < MAX_DYES ? [{ key: 'add' }] : [];
-    return [...dyes, ...add, dev];
+    const mix = { key: 'mix', color: MIX_COLOR, grams: result.mixGrams, top: state.mix ? `${state.mix}%` : '없음', name: mixName() };
+    const dev = { key: 'dev', color: DEV_COLOR, grams: result.devGrams, top: `1:${state.dev}`, name: devName() };
+    return [...dyes, ...add, mix, dev];
   }
 
   function renderHeader() {
@@ -229,7 +243,7 @@
     ['#grams', '#tubes', '#labels'].forEach((sel) => $(sel).style.setProperty('--n', cols.length));
 
     $('#grams').innerHTML = cols.map((c) =>
-      c.key === 'add' ? '<b></b>' : `<b>${state.total > 0 ? fmt(c.grams) + 'g' : '—'}</b>`
+      c.key === 'add' ? '<b></b>' : `<b>${state.total > 0 && !(c.key === 'mix' && !state.mix) ? fmt(c.grams) + 'g' : '—'}</b>`
     ).join('');
     $('#labels').innerHTML = cols.map((c) =>
       c.key === 'add' ? '<div><b>+</b>추가</div>' : `<div><b>${c.top}</b>${esc(c.name)}</div>`
@@ -255,23 +269,33 @@
 
   function renderPicker() {
     const isDev = selected === 'dev';
-    const current = isDev ? state.dev : state.dyes[selected];
+    const isMix = selected === 'mix';
     const name = esc(selectedName());
 
     if (editing === 'tube') {
       if (!$('#pickerHead [data-name-form]')) {
-        const value = isDev ? state.devName : state.names[selected];
-        $('#pickerHead').innerHTML = nameEditor(value || '', '시험관 이름', isDev ? DEFAULT_DEV_NAME : `약 ${selected + 1}`);
+        const value = isDev ? state.devName : isMix ? state.mixName : state.names[selected];
+        const fallback = isDev ? DEFAULT_DEV_NAME : isMix ? DEFAULT_MIX_NAME : `약 ${selected + 1}`;
+        $('#pickerHead').innerHTML = nameEditor(value || '', '시험관 이름', fallback);
       }
     } else {
-      const label = isDev
-        ? `<b>${name}</b> 총량의 몇 배? <small>(1 : 숫자)</small>`
-        : `<b>${name}</b> 몇 배 넣을까요?`;
-      const remove = !isDev && state.dyes.length > 1 ? '<button class="glass remove" id="removeBtn">빼기</button>' : '';
-      $('#pickerHead').innerHTML = `<span>${label}</span><button class="glass" id="renameBtn">이름</button>${remove}`;
+      let label = `<b>${name}</b> 몇 배 넣을까요?`;
+      let extra = state.dyes.length > 1 ? '<button class="glass remove" id="removeBtn">빼기</button>' : '';
+      if (isDev) { label = `<b>${name}</b> 총량의 몇 배? <small>(1 : 숫자)</small>`; extra = ''; }
+      if (isMix) { label = `<b>${name}</b> 총량의 몇 %?`; extra = state.mix ? '<button class="glass remove" id="noMixBtn">없음</button>' : ''; }
+      $('#pickerHead').innerHTML = `<span>${label}</span><button class="glass" id="renameBtn">이름</button>${extra}`;
     }
 
-    $('#numbers').innerHTML = Array.from({ length: 10 }, (_, i) => {
+    const numbers = $('#numbers');
+    numbers.classList.toggle('percent', isMix);
+    if (isMix) {
+      numbers.innerHTML = MIX_STEPS.map((p) =>
+        `<button class="glass${state.mix === p ? ' on' : ''}" data-percent="${p}" aria-label="${p}%">${p}%</button>`
+      ).join('');
+      return;
+    }
+    const current = isDev ? state.dev : state.dyes[selected];
+    numbers.innerHTML = Array.from({ length: 10 }, (_, i) => {
       const n = i + 1;
       const label = isDev ? `1 대 ${n}` : `${n}배`;
       return `<button class="glass${current === n ? ' on' : ''}" data-ratio="${n}" aria-label="${label}">${n}</button>`;
@@ -281,7 +305,10 @@
   function renderResult(result) {
     $('#result').innerHTML = state.total > 0
       ? `${state.dyes.join(' : ')} → <b>${result.dyeGrams.map(fmt).join('g + ')}g</b> = ${fmt(state.total)}g<br>` +
-        `${esc(devName())} 1:${state.dev} → <b>${fmt(result.devGrams)}g</b> · 전체 <b>${fmt(result.bowl)}g</b>`
+        `${esc(devName())} 1:${state.dev} → <b>${fmt(result.devGrams)}g</b>` +
+        (state.mix
+          ? ` · ${esc(mixName())} ${state.mix}% → <b>${fmt(result.mixGrams)}g</b><br>전체 <b>${fmt(result.bowl)}g</b>`
+          : ` · 전체 <b>${fmt(result.bowl)}g</b>`)
       : '아래 계산기로 총량(g)을 넣어 주세요';
     $('#screen').innerHTML = sevenSegment(startFresh ? fmt(state.total) : (typed || '0'), 6);
   }
@@ -313,6 +340,7 @@
     if (input) {
       if (editing === 'title') state.title = cleanName(input.value, MAX_TITLE);
       else if (selected === 'dev') state.devName = cleanName(input.value);
+      else if (selected === 'mix') state.mixName = cleanName(input.value);
       else state.names[selected] = cleanName(input.value);
     }
     editing = null;
@@ -383,7 +411,7 @@
     if (d.key) return pressKey(d.key);
 
     if (d.tube !== undefined) {
-      selected = d.tube === 'dev' ? 'dev' : Number(d.tube);
+      selected = d.tube === 'dev' || d.tube === 'mix' ? d.tube : Number(d.tube);
       sound.play('tube');
       return render();
     }
@@ -393,6 +421,12 @@
       if (selected === 'dev') state.dev = n;
       else state.dyes[selected] = n;
       sound.play('ratio', n);
+      return render();
+    }
+
+    if (d.percent) {
+      state.mix = clampPercent(d.percent);
+      sound.play('ratio', state.mix / 5);
       return render();
     }
 
@@ -409,13 +443,18 @@
 
     switch (btn.id) {
       case 'removeBtn':
-        if (selected !== 'dev' && state.dyes.length > 1) {
+        if (typeof selected === 'number' && state.dyes.length > 1) {
           state.dyes.splice(selected, 1);
           state.names.splice(selected, 1);
           selected = Math.min(selected, state.dyes.length - 1);
           sound.play('remove');
           render();
         }
+        break;
+      case 'noMixBtn':
+        state.mix = 0;
+        sound.play('remove');
+        render();
         break;
       case 'renameBtn':
         startEditing('tube');
@@ -451,6 +490,18 @@
   });
 
   render();
+
+  // ---------- 여는 화면 ----------
+  // 직접 바꾼 제목을 보여 주고, 1.7초 뒤(누르면 바로) 사라진다.
+  const splash = $('#splash');
+  $('#splashTitle').textContent = titleOf();
+  const hideSplash = () => {
+    if (splash.classList.contains('gone')) return;
+    splash.classList.add('gone');
+    setTimeout(() => splash.remove(), 500);
+  };
+  splash.addEventListener('pointerdown', hideSplash);
+  setTimeout(hideSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 700 : 1700);
 
   // 홈 화면에 추가했을 때 인터넷이 끊겨도 열리도록
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

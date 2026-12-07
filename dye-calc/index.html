@@ -15,6 +15,17 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- 여는 화면: 시험관 세 개가 차례로 차오르고 제목이 떠오른다. 누르면 바로 넘어간다. -->
+  <div class="splash" id="splash" aria-hidden="true">
+    <div class="splash-rack">
+      <span class="tube"><span class="shine"></span><span class="liquid" style="--c:#9b5cff;--h:46%;--d:.15s"></span></span>
+      <span class="tube"><span class="shine"></span><span class="liquid" style="--c:#e0609a;--h:68%;--d:.35s"></span></span>
+      <span class="tube"><span class="shine"></span><span class="liquid" style="--c:#e8e2f2;--h:84%;--d:.55s"></span></span>
+    </div>
+    <h1 class="splash-title" id="splashTitle">염색 계산기</h1>
+    <p class="splash-sub">총량을 넣고, 몇 배인지 고르면 끝</p>
+  </div>
+
   <main class="app">
     <header class="top">
       <div class="title-slot" id="titleSlot"></div>
