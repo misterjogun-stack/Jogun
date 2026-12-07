@@ -244,6 +244,22 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
 .numbers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .numbers button { min-height: 38px; border-radius: 12px; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .numbers.percent button { font-size: 16px; }
+/* 이름·색 바꾸기: 숫자 자리에 무지개 일곱 색 + 기본 색 (4칸 2줄) */
+.numbers.swatches { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.numbers.swatches button { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: #ddd8ea; }
+.numbers.swatches i {
+  flex: none;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: inset 0 -3px 5px rgba(0, 0, 0, .3), inset 0 2px 3px rgba(255, 255, 255, .35), 0 0 8px color-mix(in srgb, var(--c) 60%, transparent);
+}
+.numbers.swatches button.on {
+  border-color: #fff;
+  background: color-mix(in srgb, var(--c) 28%, rgba(255, 255, 255, .06));
+  box-shadow: 0 0 0 2px var(--c), 0 0 14px color-mix(in srgb, var(--c) 60%, transparent);
+  color: #fff;
+}
 .numbers button.on {
   background: linear-gradient(180deg, #6a44c4, #3a2470);
   border-color: rgba(200, 170, 255, .9);
@@ -371,6 +387,8 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
 }
 .recipe-load:active { background: rgba(var(--violet), .25); }
 .recipe-load b { font-size: 15px; color: #fff; }
+.recipe-load .dots { display: inline-flex; gap: 3px; margin-right: 7px; vertical-align: 1px; }
+.recipe-load .dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 5px var(--c); }
 .recipe-load span { font-size: 12.5px; line-height: 1.4; color: var(--mute); }
 .recipe-del { flex: none; width: 58px; padding: 0 6px; border-radius: 14px; font-size: 12.5px; font-weight: 600; line-height: 1.25; color: #ffb4b4 !important; }
 .recipe-del.armed { background: #8a2a3a; border-color: #ff8a9a; color: #fff !important; }

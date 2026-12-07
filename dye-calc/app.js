@@ -2,17 +2,22 @@
 // 총량(g)을 시험관마다 고른 배수(1~10)대로 나누고, 마지막 시험관(기본 이름: 산화제)은 총량의 1~10배로 계산한다.
 // 첨가제는 총량의 5~50%(5% 단위)로 더한다. 예) 총량 100g, 첨가제 10% → 10g
 // 예) 100g, 약 1 = 1배, 약 2 = 2배, 산화제 1:2 → 33.3g + 66.7g, 산화제 200g, 볼 전체 300g
-// 제목과 시험관 이름은 바꿀 수 있어서 염색 말고 다른 배합에도 쓸 수 있다.
+// 제목, 시험관 이름과 색(무지개 일곱 색)을 바꿀 수 있어서 염색 말고 다른 배합에도 쓸 수 있다.
 // 배합은 레시피로 이름을 붙여 이 기기에 저장해 두고 다시 불러올 수 있다.
 
 (() => {
   'use strict';
 
-  const DYE_COLORS = ['#9b5cff', '#e0609a', '#e8a23a', '#3fb5a8'];
-  const DEV_COLOR = '#e8e2f2';
-  const MIX_COLOR = '#5ec8f2';
+  // 시험관 색: 무지개 일곱 색과 흰색 중에서 고른다. 고르지 않으면('') 자리마다 정해진 기본 색.
+  const PALETTE = {
+    red: ['빨강', '#ef4444'], orange: ['주황', '#f97316'], yellow: ['노랑', '#facc15'], green: ['초록', '#22c55e'],
+    blue: ['파랑', '#3b82f6'], indigo: ['남색', '#4f46e5'], violet: ['보라', '#a855f7'], white: ['흰색', '#e8e2f2'],
+  };
+  const DYE_DEFAULTS = ['violet', 'red', 'orange', 'green']; // 약 시험관 1~4의 기본 색
+  const MIX_DEFAULT = 'blue';
+  const DEV_DEFAULT = 'white';
   const MIX_STEPS = Array.from({ length: 10 }, (_, i) => (i + 1) * 5); // 5, 10, … 50 (%)
-  const MAX_DYES = DYE_COLORS.length;
+  const MAX_DYES = DYE_DEFAULTS.length;
   const MAX_TOTAL = 9999;
   const MAX_NAME = 8;   // 시험관 이름 (시험관 아래에 들어갈 길이)
   const MAX_TITLE = 14;
@@ -100,16 +105,19 @@
 
   // ---------- 상태 ----------
   // total: 총량(g), dyes: 시험관마다 몇 배, names: 시험관 이름('' = 기본 이름),
-  // mix: 첨가제 %(0 = 없음), dev: 마지막 시험관 1:dev
+  // colors: 시험관 색(PALETTE 키, '' = 기본 색), mix: 첨가제 %(0 = 없음), dev: 마지막 시험관 1:dev
   const newState = (keep = {}) => ({
     title: keep.title || '',
     total: 0,
     dyes: [1, 1],
     names: (keep.names || []).slice(0, 2),
+    colors: (keep.colors || []).slice(0, 2),
     mix: 0,
     mixName: keep.mixName || '',
+    mixColor: keep.mixColor || '',
     dev: 1,
     devName: keep.devName || '',
+    devColor: keep.devColor || '',
   });
 
   // 저장해 둔 배합(마지막 화면이나 레시피)을 믿지 않고 범위 안으로 다시 맞춘다
@@ -119,12 +127,16 @@
       total: clampTotal(saved.total ?? saved.amt), // amt: 예전 저장 형식
       dyes,
       names: dyes.map((_, i) => cleanName((saved.names || [])[i])),
+      colors: dyes.map((_, i) => cleanColor((saved.colors || [])[i])),
       mix: clampPercent(saved.mix),
       mixName: cleanName(saved.mixName),
+      mixColor: cleanColor(saved.mixColor),
       dev: clampRatio(saved.dev),
       devName: cleanName(saved.devName),
+      devColor: cleanColor(saved.devColor),
     };
   }
+  const cleanColor = (v) => (Object.prototype.hasOwnProperty.call(PALETTE, v) ? v : '');
   const isMix = (v) => v && Array.isArray(v.dyes) && v.dyes.length > 0;
 
   function loadState() {
@@ -153,7 +165,11 @@
   const devName = () => state.devName || DEFAULT_DEV_NAME;
   const mixName = () => state.mixName || DEFAULT_MIX_NAME;
   const selectedName = () => (selected === 'dev' ? devName() : selected === 'mix' ? mixName() : dyeName(selected));
-  const selectedColor = () => (selected === 'dev' ? DEV_COLOR : selected === 'mix' ? MIX_COLOR : DYE_COLORS[selected]);
+  // 시험관 key('0'~'3', 'mix', 'dev')의 기본 색과 지금 색
+  const defaultKey = (key) => (key === 'dev' ? DEV_DEFAULT : key === 'mix' ? MIX_DEFAULT : DYE_DEFAULTS[key]);
+  const colorKey = (key) => (key === 'dev' ? state.devColor : key === 'mix' ? state.mixColor : state.colors[key]) || defaultKey(key);
+  const colorOf = (key) => PALETTE[colorKey(key)][1];
+  const selectedColor = () => colorOf(String(selected));
 
   // ---------- 계산 ----------
   const round1 = (v) => Math.round(v * 10) / 10;
@@ -223,11 +239,11 @@
 
   function columns(result) {
     const dyes = state.dyes.map((ratio, i) => ({
-      key: String(i), color: DYE_COLORS[i], grams: result.dyeGrams[i], top: ratio, name: dyeName(i),
+      key: String(i), color: colorOf(String(i)), grams: result.dyeGrams[i], top: ratio, name: dyeName(i),
     }));
     const add = state.dyes.length < MAX_DYES ? [{ key: 'add' }] : [];
-    const mix = { key: 'mix', color: MIX_COLOR, grams: result.mixGrams, top: state.mix ? `${state.mix}%` : '없음', name: mixName() };
-    const dev = { key: 'dev', color: DEV_COLOR, grams: result.devGrams, top: `1:${state.dev}`, name: devName() };
+    const mix = { key: 'mix', color: colorOf('mix'), grams: result.mixGrams, top: state.mix ? `${state.mix}%` : '없음', name: mixName() };
+    const dev = { key: 'dev', color: colorOf('dev'), grams: result.devGrams, top: `1:${state.dev}`, name: devName() };
     return [...dyes, ...add, mix, dev];
   }
 
@@ -272,6 +288,7 @@
       tube.setAttribute('aria-label', `${c.name} 고르기`);
       tube.setAttribute('aria-pressed', String(String(selected) === c.key));
       tube.classList.toggle('on', String(selected) === c.key);
+      tube.style.setProperty('--c', c.color);
       tube.querySelector('.liquid').style.height = c.grams > 0 ? `${Math.max(6, (c.grams / most) * 82)}%` : '0%';
     }
   }
@@ -292,11 +309,20 @@
       let extra = state.dyes.length > 1 ? '<button class="glass remove" id="removeBtn">빼기</button>' : '';
       if (isDev) { label = `<b>${name}</b> 총량의 몇 배? <small>(1 : 숫자)</small>`; extra = ''; }
       if (isMix) { label = `<b>${name}</b> 총량의 몇 %?`; extra = state.mix ? '<button class="glass remove" id="noMixBtn">없음</button>' : ''; }
-      $('#pickerHead').innerHTML = `<span>${label}</span><button class="glass" id="renameBtn">이름</button>${extra}`;
+      $('#pickerHead').innerHTML = `<span>${label}</span><button class="glass" id="renameBtn">이름·색</button>${extra}`;
     }
 
     const numbers = $('#numbers');
-    numbers.classList.toggle('percent', isMix);
+    numbers.classList.toggle('percent', isMix && editing !== 'tube');
+    numbers.classList.toggle('swatches', editing === 'tube');
+    if (editing === 'tube') {
+      // 이름을 바꾸는 동안에는 숫자 자리에 색을 보여 준다: 무지개 일곱 색 + 흰색
+      const now = colorKey(String(selected));
+      numbers.innerHTML = Object.entries(PALETTE).map(([k, [label, c]]) =>
+        `<button class="glass${now === k ? ' on' : ''}" data-color="${k}" style="--c:${c}" aria-label="${label}"><i></i>${label}</button>`
+      ).join('');
+      return;
+    }
     if (isMix) {
       numbers.innerHTML = MIX_STEPS.map((p) =>
         `<button class="glass${state.mix === p ? ' on' : ''}" data-percent="${p}" aria-label="${p}%">${p}%</button>`
@@ -367,6 +393,15 @@
     render();
   }
 
+  // 고른 시험관의 색을 바꾼다. 이름 입력칸은 그대로 열어 둔다.
+  function pickColor(color) {
+    if (selected === 'dev') state.devColor = color;
+    else if (selected === 'mix') state.mixColor = color;
+    else state.colors[selected] = color;
+    sound.play('tube');
+    render();
+  }
+
   // ---------- 레시피 ----------
   // 지금 배합(총량, 배수, 이름, 첨가제, 산화제)을 이름 붙여 이 기기에 저장한다. 같은 이름이면 덮어쓴다.
   const sheet = $('#recipeSheet');
@@ -400,13 +435,17 @@
     return parts.join(' · ');
   }
 
+  // 레시피 목록에 그 배합의 시험관 색을 작은 점으로 보여 준다
+  const dots = (m) => m.dyes.map((_, i) => PALETTE[m.colors[i] || DYE_DEFAULTS[i]][1])
+    .map((c) => `<i style="--c:${c}"></i>`).join('');
+
   function renderSheet(message = '') {
     $('#recipeNow').innerHTML = `<b>지금 배합</b> ${describe(state)}`;
     $('#recipeMsg').textContent = message;
     $('#recipeList').innerHTML = recipes.length
       ? recipes.map((r) => {
         const sure = armed === r.id;
-        return `<li><button class="recipe-load" data-load="${esc(r.id)}" aria-label="${esc(r.name)} 불러오기"><b>${esc(r.name)}</b><span>${describe(r)}</span></button>` +
+        return `<li><button class="recipe-load" data-load="${esc(r.id)}" aria-label="${esc(r.name)} 불러오기"><b><span class="dots">${dots(r)}</span>${esc(r.name)}</b><span>${describe(r)}</span></button>` +
           `<button class="glass recipe-del${sure ? ' armed' : ''}" data-del="${esc(r.id)}" aria-label="${esc(r.name)} ${sure ? '정말 지우기' : '지우기'}">${sure ? '정말<br>지우기' : '지우기'}</button></li>`;
       }).join('')
       : '<li class="empty">아직 저장한 레시피가 없어요.<br>배합을 맞춘 뒤 이름을 넣고 저장해 보세요.</li>';
@@ -506,7 +545,7 @@
   // 여기서 바로 다시 그리면 누른 버튼이 바뀌어 클릭이 사라지므로, 다시 그리기는 클릭 때 한다.
   let redrawAfterTap = false;
   document.addEventListener('pointerdown', (e) => {
-    if (!editing || e.target.closest('[data-name-form]')) return;
+    if (!editing || e.target.closest('[data-name-form], [data-color]')) return;
     commitName();
     redrawAfterTap = true;
     setTimeout(() => { if (redrawAfterTap) { redrawAfterTap = false; render(); } }, 800);
@@ -520,6 +559,7 @@
 
     if (d.key) return pressKey(d.key);
     if (d.load) return useRecipe(d.load);
+    if (d.color) return pickColor(cleanColor(d.color));
     if (d.del) return deleteRecipe(d.del);
 
     if (d.tube !== undefined) {
@@ -546,6 +586,7 @@
       if (state.dyes.length < MAX_DYES) {
         state.dyes.push(1);
         state.names.push('');
+        state.colors.push('');
         selected = state.dyes.length - 1;
         sound.play('add');
         render();
@@ -558,6 +599,7 @@
         if (typeof selected === 'number' && state.dyes.length > 1) {
           state.dyes.splice(selected, 1);
           state.names.splice(selected, 1);
+          state.colors.splice(selected, 1);
           selected = Math.min(selected, state.dyes.length - 1);
           sound.play('remove');
           render();
