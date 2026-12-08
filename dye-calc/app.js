@@ -748,7 +748,7 @@
     ctx.textAlign = 'center';
     ctx.fillStyle = '#7d7890';
     ctx.font = `500 26px ${SANS}`;
-    ctx.fillText('믹스랩 · dye-calc.vercel.app', W / 2, H - 30);
+    ctx.fillText('MixLab', W / 2, H - 30);
 
     return new Promise((ok) => cv.toBlob(ok, 'image/png'));
   }
