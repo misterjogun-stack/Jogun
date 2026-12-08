@@ -449,7 +449,11 @@ const tilts = [0, 1, 2, 3].map((i) => {
 });
 composer.addPass(new OutputPass());
 
-let W = 1, H = 1, camDist = 24;
+let W = 1, H = 1, camDist = 24, distWide = 24, distNear = 18, dbgDist = 0;
+const VIEWS = ['wide', 'near', 'chase'], VIEW_LABEL = { wide: '멀리', near: '가까이', chase: '뒤에서' };
+let view = 'wide', camYaw = 0, camFov = 30;
+try { const v = localStorage.getItem('sheep-fence-view'); if (VIEWS.includes(v)) view = v; } catch (e) { /* storage unavailable */ }
+const look = new THREE.Vector3();
 function resize() {
   const r = stage.getBoundingClientRect();
   W = Math.max(200, r.width); H = Math.max(200, r.height);
@@ -461,7 +465,10 @@ function resize() {
   camera.aspect = W / H;
   camera.updateProjectionMatrix();
   const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  camDist = Math.max(8.6 / (2 * tanH), 6.6 / (2 * tanH * camera.aspect));
+  const tan30 = Math.tan(THREE.MathUtils.degToRad(15));
+  distWide = Math.max(12 / (2 * tan30), 9.2 / (2 * tan30 * camera.aspect));
+  distNear = Math.max(8.6 / (2 * tan30), 6.6 / (2 * tan30 * camera.aspect));
+  camDist = distWide;
   for (const p of tilts) p.uniforms.uRes.value.set(W * PR, H * PR);
 }
 new ResizeObserver(resize).observe(stage);
@@ -730,8 +737,11 @@ function updDog(dt) {
   let ax = 0, az = 0;
   if (state === 'play') {
     const k = input.keys;
-    ax = input.jx + (k.has('right') - k.has('left'));
-    az = input.jy + (k.has('down') - k.has('up'));
+    // stick/keys are screen-relative: turn them by the camera's heading
+    const sx = input.jx + (k.has('right') - k.has('left')), sy = input.jy + (k.has('down') - k.has('up'));
+    const cy = Math.cos(camYaw), sy2 = Math.sin(camYaw);
+    ax = cy * sx + sy2 * sy;
+    az = -sy2 * sx + cy * sy;
     const l = Math.hypot(ax, az); if (l > 1) { ax /= l; az /= l; }
   }
   P.ax = ax; P.az = az;
@@ -948,22 +958,46 @@ function update(dt) {
     const a = now * 0.05;
     camera.position.set(Math.sin(a) * camDist * 0.62, camDist * 0.78, Math.cos(a) * camDist * 0.62);
     camera.lookAt(0, 0, 0);
+    look.set(0, 0, 0);
   } else {
-    const el = THREE.MathUtils.degToRad(55);
-    const cx = tx, cz = tz + Math.cos(el) * camDist, cy = Math.sin(el) * camDist;
+    let cx, cy, cz, lx, ly, lz;
+    const chase = view === 'chase';
+    if (chase) {
+      if (Math.hypot(P.vx, P.vz) > 0.6) camYaw = angLerp(camYaw, P.ang + Math.PI, Math.min(1, dt * 3.2));
+    } else camYaw = angLerp(camYaw, 0, Math.min(1, dt * 4));
+    const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw);
+    if (chase) {
+      cx = P.x - fx * 5.4; cz = P.z - fz * 5.4; cy = 2.8;
+      lx = P.x + fx * 2.4; ly = 0.6; lz = P.z + fz * 2.4;
+    } else {
+      const el = THREE.MathUtils.degToRad(55), d = dbgDist || (view === 'near' ? distNear : distWide), h = Math.cos(el) * d;
+      cx = tx - fx * h; cz = tz - fz * h; cy = Math.sin(el) * d;
+      lx = tx; ly = 0; lz = tz;
+    }
     const k = Math.min(1, dt * 3.2);
     camera.position.x += (cx - camera.position.x) * k;
     camera.position.y += (cy - camera.position.y) * k;
     camera.position.z += (cz - camera.position.z) * k;
-    camera.lookAt(camera.position.x, 0, camera.position.z - Math.cos(el) * camDist);
+    look.x += (lx - look.x) * k; look.y += (ly - look.y) * k; look.z += (lz - look.z) * k;
+    camera.lookAt(look);
   }
+  const chaseK = state === 'play' && view === 'chase' ? 1 : 0;
+  const fovT = chaseK ? 52 : 30;
+  if (Math.abs(camFov - fovT) > 0.01) { camFov += (fovT - camFov) * Math.min(1, dt * 3.2); camera.fov = camFov; camera.updateProjectionMatrix(); }
+  const fogD = chaseK ? 0.026 : 0.014;
+  scene.fog.density += (fogD - scene.fog.density) * Math.min(1, dt * 3);
+  carpet.material.uniforms.uFogD.value = scene.fog.density;
   const focus = state === 'title' ? new THREE.Vector3(0, 0, 0) : new THREE.Vector3(P.x, 0.4, P.z);
   focus.project(camera);
-  for (const p of tilts) p.uniforms.uFocus.value = THREE.MathUtils.clamp(focus.y * 0.5 + 0.5, 0.25, 0.75);
-  const cxz = state === 'title' ? [0, 0] : [P.x, P.z];
+  tilts.forEach((p, i) => {
+    p.uniforms.uFocus.value = THREE.MathUtils.clamp(focus.y * 0.5 + 0.5, 0.25, 0.75);
+    p.uniforms.uAmt.value = (i < 2 ? 2.2 : 1.1) * (chaseK ? 0.45 : 1);
+  });
+  const lead = state === 'title' ? 0 : chaseK ? 5 : 2;
+  const cxz = state === 'title' ? [0, 0] : [P.x - Math.sin(camYaw) * lead, P.z - Math.cos(camYaw) * lead];
   sun.position.set(cxz[0] + 8, 18, cxz[1] + 6);
   sun.target.position.set(cxz[0], 0, cxz[1]);
-  carpet.material.uniforms.uCenter.value.set(cxz[0], 0, cxz[1] - 2);
+  carpet.material.uniforms.uCenter.value.set(cxz[0], 0, cxz[1]);
   carpet.material.uniforms.uPlayer.value.set(P.x, 0, P.z);
 }
 
@@ -1084,7 +1118,7 @@ function releaseJoy() {
   knob.style.transform = '';
 }
 stage.addEventListener('pointerdown', (e) => {
-  if (state !== 'play' || J.id !== null || e.target.closest('#bark') || e.target.closest('.ov')) return;
+  if (state !== 'play' || J.id !== null || e.target.closest('button') || e.target.closest('.ov')) return;
   const r = stage.getBoundingClientRect();
   J.id = e.pointerId; J.ox = e.clientX - r.left; J.oy = e.clientY - r.top;
   joy.style.left = J.ox + 'px'; joy.style.top = J.oy + 'px';
@@ -1107,6 +1141,15 @@ stage.addEventListener('pointermove', (e) => {
   input.jx = nx * mag; input.jy = ny * mag;
 });
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) stage.addEventListener(ev, (e) => { if (e.pointerId === J.id) releaseJoy(); });
+const viewBtn = $('view');
+function setView(v) {
+  view = v;
+  $('viewLbl').textContent = VIEW_LABEL[v];
+  try { localStorage.setItem('sheep-fence-view', v); } catch (e) { /* storage unavailable */ }
+}
+function nextView() { setView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]); }
+setView(view);
+viewBtn.addEventListener('click', nextView);
 barkBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); bark(); });
 barkBtn.addEventListener('click', (e) => { if (e.detail === 0) bark(); });
 const KEYMAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', A: 'left', D: 'right', W: 'up', S: 'down' };
@@ -1114,6 +1157,7 @@ addEventListener('keydown', (e) => {
   const k = KEYMAP[e.key];
   if (k) { input.keys.add(k); if (state === 'play') e.preventDefault(); }
   if (e.code === 'Space' && state === 'play') { e.preventDefault(); if (!e.repeat) bark(); }
+  if ((e.key === 'v' || e.key === 'V') && state === 'play' && !e.repeat) nextView();
 });
 addEventListener('keyup', (e) => { const k = KEYMAP[e.key]; if (k) input.keys.delete(k); });
 addEventListener('blur', () => { input.keys.clear(); releaseJoy(); });
@@ -1139,6 +1183,6 @@ function frame(t) {
 $('loading').hidden = true;
 $('start').hidden = false;
 requestAnimationFrame(frame);
-window.__dbg = (d) => { camDist = d; };
-window.__game = { update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; },
+window.__dbg = (d) => { dbgDist = d; };
+window.__game = { update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; }, setView, get view() { return view; },
   get sheep() { return sheep; }, get wolves() { return wolves; }, P, camera, W: () => W, H: () => H };
