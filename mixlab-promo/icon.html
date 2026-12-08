@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><style>
+html,body{margin:0}
+.icon{width:512px;height:512px;position:relative;overflow:hidden;
+ background:radial-gradient(70% 60% at 50% 62%,#3a2a5c 0%,#16121f 60%,#0b0b10 100%);display:flex;align-items:flex-end;justify-content:center;gap:26px;padding-bottom:118px;box-sizing:border-box}
+.icon::after{content:"";position:absolute;left:96px;right:96px;bottom:100px;height:18px;border-radius:9px;
+ background:linear-gradient(rgba(255,255,255,.5),rgba(255,255,255,.12));border:2px solid rgba(255,255,255,.45)}
+.tube{position:relative;width:74px;height:270px;border-radius:10px 10px 37px 37px;
+ background:linear-gradient(90deg,rgba(255,255,255,.28),rgba(255,255,255,.04) 30%,rgba(255,255,255,.03) 60%,rgba(255,255,255,.3));
+ box-shadow:inset 0 0 0 3px rgba(255,255,255,.65);overflow:hidden}
+.tube::before{content:"";position:absolute;left:14px;top:22px;bottom:30px;width:7px;border-radius:4px;background:linear-gradient(rgba(255,255,255,.9),rgba(255,255,255,.1));z-index:2}
+.liq{position:absolute;left:3px;right:3px;bottom:3px;border-radius:0 0 34px 34px;height:var(--h);
+ background:linear-gradient(var(--a),var(--b));box-shadow:0 0 40px var(--b)}
+.liq::before{content:"";position:absolute;left:0;right:0;top:-7px;height:14px;border-radius:50%;background:color-mix(in srgb,var(--a) 55%,#fff)}
+.glow{position:absolute;inset:0;background:radial-gradient(40% 30% at 50% 78%,rgba(168,85,247,.35),transparent 70%)}
+</style></head><body>
+<div class="icon" id="icon"><div class="glow"></div>
+ <div class="tube"><div class="liq" style="--a:#f97316;--b:#ef4444;--h:52%"></div></div>
+ <div class="tube"><div class="liq" style="--a:#facc15;--b:#22c55e;--h:72%"></div></div>
+ <div class="tube"><div class="liq" style="--a:#3b82f6;--b:#a855f7;--h:88%"></div></div>
+</div></body></html>

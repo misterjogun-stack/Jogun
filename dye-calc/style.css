@@ -344,6 +344,8 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
 .sheet button { color: #ece6fa; }
 .sheet-head button { min-height: 36px; padding: 0 14px; border-radius: 12px; font-size: 13.5px; font-weight: 600; }
 .recipe-save { display: flex; gap: 6px; }
+.sheet-label { margin: 2px 0 -4px; font-size: 13px; font-weight: 600; color: #e6dcff; }
+.sheet-label small { margin-left: 6px; font-size: 11.5px; font-weight: 500; color: var(--mute); }
 .recipe-save input {
   flex: 1;
   height: 42px;

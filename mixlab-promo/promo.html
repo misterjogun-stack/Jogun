@@ -1,0 +1,72 @@
+<!DOCTYPE html><html><head>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@500;600;700&family=Noto+Serif+KR:wght@700;900&display=swap">
+<style>
+html,body{margin:0;background:#000}
+.card{position:relative;overflow:hidden;color:#f4f2f8;font-family:"IBM Plex Sans KR",sans-serif;
+ background:radial-gradient(80% 55% at 70% 20%,#3a2a5c 0%,#17131f 55%,#08080c 100%);box-sizing:border-box}
+.rainbow{height:10px;background:linear-gradient(90deg,#ef4444,#f97316,#facc15,#22c55e,#3b82f6,#4f46e5,#a855f7)}
+.brand{font-family:"Noto Serif KR",serif;font-weight:900;letter-spacing:-1px;
+ background:linear-gradient(180deg,#fff,#cfc6ea);-webkit-background-clip:text;background-clip:text;color:transparent}
+.kicker{font-weight:600;color:#c9b6ff;letter-spacing:.5px}
+.head{font-weight:700;line-height:1.25;letter-spacing:-1px}
+.head em{font-style:normal;background:linear-gradient(90deg,#f97316,#facc15,#22c55e,#3b82f6,#a855f7);-webkit-background-clip:text;background-clip:text;color:transparent}
+.phone{border-radius:56px;padding:14px;background:linear-gradient(145deg,#4a4658,#141218);box-shadow:0 40px 90px rgba(0,0,0,.7),0 0 0 2px rgba(255,255,255,.12),0 0 120px rgba(168,85,247,.25)}
+.phone img{display:block;border-radius:44px}
+.chips{display:flex;flex-wrap:wrap;gap:14px}
+.chip{padding:14px 22px;border-radius:999px;border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);font-weight:600;display:flex;align-items:center;gap:10px}
+.chip i{width:14px;height:14px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+.foot{color:#a9a4b8;font-weight:500}
+.foot b{color:#fff}
+/* feed 1080x1350 */
+#feed{width:1080px;height:1350px}
+#feed .wrap{display:grid;grid-template-columns:1fr 450px;gap:30px;padding:80px 60px 0 70px;align-items:start}
+#feed .brand{font-size:96px;margin:14px 0 26px}
+#feed .kicker{font-size:30px}
+#feed .head{font-size:56px;margin:0 0 50px}
+#feed .chips{gap:14px;flex-direction:column;align-items:flex-start}
+#feed .chip{font-size:28px}
+#feed .phone img{width:422px}
+#feed .foot{position:absolute;left:70px;right:70px;bottom:60px;font-size:30px;display:flex;justify-content:space-between}
+/* story 1080x1920 */
+#story{width:1080px;height:1920px;display:flex;flex-direction:column;align-items:center;text-align:center}
+#story .top{padding:200px 80px 0}
+#story .brand{font-size:104px;margin:8px 0 16px}
+#story .kicker{font-size:34px}
+#story .head{font-size:54px;margin:0}
+#story .phone{margin-top:48px}
+#story .phone img{width:340px}
+#story .chips{justify-content:center;margin:40px 90px 0;gap:12px}
+#story .chip{font-size:27px;padding:12px 20px}
+#story .foot{margin-top:32px;font-size:32px;line-height:1.5}
+</style></head><body>
+<div class="card" id="feed"><div class="rainbow"></div>
+ <div class="wrap"><div>
+  <div class="kicker">무엇이든 섞는 비율 계산기</div>
+  <div class="brand">믹스랩</div>
+  <p class="head">총량만 넣으면<br><em>비율대로 몇 g</em>인지<br>바로 나와요</p>
+  <div class="chips">
+   <span class="chip" style="--c:#ef4444"><i></i>시험관마다 1~10배</span>
+   <span class="chip" style="--c:#f97316"><i></i>1:1 ~ 1:10</span>
+   <span class="chip" style="--c:#facc15"><i></i>첨가제 %</span>
+   <span class="chip" style="--c:#22c55e"><i></i>레시피 저장</span>
+   <span class="chip" style="--c:#3b82f6"><i></i>글로 입력</span>
+   <span class="chip" style="--c:#a855f7"><i></i>이미지로 공유</span>
+  </div></div>
+  <div class="phone"><img src="promo-app.png"></div>
+ </div>
+ <div class="foot"><span><b>dye-calc.vercel.app</b></span><span>설치 없이 바로 · 무료</span></div>
+</div>
+<div class="card" id="story"><div class="rainbow" style="width:100%"></div>
+ <div class="top"><div class="kicker">무엇이든 섞는 비율 계산기</div><div class="brand">믹스랩</div>
+  <p class="head">총량만 넣으면<br><em>비율대로 몇 g</em>인지 바로</p></div>
+ <div class="phone"><img src="promo-app.png"></div>
+ <div class="chips">
+   <span class="chip" style="--c:#ef4444"><i></i>시험관마다 1~10배</span>
+   <span class="chip" style="--c:#facc15"><i></i>첨가제 %</span>
+   <span class="chip" style="--c:#22c55e"><i></i>레시피 저장</span>
+   <span class="chip" style="--c:#3b82f6"><i></i>글로 입력</span>
+   <span class="chip" style="--c:#a855f7"><i></i>이미지로 공유</span>
+ </div>
+ <div class="foot"><b>dye-calc.vercel.app</b><br>설치 없이 바로 · 무료</div>
+</div>
+</body></html>

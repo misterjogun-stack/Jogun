@@ -18,9 +18,9 @@
   <!-- 여는 화면: 시험관 세 개가 차례로 차오르고 제목이 떠오른다. 누르면 바로 넘어간다. -->
   <div class="splash" id="splash" aria-hidden="true">
     <div class="splash-rack">
-      <span class="tube"><span class="shine"></span><span class="liquid" style="--c:#9b5cff;--h:46%;--d:.2s"></span></span>
-      <span class="tube"><span class="shine"></span><span class="liquid" style="--c:#e0609a;--h:68%;--d:.5s"></span></span>
-      <span class="tube"><span class="shine"></span><span class="liquid" style="--c:#e8e2f2;--h:84%;--d:.8s"></span></span>
+      <span class="tube"><span class="shine"></span><span class="liquid" style="--c:#f97316;--h:46%;--d:.2s"></span></span>
+      <span class="tube"><span class="shine"></span><span class="liquid" style="--c:#22c55e;--h:68%;--d:.5s"></span></span>
+      <span class="tube"><span class="shine"></span><span class="liquid" style="--c:#8b5cf6;--h:84%;--d:.8s"></span></span>
     </div>
     <h1 class="splash-title" id="splashTitle">믹스랩</h1>
     <p class="splash-sub">총량을 넣고, 몇 배인지 고르면 끝</p>
@@ -92,8 +92,16 @@
     <div class="sheet-body">
       <div class="sheet-head">
         <h2 id="recipeTitle">레시피</h2>
+        <button class="glass" id="shareImgBtn">이미지로 저장</button>
         <button class="glass" id="closeSheetBtn">닫기</button>
       </div>
+      <!-- 글로 넣기: 키보드의 마이크로 말해도 된다 -->
+      <p class="sheet-label">글로 넣기 <small>예) 총 90g 브라운1 그레이1 틴트10% 산화제1</small></p>
+      <form class="recipe-save" data-text-form>
+        <input id="mixText" placeholder="글로 쓰거나 말해 보세요" aria-label="배합을 글로 넣기" autocomplete="off" enterkeyhint="done">
+        <button class="save">적용</button>
+      </form>
+      <p class="sheet-label">레시피로 저장</p>
       <form class="recipe-save" data-recipe-form>
         <input id="recipeName" maxlength="16" placeholder="이름 (예: 애쉬브라운 7)" aria-label="레시피 이름" autocomplete="off" enterkeyhint="done">
         <button class="save">지금 배합 저장</button>

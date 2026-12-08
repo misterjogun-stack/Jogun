@@ -435,6 +435,77 @@
     return parts.join(' · ');
   }
 
+  // ---------- 글로 넣기 ----------
+  // 예) "총 90그람 브라운1 그레이1 틴트10프로 산화제1"
+  //   g이 붙거나 '총'이 앞에 있으면 총량, %가 붙으면 첨가제, 산화제·옥시 같은 말이나 1:2 꼴이면 산화제,
+  //   나머지 '이름 + 숫자'는 약과 배수다. 이름에 무지개 색 이름이 들어 있으면 그 색을 칠한다.
+  const DEV_WORDS = /산화제|옥시|디벨|과산화|developer|oxi/i;
+  const TOTAL_WORDS = /^(총량?|전체|약\s*총량|total)$/i;
+  const COLOR_WORDS = [
+    [/빨강|빨간|레드|red/i, 'red'], [/주황|오렌지|orange/i, 'orange'], [/노랑|노란|옐로|yellow/i, 'yellow'],
+    [/초록|녹색|그린|green/i, 'green'], [/남색|네이비|인디고|navy|indigo/i, 'indigo'], [/파랑|파란|블루|blue/i, 'blue'],
+    [/보라|바이올렛|퍼플|violet|purple/i, 'violet'], [/흰|화이트|white/i, 'white'],
+  ];
+  const colorFor = (name) => (COLOR_WORDS.find(([re]) => re.test(name)) || [])[1] || '';
+
+  function parseMix(text) {
+    const s = String(text)
+      .replace(/그람|그램|grams?/gi, 'g')
+      .replace(/프로|퍼센트|percent/gi, '%')
+      .replace(/(\d)\s*대\s*(\d)/g, '$1:$2')
+      .replace(/[,+/·]/g, ' ');
+    const re = /([^\d:%]*?)\s*(\d+(?:\.\d+)?)\s*(?::\s*(\d+(?:\.\d+)?))?\s*(g(?![가-힣a-z])|%|배)?/gi;
+    const out = { total: null, dyes: [], mix: null, dev: null };
+    let m;
+    while ((m = re.exec(s)) && m[0]) {
+      const name = m[1].replace(/\s+/g, ' ').trim();
+      const n = parseFloat(m[2]);
+      const n2 = m[3] ? parseFloat(m[3]) : null;
+      const unit = (m[4] || '').toLowerCase();
+      if (unit === 'g' || TOTAL_WORDS.test(name) || (!name && out.total === null && !out.dyes.length)) out.total = n;
+      else if (unit === '%') out.mix = { name, n };
+      else if (DEV_WORDS.test(name) || n2 !== null) out.dev = { name: DEV_WORDS.test(name) ? name : '', n: n2 ?? n };
+      else out.dyes.push({ name, n });
+    }
+    return out;
+  }
+
+  function applyText() {
+    const input = $('#mixText');
+    const p = parseMix(input.value);
+    if (!p.dyes.length) return renderSheet('약 이름과 배수를 찾지 못했어요. 예) 총 90g 브라운1 그레이1 틴트10% 산화제1');
+    const notes = [];
+    if (p.dyes.length > MAX_DYES) notes.push(`약은 ${MAX_DYES}개까지라 앞의 ${MAX_DYES}개만 넣었어요.`);
+    const dyes = p.dyes.slice(0, MAX_DYES);
+    const ratios = dyes.map((d) => clampRatio(d.n));
+    dyes.forEach((d, i) => { if (ratios[i] !== d.n) notes.push(`${d.name || `약 ${i + 1}`} ${d.n} → ${ratios[i]}배로 맞췄어요(1~10배).`); });
+    const mix = p.mix ? clampPercent(p.mix.n) : 0;
+    if (p.mix && mix !== p.mix.n) notes.push(`${p.mix.name || DEFAULT_MIX_NAME} ${p.mix.n}% → ${mix}%로 맞췄어요(5% 단위, 50%까지).`);
+    const dev = p.dev ? clampRatio(p.dev.n) : state.dev;
+    if (p.dev && dev !== p.dev.n) notes.push(`${p.dev.name || DEFAULT_DEV_NAME} 1:${p.dev.n} → 1:${dev}로 맞췄어요.`);
+    state = {
+      ...state,
+      total: p.total !== null ? clampTotal(p.total) : state.total,
+      dyes: ratios,
+      names: dyes.map((d) => cleanName(d.name)),
+      colors: dyes.map((d) => colorFor(d.name)),
+      mix,
+      mixName: p.mix && p.mix.name ? cleanName(p.mix.name) : state.mixName,
+      dev,
+      devName: p.dev && p.dev.name ? cleanName(p.dev.name) : state.devName,
+    };
+    selected = 0;
+    typed = '';
+    startFresh = true;
+    input.value = '';
+    input.blur();
+    sound.play('done');
+    render();
+    prepareCard();
+    if (notes.length) return renderSheet(`넣었어요. ${notes.join(' ')}`); // 고친 게 있으면 판을 열어 둔 채 알려 준다
+    sheet.close();
+  }
+
   // 레시피 목록에 그 배합의 시험관 색을 작은 점으로 보여 준다
   const dots = (m) => m.dyes.map((_, i) => PALETTE[m.colors[i] || DYE_DEFAULTS[i]][1])
     .map((c) => `<i style="--c:${c}"></i>`).join('');
@@ -454,6 +525,7 @@
   function openSheet() {
     armed = null;
     renderSheet();
+    prepareCard(); // 누르자마자 공유창을 띄울 수 있게 미리 만들어 둔다
     sheet.showModal();
     sound.play('tube');
   }
@@ -506,6 +578,196 @@
   sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); }); // 바깥 어두운 곳을 누르면 닫힌다
   $('#feedbackLink').href = FEEDBACK_URL;
 
+  // ---------- 이미지로 저장 ----------
+  // 지금 배합을 1080×1350 카드 한 장으로 그린다. 휴대폰에서는 공유창(사진 저장, 카카오톡, 인스타그램)을 띄우고,
+  // 공유창이 없는 PC에서는 내려받는다.
+  const SANS = '"IBM Plex Sans KR", system-ui, sans-serif';
+  const SERIF = '"Noto Serif KR", serif';
+  let cardFile = null;
+  let cardJob = null;
+
+  // 모서리가 둥근 사각형 (오래된 사파리에는 ctx.roundRect가 없다)
+  function roundBox(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // 둥근 바닥 시험관 모양
+  function tubePath(ctx, x, y, w, h) {
+    const r = w / 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y + h - r);
+    ctx.arc(x + r, y + h - r, r, Math.PI, 0, true);
+    ctx.lineTo(x + w, y);
+    ctx.closePath();
+  }
+
+  function fitFont(ctx, text, weight, size, family, maxWidth) {
+    let px = size;
+    do { ctx.font = `${weight} ${px}px ${family}`; px -= 2; } while (px > 16 && ctx.measureText(text).width > maxWidth);
+  }
+
+  async function drawCard() {
+    try {
+      await Promise.all([document.fonts.load(`600 40px ${SANS}`), document.fonts.load(`700 40px ${SERIF}`)]);
+    } catch { /* 글꼴이 없으면 기본 글꼴로 그린다 */ }
+    const W = 1080;
+    const H = 1350;
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = H;
+    const ctx = cv.getContext('2d');
+    const result = calculate();
+
+    const bg = ctx.createRadialGradient(W * 0.7, 0, 50, W * 0.6, H * 0.3, H);
+    bg.addColorStop(0, '#2c2838');
+    bg.addColorStop(0.5, '#141219');
+    bg.addColorStop(1, '#08080c');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // 머리: 제목과 날짜
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#f4f2f8';
+    ctx.font = `700 60px ${SERIF}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(titleOf(), 70, 120);
+    ctx.font = `500 32px ${SANS}`;
+    ctx.fillStyle = '#a9a4b8';
+    ctx.textAlign = 'right';
+    ctx.fillText(new Date().toLocaleDateString('ko-KR'), W - 70, 116);
+
+    // 시험관: 약들, (첨가제), 마지막 시험관
+    const cols = columns(result).filter((c) => c.key !== 'add' && !(c.key === 'mix' && !state.mix));
+    const most = Math.max(1, ...cols.map((c) => c.grams));
+    const colW = (W - 120) / cols.length;
+    const tubeW = Math.min(120, colW * 0.6);
+    const tubeTop = 270;
+    const tubeH = 460;
+    // 받침대
+    ctx.fillStyle = 'rgba(255,255,255,.14)';
+    ctx.strokeStyle = 'rgba(255,255,255,.35)';
+    ctx.lineWidth = 2;
+    roundBox(ctx, 50, tubeTop + tubeH + 8, W - 100, 22, 11);
+    ctx.fill();
+    ctx.stroke();
+
+    cols.forEach((c, i) => {
+      const cx = 60 + colW * i + colW / 2;
+      const x = cx - tubeW / 2;
+      // 그램
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffffff';
+      fitFont(ctx, state.total > 0 ? `${fmt(c.grams)}g` : '—', 700, 50, SANS, colW - 10);
+      ctx.fillText(state.total > 0 ? `${fmt(c.grams)}g` : '—', cx, tubeTop - 36);
+      // 유리
+      tubePath(ctx, x, tubeTop, tubeW, tubeH);
+      const glass = ctx.createLinearGradient(x, 0, x + tubeW, 0);
+      glass.addColorStop(0, 'rgba(255,255,255,.22)');
+      glass.addColorStop(0.3, 'rgba(255,255,255,.04)');
+      glass.addColorStop(1, 'rgba(255,255,255,.26)');
+      ctx.fillStyle = glass;
+      ctx.fill();
+      // 액체
+      const h = c.grams > 0 ? Math.max(0.06, c.grams / most) * tubeH * 0.82 : 0;
+      if (h > 0) {
+        ctx.save();
+        tubePath(ctx, x + 3, tubeTop, tubeW - 6, tubeH - 3);
+        ctx.clip();
+        const liquid = ctx.createLinearGradient(x, 0, x + tubeW, 0);
+        liquid.addColorStop(0, c.color);
+        liquid.addColorStop(0.55, c.color);
+        liquid.addColorStop(1, 'rgba(255,255,255,.55)');
+        ctx.fillStyle = liquid;
+        ctx.fillRect(x, tubeTop + tubeH - h, tubeW, h);
+        // 액체 윗면
+        ctx.fillStyle = 'rgba(255,255,255,.35)';
+        ctx.beginPath();
+        ctx.ellipse(cx, tubeTop + tubeH - h, tubeW / 2 - 3, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      tubePath(ctx, x, tubeTop, tubeW, tubeH);
+      ctx.strokeStyle = 'rgba(255,255,255,.6)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      // 배수와 이름
+      ctx.fillStyle = '#ffffff';
+      fitFont(ctx, String(c.top), 700, 44, SANS, colW - 10);
+      ctx.fillText(String(c.top), cx, tubeTop + tubeH + 92);
+      ctx.fillStyle = '#cfcade';
+      fitFont(ctx, c.name, 500, 32, SANS, colW - 10);
+      ctx.fillText(c.name, cx, tubeTop + tubeH + 140);
+    });
+
+    // 정리 상자
+    const boxY = 960;
+    ctx.fillStyle = 'rgba(255,255,255,.07)';
+    ctx.strokeStyle = 'rgba(255,255,255,.18)';
+    ctx.lineWidth = 2;
+    roundBox(ctx, 60, boxY, W - 120, 300, 36);
+    ctx.fill();
+    ctx.stroke();
+    const lines = [
+      `약 ${fmt(state.total)}g  (${state.dyes.map((_, i) => `${dyeName(i)} ${fmt(result.dyeGrams[i])}g`).join(' + ')})`,
+      `${devName()} 1:${state.dev} → ${fmt(result.devGrams)}g` + (state.mix ? `   ·   ${mixName()} ${state.mix}% → ${fmt(result.mixGrams)}g` : ''),
+    ];
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#dcd8e6';
+    lines.forEach((t, i) => { fitFont(ctx, t, 500, 36, SANS, W - 200); ctx.fillText(t, 100, boxY + 74 + i * 62); });
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 64px ${SANS}`;
+    ctx.fillText(`전체 ${fmt(result.bowl)}g`, 100, boxY + 250);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#7d7890';
+    ctx.font = `500 26px ${SANS}`;
+    ctx.fillText('믹스랩 · dye-calc.vercel.app', W / 2, H - 30);
+
+    return new Promise((ok) => cv.toBlob(ok, 'image/png'));
+  }
+
+  function prepareCard() {
+    cardFile = null;
+    const job = drawCard().then((blob) => {
+      if (!blob) return null;
+      const day = new Date().toISOString().slice(0, 10);
+      const file = new File([blob], `mixlab-${day}.png`, { type: 'image/png' });
+      if (cardJob === job) cardFile = file;
+      return file;
+    });
+    cardJob = job;
+    return job;
+  }
+
+  async function shareCard() {
+    const file = cardFile || await (cardJob || prepareCard());
+    if (!file) return renderSheet('이미지를 만들지 못했어요.');
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: titleOf() });
+        return;
+      } catch (e) {
+        if (e.name === 'AbortError') return; // 공유창을 닫았을 때
+      }
+    }
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    renderSheet('이미지를 내려받았어요.');
+  }
+
   // ---------- 계산기 ----------
   function pressKey(k) {
     if (/^\d$/.test(k)) {
@@ -538,6 +800,7 @@
   document.addEventListener('submit', (e) => {
     e.preventDefault();
     if (e.target.matches('[data-recipe-form]')) return saveRecipe();
+    if (e.target.matches('[data-text-form]')) return applyText();
     finishEditing();
   });
 
@@ -615,6 +878,9 @@
         break;
       case 'recipeBtn':
         openSheet();
+        break;
+      case 'shareImgBtn':
+        shareCard();
         break;
       case 'closeSheetBtn':
         sheet.close();
