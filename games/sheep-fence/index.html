@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>양몰이 울타리</title>
+<meta name="claude:search" content="햇살 좋은 연두색 목장을 높은 각도에서 내려다보는 3D 캐주얼 게임입니다. 빨간 반다나를 맨 양치기 개가 달린 자리에 나무 울타리가 쏙쏙 솟아나고, 울타리로 동그랗게 원을 그려 흰 양·아기 양·검은 양을 몰아넣습니다. 늑대가 울타리를 부수고, 멍! 버튼으로 짖어 양을 흩고 늑대를 쫓습니다. 가상 조이스틱, 만화풍 외곽선, 미니어처 같은 흐림 효과가 있는 모바일 게임입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 명랑하고 귀여운 목장 놀이
+   IDEA: 나무 울타리 팻말 — 크림색 판에 진한 초록 글씨
+   PICTURE: 화면 전체가 3D 연두색 목장, 개가 지나간 자리에 솟는 울타리
+   COLOUR and TYPE: 크림 #fffbea, 잎 초록 #2f4a1f, 연두 #9be15d, 헛간 빨강 #e8463c / Jua + Gowun Dodum
+   LAYOUT: 놀이판이 화면 끝까지, 점수·시간은 위쪽 팻말, 조이스틱 왼쪽 아래, 멍! 버튼 오른쪽 아래 */
+:root{color-scheme:light;--ink:#2f4a1f;--dim:#5f7a4c;--cream:#fffbea;--lime:#9be15d;--red:#e8463c;--wolf:#5a6170}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#a9dc7a;color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+#stage canvas{position:absolute;inset:0;display:block}
+#hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:calc(env(safe-area-inset-top) + 12px) 14px 0;pointer-events:none}
+#hud[hidden]{display:none}
+.badge{display:flex;align-items:center;gap:10px;padding:7px 18px 7px 8px;border-radius:22px;background:var(--cream);box-shadow:0 0 0 3px #c98b4f,0 5px 0 3px #9c6536,0 10px 24px rgba(40,70,20,.3)}
+.badge svg{flex:none}
+.num{font:400 30px/1 Jua,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
+.lbl{font-size:12px;color:var(--dim);line-height:1.15}
+.timer{position:relative;width:62px;height:62px;border-radius:50%;background:var(--cream);box-shadow:0 0 0 3px #c98b4f,0 5px 0 3px #9c6536,0 10px 24px rgba(40,70,20,.3);display:grid;place-items:center}
+.timer svg{position:absolute;inset:5px;transform:rotate(-90deg)}
+.timer circle{fill:none;stroke-width:3.6}
+#ring{stroke:#6cc43f;stroke-linecap:round;stroke-dasharray:100;transition:stroke .3s}
+#hud.low #ring{stroke:var(--red)}
+#time{font:400 24px/1 Jua,sans-serif;font-variant-numeric:tabular-nums}
+#pops{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pop{position:absolute;transform:translate(-50%,-50%);font:400 30px/1 Jua,sans-serif;color:#fff;white-space:nowrap;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;animation:rise 1.3s ease-out forwards}
+.pop.good{color:#d8ff9e}
+.pop.bad{color:#ffd0c8;-webkit-text-stroke-color:#7a2318}
+.pop.woof{color:#fff;-webkit-text-stroke-color:var(--red);font-size:34px}
+@keyframes rise{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.12)}100%{opacity:0;transform:translate(-50%,-180%) scale(1)}}
+#joy{position:absolute;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;background:rgba(255,251,234,.3);box-shadow:inset 0 0 0 3px rgba(255,251,234,.85),0 6px 18px rgba(40,70,20,.25);pointer-events:none;left:calc(env(safe-area-inset-left) + 96px);top:calc(100% - env(safe-area-inset-bottom) - 110px);transition:opacity .2s}
+#joy.idle{opacity:.55}
+#joy[hidden]{display:none}
+#knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#fff3c9);box-shadow:0 0 0 3px #c98b4f,0 4px 0 3px #9c6536}
+#bark{position:absolute;right:calc(env(safe-area-inset-right) + 26px);bottom:calc(env(safe-area-inset-bottom) + 40px);width:92px;height:92px;min-height:0;padding:0;border-radius:50%;font:400 30px/1 Jua,sans-serif;color:#fff;background:radial-gradient(circle at 40% 35%,#ff7a68,var(--red));box-shadow:0 0 0 4px var(--cream),0 6px 0 4px #9a2b22,0 12px 26px rgba(80,20,10,.35);-webkit-text-stroke:0;touch-action:none;overflow:hidden}
+#bark::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(60,20,10,.45) calc(var(--cd,0)*360deg),transparent 0)}
+#bark span{position:relative;z-index:1}
+#bark[hidden]{display:none}
+#bark:active{transform:translateY(3px)}
+.ov{position:absolute;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 45%,rgba(90,140,50,.05),rgba(40,70,20,.45));overflow:auto}
+.ov{touch-action:pan-y}
+.ov[hidden]{display:none}
+.card{width:min(410px,100%);text-align:center;padding:26px 22px 22px;border-radius:30px;background:var(--cream);box-shadow:0 0 0 5px #c98b4f,0 9px 0 5px #9c6536,0 26px 60px rgba(30,60,10,.4)}
+.card h2{font:400 46px/1.05 Jua,sans-serif;color:var(--ink);margin:0 0 10px;text-wrap:balance}
+.card h2 em{font-style:normal;color:var(--red)}
+.card p{margin:0 0 14px;word-break:keep-all}
+.legend{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;text-align:left;margin:4px auto 20px;font-size:15px}
+.legend dt{font-family:Jua,sans-serif;color:var(--ink);white-space:nowrap}
+.legend dt.w{color:var(--wolf)}
+.legend dt.r{color:var(--red)}
+.legend dd{margin:0;color:#3d5a2a;word-break:keep-all}
+.big{font:400 66px/1 Jua,sans-serif;display:block;margin:6px 0 8px;color:var(--ink)}
+.cta{font:400 24px/1 Jua,sans-serif;min-height:56px;padding:0 44px;border:0;border-radius:28px;background:linear-gradient(#b6ee7d,#7fcf48);color:#1f3a12;cursor:pointer;box-shadow:0 5px 0 #4f9a2c,0 12px 24px rgba(40,90,20,.3)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
+.cta:active{transform:translateY(3px);box-shadow:0 2px 0 #4f9a2c}
+.small{font-size:13px;color:var(--dim);margin:14px 0 0}
+#loading{position:absolute;inset:0;display:grid;place-items:center;font:400 22px Jua,sans-serif;color:var(--ink)}
+#loading[hidden]{display:none}
+@media(max-width:420px){.card h2{font-size:38px}.legend{font-size:14px}.num{font-size:26px}}
+@media(prefers-reduced-motion:reduce){.pop{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="loading">목장을 준비하는 중…</div>
+  <div id="pops"></div>
+  <div id="joy" class="idle" hidden><div id="knob"></div></div>
+  <button id="bark" hidden aria-label="멍! 짖기"><span>멍!</span></button>
+  <div id="hud" hidden>
+    <div class="badge">
+      <svg width="44" height="38" viewBox="0 0 44 38" aria-hidden="true"><g fill="#fffdf6" stroke="#2f4a1f" stroke-width="2"><circle cx="14" cy="17" r="8"/><circle cx="22" cy="12" r="8"/><circle cx="30" cy="17" r="8"/><circle cx="22" cy="21" r="9"/></g><ellipse cx="34" cy="20" rx="5.5" ry="6.5" fill="#3b3434"/><circle cx="35.5" cy="19" r="1.3" fill="#fff"/><path d="M15 27v7M28 27v7" stroke="#3b3434" stroke-width="3" stroke-linecap="round"/></svg>
+      <div><div class="num" id="score">0</div><div class="lbl">최고 <span id="best">0</span></div></div>
+    </div>
+    <div class="timer"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" stroke="rgba(47,74,31,.12)"/><circle id="ring" cx="18" cy="18" r="15.9" pathLength="100"/></svg><span id="time">60</span></div>
+  </div>
+  <div class="ov" id="start" hidden>
+    <div class="card">
+      <h2>양몰이 <em>울타리</em></h2>
+      <p>양치기 개가 달린 자리에 울타리가 솟아요.<br>울타리로 동그랗게 감싸면 안에 있는 양이 우리로 들어가요.</p>
+      <dl class="legend">
+        <dt>흰 양 10점</dt><dd>무리 지어 풀을 뜯어요</dd>
+        <dt>아기 양 20점</dt><dd>작고 재빨라요</dd>
+        <dt>검은 양 30점</dt><dd>겁이 많아 멀리서부터 도망가요</dd>
+        <dt>여러 마리 한 번에</dt><dd>점수 × 마리 수, 5마리 이상 +3초</dd>
+        <dt class="w">늑대</dt><dd>울타리를 와장창 부숴요. 늑대까지 가두면 실패예요</dd>
+        <dt class="r">멍!</dt><dd>짖으면 양이 흩어지고 늑대가 달아나요</dd>
+      </dl>
+      <button class="cta" id="go">시작</button>
+      <p class="small">화면을 누르면 그 자리에 조이스틱이 생겨요 · 오른쪽 아래 멍! 버튼<br>키보드는 WASD나 방향키, 스페이스로 짖기</p>
+    </div>
+  </div>
+  <div class="ov" id="over" hidden>
+    <div class="card">
+      <h2>오늘 목장 끝</h2>
+      <p><span class="big" id="fs">0</span>우리에 넣은 양 <b id="fc">0</b>마리 · 한 번에 최대 <b id="fm">0</b>마리</p>
+      <p id="fb"></p>
+      <button class="cta" id="again">한 번 더</button>
+      <p class="small" id="tip"></p>
+    </div>
+  </div>
+</div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
