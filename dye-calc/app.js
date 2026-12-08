@@ -458,25 +458,37 @@
   ];
   const colorFor = (name) => (COLOR_WORDS.find(([re]) => re.test(name)) || [])[1] || '';
 
+  // 7N, 8A, 10NB, 6/0, 7/1 같은 염색약 호수는 숫자가 들어 있어도 이름이다.
+  // 배수로 잘못 읽지 않게 잠깐 숫자가 아닌 글자로 바꿔 두었다가 이름을 꺼낼 때 되돌린다.
+  const HIDE = (v) => v.replace(/[\d/]/g, (c) => String.fromCharCode(c === '/' ? 0xe00a : 0xe000 + +c));
+  const UNHIDE = (v) => v.replace(/[-]/g, (c) => (c === '' ? '/' : String(c.charCodeAt(0) - 0xe000)));
+
+  // "이름·이름 = 1:2" → " 이름 1 이름 2 ". 이름 수와 숫자 수가 다르면 그대로 둔다.
+  function spread(all, names, ratios) {
+    const ns = names.split('·').map((v) => v.trim()).filter(Boolean);
+    const rs = ratios.split(':').map((v) => v.trim());
+    if (!ns.length || ns.length !== rs.length) return all;
+    ns[0] = ns[0].replace(/^g\s+/i, ''); // 앞의 "90g"에서 남은 g
+    return ` ${ns.map((n, i) => `${n} ${rs[i]}`).join(' ')} `;
+  }
+
   function parseMix(text) {
     const s = String(text)
+      .replace(/(\d),(?=\d{3}(?!\d))/g, '$1') // 1,000g → 1000g
+      .replace(/(^|[\s·,+=])(\d{1,2}[A-FH-Za-fh-z][A-Za-z]{0,2}|\d{1,2}G[A-Za-z]{0,2}|\d{1,2}\/\d{1,2}[A-Za-z]{0,3})(?=[\s·,+=]|$)/g, (all, pre, code) => (/^\d+G$/.test(code) && parseInt(code, 10) > 12 ? all : pre + HIDE(code))) // 90G는 90g, 8G는 골드 8호
       .replace(/그람|그램|grams?/gi, 'g')
       .replace(/프로|퍼센트|percent/gi, '%')
       .replace(/(\d)\s*대\s*(\d)/g, '$1:$2')
       // 레시피 목록에 쓰인 꼴 "브라운·그레이 = 1:1"은 "브라운 1 그레이 1"로 풀어 읽는다
-      .replace(/([가-힣a-zA-Z][가-힣a-zA-Z\s·]*?)\s*=\s*(\d+(?:\.\d+)?(?:\s*:\s*\d+(?:\.\d+)?)*)/g, (all, names, ratios) => {
-        const ns = names.split('·').map((v) => v.trim()).filter(Boolean);
-        const rs = ratios.split(':').map((v) => v.trim());
-        if (!ns.length || ns.length !== rs.length) return all;
-        ns[0] = ns[0].replace(/^g\s+/i, ''); // 앞의 "90g"에서 남은 g
-        return ` ${ns.map((n, i) => `${n} ${rs[i]}`).join(' ')} `;
-      })
+      .replace(/([가-힣a-zA-Z-][가-힣a-zA-Z-\s·]*?)\s*=\s*(\d+(?:\.\d+)?(?:\s*:\s*\d+(?:\.\d+)?)*)/g, spread)
+      // "브라운·그레이 1:2"처럼 =가 없어도 이름이 ·로 이어져 있으면 같은 꼴로 읽는다
+      .replace(/([가-힣a-zA-Z-]+(?:\s*·\s*[가-힣a-zA-Z-]+)+)\s*(\d+(?:\.\d+)?(?:\s*:\s*\d+(?:\.\d+)?)+)/g, spread)
       .replace(/[,+/·]/g, ' ');
     const re = /([^\d:%]*?)\s*(\d+(?:\.\d+)?)\s*(?::\s*(\d+(?:\.\d+)?))?\s*(g(?![가-힣a-z])|%|배)?/gi;
     const out = { total: null, dyes: [], mix: null, dev: null };
     let m;
     while ((m = re.exec(s)) && m[0]) {
-      const name = m[1].replace(/\s+/g, ' ').trim();
+      const name = UNHIDE(m[1]).replace(/\s+/g, ' ').trim();
       const n = parseFloat(m[2]);
       const n2 = m[3] ? parseFloat(m[3]) : null;
       const unit = (m[4] || '').toLowerCase();
@@ -757,7 +769,8 @@
     cardFile = null;
     const job = drawCard().then((blob) => {
       if (!blob) return null;
-      const day = new Date().toISOString().slice(0, 10);
+      const now = new Date(); // 파일 이름 날짜는 한국 시간 기준 (toISOString은 세계 표준시라 아침 9시 전엔 하루 전 날짜가 된다)
+      const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       const file = new File([blob], `mixlab-${day}.png`, { type: 'image/png' });
       if (cardJob === job) cardFile = file;
       return file;

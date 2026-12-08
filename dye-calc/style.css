@@ -453,6 +453,14 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
 .splash-sub { margin: -8px 0 0; font-size: 14px; color: var(--mute); opacity: 0; animation: rise .7s ease 1.3s forwards; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
+/* 아주 좁은 화면(폭 340px 이하): 위쪽 버튼을 줄여 제목이 보이게 하고, 칸이 많을 때 이름을 한 줄에 넣는다 */
+@media (max-width: 340px) {
+  .top button { padding: 0 9px; font-size: 12.5px; }
+  .top .icon { width: 34px; padding: 0; }
+  .top .title h1 { font-size: 18px; }
+  .stage.crowded .labels div { font-size: 10px; letter-spacing: -.06em; overflow-wrap: normal; word-break: keep-all; }
+  .stage.crowded .labels b { font-size: 13.5px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .liquid, .key { transition: none; }
   .splash .liquid { animation: none; height: var(--h); }
