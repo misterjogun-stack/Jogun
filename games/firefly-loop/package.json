@@ -1,0 +1,9 @@
+{
+  "name": "firefly-loop",
+  "private": true,
+  "scripts": {
+    "models": "blender -b -noaudio --python tools/build_models.py -- assets/models.glb",
+    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2022 --loader:.glb=binary --outfile=game.js"
+  },
+  "devDependencies": { "three": "0.170.0", "esbuild": "^0.24.0" }
+}
