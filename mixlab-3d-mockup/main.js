@@ -1,4 +1,4 @@
-// MixLab 3D 시안: 시험관 거치대를 손가락으로 돌리고, 시험관을 눌러 고른다.
+// MixLab 3D 시안: 시험관을 눌러 고르면 약이 차오르거나 줄어든다. 거치대는 돌리지 않는다.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -44,14 +44,16 @@ key.position.set(-3, 5, 4);
 scene.add(key, new THREE.AmbientLight(0x8877aa, 0.35));
 
 const rack = new THREE.Group();
+rack.rotation.y = -0.22; // 돌리지는 않고 살짝 비스듬히 둬서 입체감만 준다
 scene.add(rack);
 
 const R = 0.3;          // 시험관 반지름
 const H = 2.3;          // 시험관 높이
-const GAP = 0.95;       // 시험관 사이
 const MAX_LIQ = H * 0.82;
 const n = state.tubes.length;
-const xs = state.tubes.map((_, i) => (i - (n - 1) / 2) * GAP);
+// 시험관 사이 간격. 칸이 낮고 넓으면(키 작은 폰) 넓혀서 글자끼리 겹치지 않게 한다
+let gap = 0.95;
+const xs = state.tubes.map(() => 0);
 
 // 유리관: 둥근 바닥 + 곧은 몸통 + 입구 테두리
 function tubeProfile(r, h) {
@@ -86,7 +88,6 @@ const haloTex = (() => {
 
 const tubes = state.tubes.map((t, i) => {
   const group = new THREE.Group();
-  group.position.x = xs[i];
   const color = new THREE.Color(t.color);
   const hsl = color.getHSL({});
   if (hsl.l < 0.8) color.multiplyScalar(0.8); // 조명을 받으면 밝아 보여서 약 색은 조금 어둡게 (산화제 흰색은 그대로)
@@ -126,21 +127,23 @@ const tubes = state.tubes.map((t, i) => {
 
 // 크롬 거치대: 받침, 기둥, 앞뒤 가로대
 const chrome = new THREE.MeshStandardMaterial({ color: 0xd8d6e0, metalness: 1, roughness: 0.22, envMapIntensity: 1.3 });
-const width = (n - 1) * GAP + 1.0;
-const base = new THREE.Mesh(new THREE.BoxGeometry(width, 0.1, 0.95), chrome);
+const base = new THREE.Mesh(new THREE.BoxGeometry(1, 0.1, 0.95), chrome);
 base.position.y = -0.06;
 rack.add(base);
-for (const sx of [-1, 1]) {
+const posts = [-1, 1].map((sx) => {
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.35, 16), chrome);
-  post.position.set((sx * width) / 2 - sx * 0.06, 0.66, 0);
+  post.position.set(0, 0.66, 0);
+  post.userData.sx = sx;
   rack.add(post);
-}
-for (const z of [-0.36, 0.36]) {
-  const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, width - 0.08, 16), chrome);
+  return post;
+});
+const rails = [-0.36, 0.36].map((z) => {
+  const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 16), chrome);
   rail.rotation.z = Math.PI / 2;
   rail.position.set(0, 1.32, z);
   rack.add(rail);
-}
+  return rail;
+});
 // 바닥 그림자
 const shadowTex = (() => {
   const c = document.createElement('canvas');
@@ -153,10 +156,22 @@ const shadowTex = (() => {
   g.fillRect(0, 0, 128, 128);
   return new THREE.CanvasTexture(c);
 })();
-const shadow = new THREE.Mesh(new THREE.PlaneGeometry(width * 1.5, 2.2), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.2), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
 shadow.rotation.x = -Math.PI / 2;
 shadow.position.y = -0.115;
 scene.add(shadow);
+
+const rackWidth = () => (n - 1) * gap + 1.0;
+function layout(g) {
+  gap = g;
+  const width = rackWidth();
+  state.tubes.forEach((_, i) => { xs[i] = (i - (n - 1) / 2) * gap; tubes[i].group.position.x = xs[i]; });
+  base.scale.x = width;
+  posts.forEach((p) => { p.position.x = (p.userData.sx * width) / 2 - p.userData.sx * 0.06; });
+  rails.forEach((r) => { r.scale.y = width - 0.08; });
+  shadow.scale.x = width;
+  rack.updateMatrixWorld(true);
+}
 
 // ---------- 글자 (시험관을 따라 움직인다) ----------
 const gramEls = [];
@@ -173,65 +188,92 @@ state.tubes.forEach(() => {
 });
 
 // ---------- 크기 ----------
+// 그램 글자(위)와 이름 칸(아래)까지 거치대 칸 안에 들어오는 가장 가까운 거리를 찾는다
+const p3 = new THREE.Vector3();
+function fitPoints() {
+  const pts = [];
+  xs.forEach((x) => {
+    pts.push([x, H + 0.42 + 0.22, 0, -16]);  // 그램 글자 (고르면 올라가는 만큼 포함), 글자 반 높이
+    pts.push([x, -0.62, 0.3, 24]);          // 이름 칸, 칸 반 높이
+  });
+  for (const sx of [-1, 1]) for (const z of [-0.48, 0.48]) pts.push([(sx * rackWidth()) / 2, 0, z, 0]);
+  return pts;
+}
+function fits(w, h) {
+  camera.updateMatrixWorld();
+  const fitPts = fitPoints();
+  return fitPts.every(([x, y, z, pad]) => {
+    p3.set(x, y, z).applyMatrix4(rack.matrixWorld).project(camera);
+    const px = ((p3.x + 1) / 2) * w;
+    const py = ((1 - p3.y) / 2) * h;
+    return px > 6 && px < w - 6 && (pad < 0 ? py + pad > 4 : py + pad < h - 4);
+  });
+}
 function resize() {
   const w = stage.clientWidth;
   const h = stage.clientHeight;
+  if (!w || !h) return;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  // 거치대 전체가 폭에 맞게 들어오도록 거리를 정한다
-  const fitW = width + 0.7;
-  const fov = THREE.MathUtils.degToRad(camera.fov);
-  const distW = fitW / 2 / Math.tan(fov / 2) / camera.aspect;
-  const distH = (H + 1.6) / 2 / Math.tan(fov / 2);
-  const dist = Math.max(distW, distH);
-  camera.position.set(0, 2.1, dist);
-  camera.lookAt(0, 1.05, 0);
   camera.updateProjectionMatrix();
+  // 간격을 조금씩 넓혀 가며, 시험관 사이가 글자 폭(약 72px)만큼 벌어지는 가장 좁은 간격을 고른다
+  let best = null;
+  for (let g = 0.95; g <= 2.3001; g += 0.05) {
+    layout(g);
+    const d = place(w, h);
+    const sp = spacing(w);
+    if (!best || sp > best.sp + 0.5) best = { g, d, sp };
+    if (sp >= 72) break;
+  }
+  layout(best.g);
+  place(w, h);
 }
-addEventListener('resize', resize);
+// 모든 글자가 칸 안에 들어오는 가장 가까운 카메라 거리
+function place(w, h) {
+  let lo = 3;
+  let hi = 60;
+  for (let k = 0; k < 22; k++) {
+    const d = (lo + hi) / 2;
+    aim(d);
+    if (fits(w, h)) hi = d; else lo = d;
+  }
+  aim(hi);
+  return hi;
+}
+function aim(d) {
+  camera.position.set(0, 1.0 + d * 0.13, d); // 살짝 위에서 내려다본다
+  camera.lookAt(0, 1.0, 0);
+  camera.updateMatrixWorld();
+}
+// 이웃한 시험관 사이의 화면상 거리(px)
+function spacing(w) {
+  let min = Infinity;
+  let prev = null;
+  xs.forEach((x) => {
+    p3.set(x, -0.62, 0.3).applyMatrix4(rack.matrixWorld).project(camera);
+    const px = ((p3.x + 1) / 2) * w;
+    if (prev !== null) min = Math.min(min, px - prev);
+    prev = px;
+  });
+  return min;
+}
+new ResizeObserver(resize).observe(stage); // 화면 높이에 맞춰 거치대 크기를 다시 맞춘다
 
-// ---------- 손가락으로 돌리기 / 눌러서 고르기 ----------
-let rotY = -0.28;      // 처음에 살짝 비스듬히 보여 입체감을 준다
-let velY = 0;
-let dragging = false;
-let lastX = 0;
-let downX = 0;
-let downY = 0;
-let lastTap = 0;
-const LIMIT = 0.7; // 글자가 겹치지 않을 만큼만 돌아간다
-const hint = document.getElementById('hint');
-setTimeout(() => hint.classList.add('gone'), 3500); // 안내는 잠깐만 보여 준다
-
-canvas.addEventListener('pointerdown', (e) => {
-  dragging = true;
-  lastX = downX = e.clientX;
-  downY = e.clientY;
-  velY = 0;
-  canvas.setPointerCapture(e.pointerId);
+// ---------- 눌러서 고르기 ----------
+// 거치대는 돌리지 않고 살짝 비스듬히 둔다(입체감만). 손가락이 시험관을 조금 벗어나도 가장 가까운 시험관이 골라진다.
+const v = new THREE.Vector3();
+stage.addEventListener('click', (e) => {
+  const rect = stage.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  let best = -1;
+  let bestD = Infinity;
+  tubes.forEach((t, i) => {
+    v.set(0, H / 2, 0).applyMatrix4(t.group.matrixWorld).project(camera);
+    const d = Math.abs(((v.x + 1) / 2) * rect.width - x);
+    if (d < bestD) { bestD = d; best = i; }
+  });
+  if (best >= 0 && bestD < rect.width / tubes.length) select(best);
 });
-canvas.addEventListener('pointermove', (e) => {
-  if (!dragging) return;
-  const dx = e.clientX - lastX;
-  lastX = e.clientX;
-  velY = dx * 0.009;
-  rotY = THREE.MathUtils.clamp(rotY + velY, -LIMIT, LIMIT);
-  if (Math.abs(e.clientX - downX) > 8) hint.classList.add('gone');
-});
-canvas.addEventListener('pointerup', (e) => {
-  dragging = false;
-  const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
-  if (moved > 6) return;
-  const now = performance.now();
-  if (now - lastTap < 300) { velY = 0; targetFront = true; } // 두 번 누르면 정면
-  lastTap = now;
-  const rect = canvas.getBoundingClientRect();
-  const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-  const ray = new THREE.Raycaster();
-  ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObjects(tubes.map((t) => t.glass))[0];
-  if (hit) select(hit.object.userData.index);
-});
-let targetFront = false;
 
 // ---------- 아래 패널 ----------
 const picker = document.getElementById('picker');
@@ -285,18 +327,7 @@ document.getElementById('keys').addEventListener('click', (e) => {
 });
 
 // ---------- 그리기 ----------
-const v = new THREE.Vector3();
 function frame() {
-  if (!dragging) {
-    if (targetFront) {
-      rotY += (0 - rotY) * 0.12;
-      if (Math.abs(rotY) < 0.002) { rotY = 0; targetFront = false; }
-    } else if (Math.abs(velY) > 0.0005) {
-      velY *= 0.93; // 손을 떼면 조금 더 돌다가 멈춘다
-      rotY = THREE.MathUtils.clamp(rotY + velY, -LIMIT, LIMIT);
-    }
-  }
-  rack.rotation.y = rotY;
 
   const g = grams();
   const most = Math.max(1, ...g);
@@ -341,4 +372,4 @@ function frame() {
 resize();
 ui();
 requestAnimationFrame(frame);
-window.__mixlab3d = { select, setRot: (r) => { rotY = r; velY = 0; } }; // 화면 확인용
+window.__mixlab3d = { select }; // 화면 확인용
