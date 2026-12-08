@@ -39,7 +39,3 @@
 
 빌드 과정 없는 정적 파일이다. Vercel 프로젝트 `dye-calc`의 루트 폴더가 `dye-calc`로 잡혀 있다.
 
-## 방문자 수 (주인만 보기)
-
-Vercel Web Analytics 스크립트(`/_vercel/insights/script.js`)가 들어 있다. 쿠키를 쓰지 않고 개인 정보를 저장하지 않는다.
-Vercel 대시보드 → dye-calc 프로젝트 → Analytics 에서 "Enable"을 한 번 눌러야 집계가 시작되고, 결과는 로그인한 주인만 본다.
