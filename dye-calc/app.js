@@ -294,6 +294,7 @@
       tube.style.setProperty('--c', c.color);
       tube.querySelector('.liquid').style.height = c.grams > 0 ? `${Math.max(6, (c.grams / most) * 82)}%` : '0%';
     }
+    if (three) three.update(filled.map((c) => ({ key: c.key, color: c.color, grams: c.grams })), String(selected));
   }
 
   function renderPicker() {
@@ -948,7 +949,30 @@
     pressKey(k);
   });
 
+  // ---------- 3D 시험관 ----------
+  // three.js로 그린 유리 시험관(stage3d.js)을 따로 불러온다. 못 불러오거나 3D를 못 쓰는 폰이면 원래 그림을 그대로 쓴다.
+  let three = null;
+  function start3D() {
+    const script = document.createElement('script');
+    script.src = 'stage3d.js';
+    script.async = true;
+    script.onload = () => {
+      const stage = $('.stage');
+      try {
+        three = window.MixLab3D ? window.MixLab3D.init(stage, () => { three = null; stage.classList.remove('three'); render(); }) : null;
+      } catch {
+        three = null;
+      }
+      if (three) {
+        stage.classList.add('three');
+        render();
+      }
+    };
+    document.head.appendChild(script);
+  }
+
   render();
+  start3D();
 
   // ---------- 여는 화면 ----------
   // 직접 바꾼 제목을 보여 주고, 3.2초 뒤(누르면 바로) 사라진다. 시험관이 다 차고 글씨를 읽을 시간을 둔다.

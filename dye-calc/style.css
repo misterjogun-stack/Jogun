@@ -396,6 +396,14 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
 .recipe-del.armed { background: #8a2a3a; border-color: #ff8a9a; color: #fff !important; }
 .recipe-list .empty { display: block; padding: 22px 8px; text-align: center; font-size: 13.5px; line-height: 1.6; color: var(--mute); }
 
+/* ---------- 3D 시험관 (stage3d.js가 불러와지면 .stage에 three가 붙는다) ---------- */
+/* 3D로 그린 시험관과 거치대를 보여 주고, 원래 그림은 숨긴다. 시험관 버튼은 투명하게 남아서 누를 수 있다. */
+.stage.three .gl { position: absolute; left: -8px; top: -18px; width: calc(100% + 16px); height: calc(100% + 28px); pointer-events: none; }
+.stage.three .bar, .stage.three .post, .stage.three .plate { display: none; }
+.stage.three #tubes .tube:not(.add) { background: none; box-shadow: none; transform: none; opacity: 1; filter: none; }
+.stage.three #tubes .tube:not(.add)::before, .stage.three #tubes .tube:not(.add) > span { display: none; }
+.stage.three #tubes .tube:not(.add):focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 10px; }
+
 /* ---------- 작은 폰 (아이폰 SE 등) ---------- */
 @media (max-height: 700px) {
   .app { gap: 6px; }
