@@ -8,11 +8,14 @@
 (() => {
   'use strict';
 
-  // 시험관 색: 무지개 일곱 색과 흰색 중에서 고른다. 고르지 않으면('') 자리마다 정해진 기본 색.
+  // 시험관 색. 고르는 칸에는 무지개 일곱 색과 흰색(PICKER)만 나오고,
+  // 브라운·그레이 같은 나머지는 이름에 그 색 이름이 들어 있을 때 저절로 칠해진다. '' = 자리마다 정해진 기본 색.
   const PALETTE = {
     red: ['빨강', '#ef4444'], orange: ['주황', '#f97316'], yellow: ['노랑', '#facc15'], green: ['초록', '#22c55e'],
     blue: ['파랑', '#3b82f6'], indigo: ['남색', '#4f46e5'], violet: ['보라', '#a855f7'], white: ['흰색', '#e8e2f2'],
+    pink: ['핑크', '#ec4899'], brown: ['갈색', '#9a6440'], gray: ['회색', '#a3a8b3'], black: ['검정', '#5d5668'], beige: ['베이지', '#d9c09a'],
   };
+  const PICKER = ['red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet', 'white'];
   const DYE_DEFAULTS = ['violet', 'red', 'orange', 'green']; // 약 시험관 1~4의 기본 색
   const MIX_DEFAULT = 'blue';
   const DEV_DEFAULT = 'white';
@@ -318,7 +321,7 @@
     if (editing === 'tube') {
       // 이름을 바꾸는 동안에는 숫자 자리에 색을 보여 준다: 무지개 일곱 색 + 흰색
       const now = colorKey(String(selected));
-      numbers.innerHTML = Object.entries(PALETTE).map(([k, [label, c]]) =>
+      numbers.innerHTML = PICKER.map((k) => [k, PALETTE[k]]).map(([k, [label, c]]) =>
         `<button class="glass${now === k ? ' on' : ''}" data-color="${k}" style="--c:${c}" aria-label="${label}"><i></i>${label}</button>`
       ).join('');
       return;
@@ -373,10 +376,12 @@
   function commitName() {
     const input = $('#nameInput');
     if (input) {
+      const name = cleanName(input.value);
+      const color = colorFor(name); // 이름에 색 이름(브라운, 블루…)이 있으면 그 색으로 칠한다
       if (editing === 'title') state.title = cleanName(input.value, MAX_TITLE);
-      else if (selected === 'dev') state.devName = cleanName(input.value);
-      else if (selected === 'mix') state.mixName = cleanName(input.value);
-      else state.names[selected] = cleanName(input.value);
+      else if (selected === 'dev') { state.devName = name; if (color) state.devColor = color; }
+      else if (selected === 'mix') { state.mixName = name; if (color) state.mixColor = color; }
+      else { state.names[selected] = name; if (color) state.colors[selected] = color; }
     }
     editing = null;
     sound.play('save');
@@ -438,13 +443,18 @@
   // ---------- 글로 넣기 ----------
   // 예) "총 90그람 브라운1 그레이1 틴트10프로 산화제1"
   //   g이 붙거나 '총'이 앞에 있으면 총량, %가 붙으면 첨가제, 산화제·옥시 같은 말이나 1:2 꼴이면 산화제,
-  //   나머지 '이름 + 숫자'는 약과 배수다. 이름에 무지개 색 이름이 들어 있으면 그 색을 칠한다.
+  //   나머지 '이름 + 숫자'는 약과 배수다. 이름에 색 이름(브라운, 그레이, 블루…)이 들어 있으면 그 색을 칠한다.
   const DEV_WORDS = /산화제|옥시|디벨|과산화|developer|oxi/i;
   const TOTAL_WORDS = /^(총량?|전체|약\s*총량|total)$/i;
+  // 위에서부터 먼저 맞는 색을 쓴다. 애쉬브라운은 브라운, 애쉬블루는 블루, 그냥 애쉬는 그레이.
   const COLOR_WORDS = [
-    [/빨강|빨간|레드|red/i, 'red'], [/주황|오렌지|orange/i, 'orange'], [/노랑|노란|옐로|yellow/i, 'yellow'],
-    [/초록|녹색|그린|green/i, 'green'], [/남색|네이비|인디고|navy|indigo/i, 'indigo'], [/파랑|파란|블루|blue/i, 'blue'],
-    [/보라|바이올렛|퍼플|violet|purple/i, 'violet'], [/흰|화이트|white/i, 'white'],
+    [/빨강|빨간|레드|와인|버건디|red|wine/i, 'red'], [/주황|오렌지|코퍼|카퍼|orange|copper/i, 'orange'],
+    [/노랑|노란|옐로|골드|yellow|gold/i, 'yellow'], [/초록|녹색|그린|매트|green|matt/i, 'green'],
+    [/남색|네이비|인디고|navy|indigo/i, 'indigo'], [/파랑|파란|블루|blue/i, 'blue'],
+    [/보라|바이올렛|퍼플|라벤더|violet|purple|lavender/i, 'violet'], [/핑크|분홍|pink/i, 'pink'],
+    [/브라운|갈색|초코|모카|brown|choco|mocha/i, 'brown'], [/베이지|beige/i, 'beige'],
+    [/블랙|검정|검은|black/i, 'black'], [/그레이|회색|애쉬|실버|gr[ae]y|ash|silver/i, 'gray'],
+    [/흰|화이트|white/i, 'white'],
   ];
   const colorFor = (name) => (COLOR_WORDS.find(([re]) => re.test(name)) || [])[1] || '';
 
@@ -453,6 +463,14 @@
       .replace(/그람|그램|grams?/gi, 'g')
       .replace(/프로|퍼센트|percent/gi, '%')
       .replace(/(\d)\s*대\s*(\d)/g, '$1:$2')
+      // 레시피 목록에 쓰인 꼴 "브라운·그레이 = 1:1"은 "브라운 1 그레이 1"로 풀어 읽는다
+      .replace(/([가-힣a-zA-Z][가-힣a-zA-Z\s·]*?)\s*=\s*(\d+(?:\.\d+)?(?:\s*:\s*\d+(?:\.\d+)?)*)/g, (all, names, ratios) => {
+        const ns = names.split('·').map((v) => v.trim()).filter(Boolean);
+        const rs = ratios.split(':').map((v) => v.trim());
+        if (!ns.length || ns.length !== rs.length) return all;
+        ns[0] = ns[0].replace(/^g\s+/i, ''); // 앞의 "90g"에서 남은 g
+        return ` ${ns.map((n, i) => `${n} ${rs[i]}`).join(' ')} `;
+      })
       .replace(/[,+/·]/g, ' ');
     const re = /([^\d:%]*?)\s*(\d+(?:\.\d+)?)\s*(?::\s*(\d+(?:\.\d+)?))?\s*(g(?![가-힣a-z])|%|배)?/gi;
     const out = { total: null, dyes: [], mix: null, dev: null };
@@ -491,8 +509,10 @@
       colors: dyes.map((d) => colorFor(d.name)),
       mix,
       mixName: p.mix && p.mix.name ? cleanName(p.mix.name) : state.mixName,
+      mixColor: (p.mix && colorFor(p.mix.name)) || state.mixColor,
       dev,
       devName: p.dev && p.dev.name ? cleanName(p.dev.name) : state.devName,
+      devColor: (p.dev && colorFor(p.dev.name)) || state.devColor,
     };
     selected = 0;
     typed = '';
