@@ -1,4 +1,4 @@
-// 믹스랩: 비율 계산기
+// MixLab: 비율 계산기
 // 총량(g)을 시험관마다 고른 배수(1~10)대로 나누고, 마지막 시험관(기본 이름: 산화제)은 총량의 1~10배로 계산한다.
 // 첨가제는 총량의 5~50%(5% 단위)로 더한다. 예) 총량 100g, 첨가제 10% → 10g
 // 예) 100g, 약 1 = 1배, 약 2 = 2배, 산화제 1:2 → 33.3g + 66.7g, 산화제 200g, 볼 전체 300g
@@ -24,8 +24,8 @@
   const MAX_TOTAL = 9999;
   const MAX_NAME = 8;   // 시험관 이름 (시험관 아래에 들어갈 길이)
   const MAX_TITLE = 14;
-  const DEFAULT_TITLE = '믹스랩';
-  const OLD_TITLES = ['염색 계산기', '비율계산기', '비율 계산기']; // 예전 기본 이름은 새 이름으로 바꿔 보여 준다
+  const DEFAULT_TITLE = 'MixLab';
+  const OLD_TITLES = ['염색 계산기', '비율계산기', '비율 계산기', '믹스랩']; // 예전 기본 이름은 새 이름으로 바꿔 보여 준다
   const DEFAULT_DEV_NAME = '산화제';
   const DEFAULT_MIX_NAME = '첨가제';
   const STORAGE_KEY = 'dyecalc_simple';
@@ -760,7 +760,7 @@
     ctx.textAlign = 'center';
     ctx.fillStyle = '#7d7890';
     ctx.font = `500 26px ${SANS}`;
-    ctx.fillText('MixLab', W / 2, H - 30);
+    if (titleOf() !== DEFAULT_TITLE) ctx.fillText(DEFAULT_TITLE, W / 2, H - 30); // 제목을 바꿨을 때만 맨 아래에 앱 이름
 
     return new Promise((ok) => cv.toBlob(ok, 'image/png'));
   }

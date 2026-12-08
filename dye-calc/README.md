@@ -1,4 +1,4 @@
-# 믹스랩 (비율 계산기)
+# MixLab (비율 계산기)
 
 주소: https://dye-calc.vercel.app
 
