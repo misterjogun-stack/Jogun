@@ -31,7 +31,6 @@
   #outro { left: 0; right: 0; top: 700px; text-align: center; }
   #logo { font: 700 168px/1 "Noto Serif KR", serif; background: linear-gradient(180deg, #fff, #c9c6d3); -webkit-background-clip: text; background-clip: text; color: transparent; }
   #sub { margin-top: 40px; font-size: 58px; font-weight: 500; color: #ddd8ea; }
-  #cta { margin-top: 70px; display: inline-block; padding: 22px 46px; border-radius: 60px; font-size: 46px; font-weight: 700; color: #0b0b10; background: #CCFF00; }
   #rack { left: 0; right: 0; top: 460px; display: flex; justify-content: center; gap: 34px; }
   #rack span { position: relative; width: 64px; height: 190px; border-radius: 10px 10px 32px 32px; box-shadow: inset 0 0 0 3px rgba(255,255,255,.6); overflow: hidden; background: linear-gradient(90deg, rgba(255,255,255,.22), rgba(255,255,255,.03) 30%, rgba(255,255,255,.18)); }
   #rack span i { position: absolute; left: 3px; right: 3px; bottom: 3px; border-radius: 0 0 30px 30px; }
@@ -50,12 +49,12 @@
   <div id="cap" class="abs"></div>
 
   <div id="rack" class="abs"><span><i style="background:#9a6440"></i></span><span><i style="background:#a3a8b3"></i></span><span><i style="background:#3b82f6"></i></span><span><i style="background:#e8e2f2"></i></span></div>
-  <div id="outro" class="abs"><div id="logo">MixLab</div><div id="sub">염색약 비율 계산기</div><div id="cta">프로필 링크에서 바로</div></div>
+  <div id="outro" class="abs"><div id="logo">MixLab</div><div id="sub">염색약 비율 계산기</div></div>
 </div>
 <script>
 // seek(t): 시각 t(초)만 받아 화면을 그린다. 같은 t면 늘 같은 화면.
 const REC = __REC__;
-window.DUR = 16.3; // 마지막 문장(프로필 링크에서 바로 써보세요)이 끝날 때까지
+window.DUR = 15.0; // 마지막 말(믹스랩)이 끝나고 로고를 잠깐 보여준 뒤까지
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -160,9 +159,9 @@ window.seek = function (t) {
     $('cap').style.opacity = 1 - k;
   } else $('cap').innerHTML = '';
 
-  // ---- 마무리 (12.7 ~ 16.3초). 마지막 0.5초는 빈 화면으로 돌아가 처음과 이어진다.
+  // ---- 마무리 (12.7 ~ 15초). 마지막 0.5초는 빈 화면으로 돌아가 처음과 이어진다.
   const oin = out(span(t, 12.75, 13.25));
-  const oend = span(t, 15.8, 16.3);
+  const oend = span(t, 14.5, 15.0);
   $('outro').style.opacity = oin * (1 - oend);
   $('outro').style.transform = `translateY(${(1 - oin) * 60}px)`;
   const rk = $('rack');

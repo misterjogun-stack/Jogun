@@ -1,7 +1,8 @@
 # MixLab 홍보 영상 (1080x1920, 30fps)
 
 결과물
-- `../mixlab-reel-voice.mp4`: 조군 목소리(ElevenLabs JOGUN 목소리) 내레이션, 16.3초
+- `../mixlab-reel-voice.mp4`: 조군 목소리(ElevenLabs JOGUN 목소리) 내레이션, 15초. 끝의 "프로필 링크" 안내는 뺐다
+- `../caption.txt`: 릴스 본문 글과 해시태그
 - `../mixlab-reel-15s.mp4`: 효과음만, 15초 (이 버전은 `scene.html`을 목소리판으로 고치기 전에 만들었다)
 
 1. 앱 폴더(`dye-calc`)에서 `python3 -m http.server 8765`를 켠다.
