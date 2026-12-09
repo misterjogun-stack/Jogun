@@ -16,15 +16,19 @@ const KINDS = {
   white: { pts: 10, model: 'Sheep', s: 1.6, sp: 2.5, fear: 3.0 },
   lamb: { pts: 20, model: 'Sheep', s: 1.05, sp: 3.3, fear: 2.7 },
   black: { pts: 30, model: 'SheepBlack', s: 1.6, sp: 3.0, fear: 3.7 },
+  gold: { pts: 100, model: 'Sheep', s: 1.35, sp: 3.6, fear: 4.2 },
 };
-const QUOTA = { white: 15, lamb: 6, black: 3 };
+const FLOCK = { white: 11, lamb: 5, black: 2 };
+const PEN_LIFE = 7;
+const goalFor = (d) => Math.min(15, 11 + d);
 const MOBILE = matchMedia('(pointer:coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
 const rnd = (a, b) => a + Math.random() * (b - a);
 let seed = 20261208;
 const srand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const srnd = (a, b) => a + srand() * (b - a);
 const backOut = (t) => { const c = 2.2; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
-const angLerp = (a, b, k) => a + ((((b - a) + Math.PI * 3) % TAU) - Math.PI) * k;
+// shortest-turn blend; works however far the angles have wound up
+const angLerp = (a, b, k) => a + (((((b - a) % TAU) + TAU * 1.5) % TAU) - Math.PI) * k;
 
 /* ------------------------------------------------------------ renderer */
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -395,7 +399,7 @@ function puff(x, y, z, vx, vy, vz, life, col, size = 0.2, type = 0, grow = 0, gr
 const C_WOOL = [1, 1, 0.97, 0.95], C_DUST = [0.93, 0.88, 0.74, 0.55], C_HEART = [1, 0.42, 0.62, 1], C_GOLD = [1, 0.85, 0.3, 1], C_LEAF = [0.55, 0.85, 0.3, 1];
 
 /* ------------------------------------------------------------ fence (dynamic instances) */
-const MAXP = 260, MAXR = 520, MAXD = 70;
+const MAXP = 520, MAXR = 1040, MAXD = 70;
 const postPart = parts('fence_post')[0], railPart = parts('fence_rail')[0];
 function dynIM(part, max, th) {
   const im = new THREE.InstancedMesh(part.geo, toon(part.mat), max);
@@ -407,7 +411,7 @@ function dynIM(part, max, th) {
   return { im, ol, base: part.m };
 }
 const fPost = dynIM(postPart, MAXP, 0.016), fRail = dynIM(railPart, MAXR, 0.012), fDeb = dynIM(railPart, MAXD, 0.012);
-let trail = [], ghosts = [], debris = [];
+let trail = [], ghosts = [], debris = [], pens = [];
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
 
 /* ------------------------------------------------------------ fx meshes */
@@ -476,10 +480,9 @@ resize();
 
 /* ------------------------------------------------------------ game state */
 let sheep = [], wolves = [];
-let score = 0, timeLeft = GAME_TIME, state = 'title', elapsed = 0, caughtTotal = 0, maxOnce = 0, now = 0, postCount = 0;
+let score = 0, timeLeft = GAME_TIME, state = 'title', elapsed = 0, now = 0, postCount = 0;
 let best = 0;
 try { best = +localStorage.getItem('sheep-fence-best') || 0; } catch (e) { /* storage unavailable */ }
-$('best').textContent = best;
 const input = { keys: new Set(), jx: 0, jy: 0 };
 
 function freeSpot(minD, minR = 0, maxR = WORLD_R - 1.2) {
@@ -490,25 +493,41 @@ function freeSpot(minD, minR = 0, maxR = WORLD_R - 1.2) {
   }
   return [WORLD_R - 2, 0];
 }
+const GOLD_MATS = new Map();
+function goldify(obj) {
+  obj.traverse((c) => {
+    if (!c.isMesh || !c.material.name || !c.material.name.startsWith('wool_')) return;
+    let m = GOLD_MATS.get(c.material.uuid);
+    if (!m) {
+      m = c.material.clone();
+      m.color = new THREE.Color('#ffd34d'); m.emissive = new THREE.Color('#7a5200'); m.emissiveIntensity = 0.45;
+      inject(m);
+      GOLD_MATS.set(c.material.uuid, m);
+    }
+    c.material = m;
+  });
+}
 function spawnSheep(kind, at) {
   const K = KINDS[kind];
   const [x, z] = at || freeSpot(6, WORLD_R - 1.6, WORLD_R - 0.8);
   const obj = cloneModel(K.model, K.s, kind === 'lamb' ? 0.026 : 0.017);
+  if (kind === 'gold') goldify(obj);
   const pre = K.model;
-  const s = { kind, x, z, vx: 0, vz: 0, ang: Math.random() * TAU, t: Math.random() * 10, born: 0, caught: 0, y: 0, mode: at ? 'graze' : 'walk', mt: rnd(1, 3),
-    wa: Math.atan2(-z, -x), step: 0, hd: 0, panic: 0, obj, head: obj.getObjectByName(pre + '_head'), legs: ['FL', 'FR', 'BL', 'BR'].map((n) => obj.getObjectByName(pre + '_leg' + n)) };
+  const s = { kind, x, z, vx: 0, vz: 0, ang: Math.random() * TAU, t: Math.random() * 10, born: 0, y: 0, mode: at ? 'graze' : 'walk', mt: rnd(1, 3),
+    wa: Math.atan2(-z, -x), step: 0, hd: 0, panic: 0, hop: 0, grabbed: null, lost: false, gone: false, safe: false, ttl: kind === 'gold' ? 18 : 0, joined: false,
+    obj, head: obj.getObjectByName(pre + '_head'), legs: ['FL', 'FR', 'BL', 'BR'].map((n) => obj.getObjectByName(pre + '_leg' + n)) };
   obj.scale.setScalar(0.01);
   sheep.push(s);
   return s;
 }
 function populate() {
   const kinds = [];
-  for (const k in QUOTA) for (let i = 0; i < QUOTA[k]; i++) kinds.push(k);
+  for (const k in FLOCK) for (let i = 0; i < FLOCK[k]; i++) kinds.push(k);
   kinds.sort(() => Math.random() - 0.5);
   let i = 0;
-  for (let f = 0; f < 5 && i < kinds.length; f++) {
-    const [cx, cz] = freeSpot(5, 3, WORLD_R - 3);
-    const n = f === 4 ? kinds.length - i : 3 + (Math.random() * 3 | 0);
+  for (let f = 0; f < 4 && i < kinds.length; f++) {
+    const [cx, cz] = freeSpot(4, 2.5, WORLD_R - 4);
+    const n = f === 3 ? kinds.length - i : 4 + (Math.random() * 3 | 0);
     for (let k = 0; k < n && i < kinds.length; k++, i++) {
       const s = spawnSheep(kinds[i], [cx + rnd(-1.4, 1.4), cz + rnd(-1.4, 1.4)]);
       s.born = 1; s.obj.scale.setScalar(KINDS[s.kind].s);
@@ -519,12 +538,28 @@ function spawnWolf() {
   const a = Math.atan2(P.z, P.x) + Math.PI + rnd(-1, 1);
   const x = Math.cos(a) * (WORLD_R - 0.6), z = Math.sin(a) * (WORLD_R - 0.6);
   const obj = cloneModel('Wolf', 1.7, 0.016);
-  const w = { x, z, vx: 0, vz: 0, ang: a + Math.PI, t: 0, born: 0, state: 'prowl', st: 0, step: 0, obj,
+  const w = { x, z, vx: 0, vz: 0, ang: a + Math.PI, t: 0, born: 0, state: 'hunt', st: 0, step: 0, prey: null, wa: rnd(0, TAU), gone: false, obj,
     head: obj.getObjectByName('wolf_head'), tail: obj.getObjectByName('wolf_tail'), legs: ['FL', 'FR', 'BL', 'BR'].map((n) => obj.getObjectByName('wolf_leg' + n)) };
   obj.scale.setScalar(0.01);
   wolves.push(w);
   howl();
-  setTimeout(() => popup(w.x, 1.4, w.z, '늑대 등장!', 'bad'), 200);
+  setTimeout(() => { if (state === 'play') popup(w.x, 1.4, w.z, '늑대 등장!', 'bad'); }, 200);
+  if (tut === 4) setTut(5);
+}
+// a wolf lets go of the sheep in its jaws; true if it was carrying one
+function dropPrey(w) {
+  const s = w.prey;
+  w.prey = null;
+  if (!s || s.lost) return false;
+  s.grabbed = null; s.panic = 1.6;
+  const dx = s.x - w.x, dz = s.z - w.z, d = Math.hypot(dx, dz) || 1;
+  s.vx = dx / d * 3; s.vz = dz / d * 3;
+  return true;
+}
+function rescue(w) {
+  score += 20; stats.rescued++;
+  popup(w.x, 1.5, w.z, '구출! +20', 'good');
+  tone(880, 0.12, 'triangle', 0.05, 0, 0, 1320); buzz(25);
 }
 
 /* ------------------------------------------------------------ geometry helpers */
@@ -598,6 +633,11 @@ function birds() {
   nextBird = AC.currentTime + rnd(2, 5);
 }
 
+const yelp = () => { tone(980, 0.09, 'triangle', 0.05, 0, 0, 620); tone(900, 0.12, 'triangle', 0.04, 0.11, 0, 480); };
+const grabSnd = () => { tone(190, 0.12, 'square', 0.04, 0, 0, 120); noise(0.08, 0.06, 500); baa(0, 1.3); };
+const lostSnd = () => { tone(392, 0.35, 'triangle', 0.05, 0, 0, 330); tone(294, 0.5, 'triangle', 0.05, 0.3, 0, 220); };
+const sparkleSnd = () => { for (let k = 0; k < 6; k++) tone(1568 + k * 220, 0.25, 'sine', 0.035, k * 0.05, Math.sin(k)); };
+
 /* ------------------------------------------------------------ popups */
 const popLayer = $('pops');
 const v3 = new THREE.Vector3();
@@ -630,7 +670,7 @@ function breakFence(i, w) {
   const old = trail.slice(0, i);
   if (old.length > 1) ghosts.push({ pts: old, t0: now, hold: 0, dur: 0.3 });
   trail = trail.slice(i + 2);
-  crunch();
+  crunch(); buzz(60);
   popup((a.x + b.x) / 2, 1, (a.z + b.z) / 2, '와장창!', 'bad');
 }
 function checkLoop() {
@@ -650,64 +690,74 @@ function checkLoop() {
   }
 }
 function closeLoop(poly) {
-  const inside = sheep.filter((s) => !s.caught && s.born > 0.6 && pip(s.x, s.z, poly));
-  const wIn = wolves.filter((w) => w.born > 0.5 && pip(w.x, w.z, poly));
+  const inside = sheep.filter((s) => !s.lost && s.born > 0.6 && pip(s.x, s.z, poly));
+  const wIn = wolves.filter((w) => w.state !== 'leave' && w.born > 0.5 && pip(w.x, w.z, poly));
   let cx = 0, cz = 0;
   for (const q of poly) { cx += q.x; cz += q.z; }
   cx /= poly.length; cz /= poly.length;
-  if (wIn.length) {
-    ghosts.push({ pts: poly, closed: true, t0: now, hold: 0.12, dur: 0.25 });
-    shatter(poly, cx, cz, 2);
-    for (const s of inside) { const dx = s.x - cx, dz = s.z - cz, d = Math.hypot(dx, dz) || 1; s.vx = dx / d * 4; s.vz = dz / d * 4; s.panic = 1.6; }
-    for (const w of wIn) { w.state = 'flee'; w.st = 1.4; }
-    popup(cx, 1.2, cz, '늑대가 끼어서 실패!', 'bad');
-    crunch(); tone(220, 0.35, 'triangle', 0.05, 0.1, 0, 140);
-    return;
-  }
-  ghosts.push({ pts: poly, closed: true, t0: now, hold: 0.75, dur: 0.35, boing: true });
-  // pen flash
+  // the loop stays up as a wolf-proof pen for a while
+  pens.push({ pts: poly, until: now + PEN_LIFE });
+  if (pens.length > 3) pens.shift();
+  ghosts.push({ pts: poly, closed: true, t0: now, hold: PEN_LIFE, dur: 0.4, boing: true });
   const tri = THREE.ShapeUtils.triangulateShape(poly.map((q) => new THREE.Vector2(q.x, q.z)), []);
   const pos = new Float32Array(poly.length * 3);
   poly.forEach((q, i) => pos.set([q.x, 0.05, q.z], i * 3));
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setIndex(tri.flat());
-  const ok = inside.length > 0;
+  const ok = inside.length > 0 || wIn.length > 0;
   const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: ok ? '#fff6a8' : '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   mesh.renderOrder = 3;
   scene.add(mesh);
   flashes.push({ mesh, t: 0, a: ok ? 0.55 : 0.25 });
-  if (ok) {
-    let sum = 0;
-    for (const s of inside) { s.caught = 0.001; s.panic = 0; sum += KINDS[s.kind].pts; }
-    const n = inside.length, gain = sum * n;
-    score += gain; caughtTotal += n; maxOnce = Math.max(maxOnce, n);
-    popup(cx, 1.2, cz, n > 1 ? `+${gain} ×${n}` : `+${gain}`, 'good');
-    if (n >= 5) { timeLeft += 3; setTimeout(() => popup(cx, 1.2, cz, '+3초', 'good'), 260); }
+  let gain = 0;
+  for (const w of wIn) {
+    dropPrey(w);
+    w.state = 'leave'; gain += 50; stats.expelled++;
+    popup(w.x, 1.6, w.z, '늑대 퇴치! +50', 'good');
+    for (let i = 0; i < 10; i++) puff(w.x, 0.3, w.z, rnd(-1, 1), rnd(0.4, 1.2), rnd(-1, 1), rnd(0.5, 0.8), C_DUST, rnd(0.25, 0.4), 0, 1);
+  }
+  if (wIn.length) { yelp(); buzz([30, 30, 60]); if (tut === 5) setTut(0); }
+  if (inside.length) {
+    const n = inside.length, bonus = n * 5 + (n >= 5 ? 20 : 0);
+    gain += bonus;
+    for (const s of inside) {
+      s.hop = 0.9; s.panic = 0;
+      if (s.grabbed) dropPrey(s.grabbed);
+      if (s.kind === 'gold' && !s.joined) { s.joined = true; setTimeout(() => popup(s.x, 1.6, s.z, '황금 양 합류!', 'good'), 300); sparkleSnd(); }
+    }
+    popup(cx, 1.2, cz, `안전! +${bonus}`, 'good');
     chime(n);
     inside.slice(0, 3).forEach((s, k) => setTimeout(() => baa(rnd(-0.5, 0.5), s.kind === 'lamb' ? 1.35 : s.kind === 'black' ? 0.85 : 1), 120 + k * 170));
-    for (let i = 0; i < 18 + n * 4; i++) {
+    for (let i = 0; i < 14 + n * 3; i++) {
       const q = poly[(Math.random() * poly.length) | 0], k = Math.random();
       puff(cx + (q.x - cx) * k, 0.3, cz + (q.z - cz) * k, rnd(-0.4, 0.4), rnd(1.5, 3), rnd(-0.4, 0.4), rnd(0.8, 1.3), [C_GOLD, C_LEAF, C_HEART][i % 3], rnd(0.1, 0.16), 0, 0, -3);
     }
-  } else tone(520, 0.12, 'triangle', 0.04, 0, 0, 380);
+    buzz([20, 30, 40]);
+    if (tut === 2) setTut(3);
+  } else if (!wIn.length) tone(520, 0.12, 'triangle', 0.04, 0, 0, 380);
+  score += gain;
 }
 
 /* ------------------------------------------------------------ bark */
 function bark() {
   if (state !== 'play' || P.cd > 0) return;
   P.cd = BARK_CD; P.bark = 1;
-  barkSnd();
+  barkSnd(); buzz(15);
   popup(P.x, 1.6, P.z, '멍!', 'woof');
   ringFx(P.x, P.z, '#fffbea', 4.2, 0.5);
   for (const s of sheep) {
-    if (s.caught) continue;
+    if (s.lost || s.grabbed) continue;
     const dx = s.x - P.x, dz = s.z - P.z, d = Math.hypot(dx, dz) || 1;
     if (d < 4) { const k = (4 - d) / 4; s.vx += dx / d * 5 * k; s.vz += dz / d * 5 * k; s.panic = Math.max(s.panic, 0.7 * k); }
   }
+  let hit = false;
   for (const w of wolves) {
-    if (Math.hypot(w.x - P.x, w.z - P.z) < 5.5) { w.state = 'flee'; w.st = 2.6; }
+    if (w.state === 'leave' || Math.hypot(w.x - P.x, w.z - P.z) > 5.5) continue;
+    if (dropPrey(w)) rescue(w);
+    w.state = 'flee'; w.st = 2.6; hit = true;
   }
+  if (hit && tut === 5) setTut(0);
 }
 
 /* ------------------------------------------------------------ update */
@@ -719,18 +769,24 @@ function pushOut(o, r0, lim = WORLD_R) {
     if (dd < m && dd > 1e-4) { o.x = c.x + dx / dd * m; o.z = c.z + dz / dd * m; }
   }
 }
-function fenceBlock(o, r) {
-  for (let i = 1; i < trail.length; i++) {
-    const a = trail[i - 1], b = trail[i];
-    if (Math.min(postS(a), postS(b)) < 0.5) continue;
-    const c = segNear(o.x, o.z, a, b);
-    if (c.d < r && c.d > 1e-4) {
-      const nx = (o.x - c.x) / c.d, nz = (o.z - c.z) / c.d;
-      o.x = c.x + nx * r; o.z = c.z + nz * r;
-      const vn = o.vx * nx + o.vz * nz;
-      if (vn < 0) { o.vx -= vn * nx; o.vz -= vn * nz; }
+function blockSeg(o, r, a, b) {
+  const c = segNear(o.x, o.z, a, b);
+  if (c.d < r && c.d > 1e-4) {
+    const nx = (o.x - c.x) / c.d, nz = (o.z - c.z) / c.d;
+    o.x = c.x + nx * r; o.z = c.z + nz * r;
+    const vn = o.vx * nx + o.vz * nz;
+    if (vn < 0) { o.vx -= vn * nx; o.vz -= vn * nz; }
+  }
+}
+// sheep are stopped by the fresh fence and by pens; wolves only by pens (they smash the fresh fence)
+function fenceBlock(o, r, trailToo = true) {
+  if (trailToo) {
+    for (let i = 1; i < trail.length; i++) {
+      const a = trail[i - 1], b = trail[i];
+      if (Math.min(postS(a), postS(b)) >= 0.5) blockSeg(o, r, a, b);
     }
   }
+  for (const pen of pens) { const q = pen.pts; for (let i = 0; i < q.length; i++) blockSeg(o, r, q[i], q[(i + 1) % q.length]); }
 }
 
 function updDog(dt) {
@@ -776,31 +832,40 @@ function updDog(dt) {
 }
 
 function updSheep(s, dt) {
-  const K = KINDS[s.kind];
+  const K = KINDS[s.kind], sc = K.s / 1.45;
   s.t += dt;
-  if (s.caught) {
-    s.caught += dt * 1.15;
-    const c = Math.min(1, s.caught);
-    s.y = Math.abs(Math.sin(c * TAU)) * 0.55 * K.s / 1.45;
-    s.ang += dt * 7 * c;
-    for (const l of s.legs) l.rotation.x = 0.45 * Math.sign(l.position.z);
+  s.born = Math.min(1, s.born + dt * 1.6);
+  if (s.grabbed) { // dragged backwards by a wolf, legs kicking
+    const w = s.grabbed;
+    const tx = w.x + Math.sin(w.ang) * 0.85, tz = w.z + Math.cos(w.ang) * 0.85;
+    s.x += (tx - s.x) * Math.min(1, dt * 10); s.z += (tz - s.z) * Math.min(1, dt * 10);
+    s.vx = s.vz = 0;
+    s.ang = angLerp(s.ang, w.ang + Math.sin(s.t * 9) * 0.35, Math.min(1, dt * 8));
+    s.step += dt * 16;
+    s.legs.forEach((l, i) => { l.rotation.x = Math.sin(s.step + i * 1.7) * 0.9; });
     s.head.rotation.x = -0.35;
-    s.obj.position.set(s.x, s.y, s.z);
+    s.obj.position.set(s.x, Math.abs(Math.sin(s.t * 11)) * 0.05, s.z);
     s.obj.rotation.y = s.ang;
-    s.obj.scale.setScalar(K.s * (c > 0.82 ? Math.max(0.01, 1 - (c - 0.82) / 0.18) : 1 + Math.sin(c * TAU * 2) * 0.05));
-    if (s.caught >= 1) {
-      for (let i = 0; i < 12; i++) puff(s.x, 0.5, s.z, rnd(-1.2, 1.2), rnd(0.4, 1.6), rnd(-1.2, 1.2), rnd(0.5, 0.9), C_WOOL, rnd(0.28, 0.45), 0, 0.8);
-      for (let i = 0; i < 2; i++) puff(s.x + rnd(-0.2, 0.2), 0.9, s.z, rnd(-0.3, 0.3), rnd(1, 1.6), 0, 1.1, C_HEART, 0.32, 1);
-    }
+    s.obj.rotation.z = Math.sin(s.t * 13) * 0.12;
+    if (!s.lost && Math.random() < dt * 0.7) baa(rnd(-0.4, 0.4), 1.25);
     return;
   }
-  s.born = Math.min(1, s.born + dt * 1.6);
+  if (s.kind === 'gold' && !s.joined && state === 'play') {
+    s.ttl -= dt;
+    if (Math.random() < dt * 8) puff(s.x + rnd(-0.3, 0.3), rnd(0.4, 1), s.z + rnd(-0.3, 0.3), 0, rnd(0.3, 0.7), 0, rnd(0.5, 0.9), C_GOLD, rnd(0.07, 0.12));
+    if (s.ttl <= 0) {
+      s.gone = s.lost = true;
+      for (let i = 0; i < 16; i++) puff(s.x, 0.6, s.z, rnd(-1, 1), rnd(0.4, 1.6), rnd(-1, 1), rnd(0.5, 0.9), C_GOLD, rnd(0.1, 0.18));
+      popup(s.x, 1.2, s.z, '황금 양이 떠났어요');
+      return;
+    }
+  }
   const live = state === 'play';
   let tx = 0, tz = 0, fear = 0;
   // flock
   let cx = 0, cz = 0, cn = 0, ax = 0, az = 0, sx = 0, sz = 0;
   for (const o of sheep) {
-    if (o === s || o.caught) continue;
+    if (o === s || o.grabbed || o.lost) continue;
     const dx = o.x - s.x, dz = o.z - s.z, d2 = dx * dx + dz * dz;
     if (d2 < 9) { cx += o.x; cz += o.z; cn++; ax += o.vx; az += o.vz; }
     const rr = 0.42 * (KINDS[o.kind].s + K.s) / 1.45;
@@ -811,6 +876,7 @@ function updSheep(s, dt) {
     if (d < K.fear) { const k = (K.fear - d) / K.fear; tx += dx / d * K.sp * (0.55 + k); tz += dz / d * K.sp * (0.55 + k); fear = k; }
   }
   for (const w of wolves) {
+    if (w.state === 'leave') continue;
     const dx = s.x - w.x, dz = s.z - w.z, d = Math.hypot(dx, dz) || 1;
     if (d < 3.4) { const k = (3.4 - d) / 3.4; tx += dx / d * K.sp * (0.6 + k); tz += dz / d * K.sp * (0.6 + k); fear = Math.max(fear, k); }
   }
@@ -835,8 +901,8 @@ function updSheep(s, dt) {
   s.x += s.vx * dt; s.z += s.vz * dt;
   const dc = Math.hypot(s.x, s.z);
   if (dc > WORLD_R - 0.4) { s.x *= (WORLD_R - 0.4) / dc; s.z *= (WORLD_R - 0.4) / dc; s.wa = Math.atan2(-s.z, -s.x) + rnd(-0.5, 0.5); }
-  pushOut(s, 0.3 * K.s / 1.45 + 0.05);
-  fenceBlock(s, 0.3 * K.s / 1.45 + 0.08);
+  pushOut(s, 0.3 * sc + 0.05);
+  fenceBlock(s, 0.3 * sc + 0.08);
   // pose
   const v = Math.hypot(s.vx, s.vz);
   if (v > 0.12) s.ang = angLerp(s.ang, Math.atan2(s.vx, s.vz), Math.min(1, dt * 8));
@@ -848,6 +914,11 @@ function updSheep(s, dt) {
   s.hd += (hdT - s.hd) * Math.min(1, dt * 5);
   s.head.rotation.x = s.hd;
   s.y = Math.abs(Math.sin(s.step)) * 0.07 * run * K.s;
+  if (s.hop > 0) { // happy hops after being penned
+    s.hop -= dt;
+    s.y += Math.abs(Math.sin(s.hop * 11)) * 0.22 * sc;
+    if (Math.random() < dt * 4) puff(s.x, 0.9 * sc, s.z, rnd(-0.2, 0.2), rnd(0.8, 1.3), 0, 0.9, C_HEART, 0.26, 1);
+  }
   s.obj.position.set(s.x, s.y, s.z);
   s.obj.rotation.y = s.ang;
   s.obj.rotation.z = Math.sin(s.step) * 0.04 * run;
@@ -857,68 +928,119 @@ function updSheep(s, dt) {
 
 function updWolf(w, dt) {
   w.t += dt; w.born = Math.min(1, w.born + dt * 1.2);
-  let tx = 0, tz = 0, spd = 2.1 + elapsed * 0.012;
-  if (w.state === 'flee') {
-    w.st -= dt;
-    const dx = w.x - P.x, dz = w.z - P.z, d = Math.hypot(dx, dz) || 1;
-    tx = dx / d; tz = dz / d; spd = 4.4;
-    if (w.st <= 0) w.state = 'prowl';
+  const lvl = (day - 1) * 0.22 + elapsed * 0.01;
+  let tx = 0, tz = 0, spd = 2.2 + lvl, face = null;
+  const dPx = w.x - P.x, dPz = w.z - P.z, dP = Math.hypot(dPx, dPz) || 1;
+  const rc = Math.hypot(w.x, w.z) || 1;
+  if (w.state === 'leave') { // off the ranch, with or without a sheep
+    tx = w.x / rc; tz = w.z / rc; spd = 4.6;
+    if (rc > WORLD_R + 3) w.gone = true;
+  } else if (w.state === 'flee') {
+    w.st -= dt; tx = dPx / dP; tz = dPz / dP; spd = 4.4;
+    if (w.st <= 0) w.state = 'hunt';
   } else if (w.state === 'rest') {
-    w.st -= dt; spd = 0.6;
-    tx = Math.cos(w.t); tz = Math.sin(w.t);
-    if (w.st <= 0) w.state = 'prowl';
-  } else {
-    let best = null, bd = 7.5;
-    for (let i = 0; i < trail.length; i += 2) { const q = trail[i], d = Math.hypot(q.x - w.x, q.z - w.z); if (d < bd && postS(q) > 0.6) { bd = d; best = q; } }
-    if (!best) { bd = 1e9; for (const s of sheep) { if (s.caught) continue; const d = Math.hypot(s.x - w.x, s.z - w.z); if (d < bd) { bd = d; best = s; } } }
-    if (best) { const dx = best.x - w.x, dz = best.z - w.z, d = Math.hypot(dx, dz) || 1; tx = dx / d; tz = dz / d; }
-    const wob = Math.sin(w.t * 1.3) * 0.5;
-    const c = Math.cos(wob), sn = Math.sin(wob);
-    [tx, tz] = [tx * c - tz * sn, tx * sn + tz * c];
-    // keep a little distance from the dog
-    const dx = w.x - P.x, dz = w.z - P.z, d = Math.hypot(dx, dz) || 1;
-    if (d < 1.6) { tx += dx / d * 1.5; tz += dz / d * 1.5; }
+    w.st -= dt; spd = 0.5; tx = Math.cos(w.t); tz = Math.sin(w.t);
+    if (w.st <= 0) w.state = w.prey ? 'drag' : 'hunt';
+  } else if (w.state === 'drag') { // backs out toward the edge, facing the sheep it holds
+    const s = w.prey;
+    if (!s) w.state = 'hunt';
+    else {
+      tx = w.x / rc; tz = w.z / rc; spd = 1.35 + lvl * 0.4;
+      face = Math.atan2(-tx, -tz);
+      w.dragT += dt;
+      // always leaves the player a moment to give chase, even when the grab happens at the fence line
+      if (rc > WORLD_R - 0.45 && w.dragT > 2.6) {
+        s.lost = true; stats.lost++; w.state = 'leave';
+        popup(w.x, 1.4, w.z, '양을 잃었어요', 'bad'); lostSnd(); buzz(150);
+      }
+    }
+  } else { // hunt: the nearest sheep that is not safe in a pen
+    let tgt = null, bd = 1e9;
+    for (const s of sheep) {
+      if (s.lost || s.grabbed || s.safe || s.born < 1) continue;
+      const d = Math.hypot(s.x - w.x, s.z - w.z);
+      if (d < bd) { bd = d; tgt = s; }
+    }
+    if (tgt) {
+      tx = (tgt.x - w.x) / bd; tz = (tgt.z - w.z) / bd;
+      if (bd < 0.62 && w.born >= 1) {
+        tgt.grabbed = w; w.prey = tgt; w.state = 'drag'; w.dragT = 0;
+        grabSnd(); buzz([40, 30, 40]);
+        popup(tgt.x, 1.3, tgt.z, '늑대가 양을 물었어요!', 'bad');
+      }
+    } else { w.wa += (Math.random() - 0.5) * dt * 2; tx = Math.cos(w.wa) - w.x / rc * 0.3; tz = Math.sin(w.wa) - w.z / rc * 0.3; spd *= 0.5; }
+    if (bd > 2) { const wob = Math.sin(w.t * 1.3) * 0.45, c = Math.cos(wob), sn = Math.sin(wob); [tx, tz] = [tx * c - tz * sn, tx * sn + tz * c]; }
+    if (dP < 2) { tx += dPx / dP * 1.2; tz += dPz / dP * 1.2; }
   }
   const k = Math.min(1, dt * 3);
   w.vx += (tx * spd - w.vx) * k; w.vz += (tz * spd - w.vz) * k;
   w.x += w.vx * dt; w.z += w.vz * dt;
-  pushOut(w, 0.35, WORLD_R - 0.3);
-  // fence + sheep contact
-  if (w.state === 'prowl' && w.born >= 1) {
-    for (let i = 0; i + 1 < trail.length; i++) {
-      const a = trail[i], b = trail[i + 1];
-      if (Math.min(postS(a), postS(b)) < 0.6) continue;
-      if (segNear(w.x, w.z, a, b).d < 0.42) { breakFence(i, w); w.state = 'rest'; w.st = 1.1; break; }
+  if (w.state !== 'leave') { pushOut(w, 0.35, WORLD_R - 0.3); fenceBlock(w, 0.42, false); }
+  if (w.born >= 1 && (w.state === 'hunt' || w.state === 'drag')) {
+    if (dP < 0.9) { // the dog body-checks it
+      if (dropPrey(w)) rescue(w);
+      w.state = 'flee'; w.st = 2.2; yelp(); buzz(20);
+      if (tut === 5) setTut(0);
+    } else {
+      for (let i = 0; i + 1 < trail.length; i++) {
+        const a = trail[i], b = trail[i + 1];
+        if (Math.min(postS(a), postS(b)) < 0.6) continue;
+        if (segNear(w.x, w.z, a, b).d < 0.42) { breakFence(i, w); w.state = 'rest'; w.st = 0.9; break; }
+      }
     }
   }
-  for (const s of sheep) if (!s.caught && Math.hypot(s.x - w.x, s.z - w.z) < 1.1) s.panic = Math.max(s.panic, 1);
+  if (w.state === 'hunt') for (const s of sheep) if (!s.grabbed && !s.lost && Math.hypot(s.x - w.x, s.z - w.z) < 1.1) s.panic = Math.max(s.panic, 1);
   // pose
   const v = Math.hypot(w.vx, w.vz);
-  if (v > 0.15) w.ang = angLerp(w.ang, Math.atan2(w.vx, w.vz), Math.min(1, dt * 7));
-  w.step += v * dt * 3.6;
-  const run = Math.min(1, v / 3), sw = Math.sin(w.step);
+  const aim = face !== null ? face : v > 0.15 ? Math.atan2(w.vx, w.vz) : w.ang;
+  w.ang = angLerp(w.ang, aim, Math.min(1, dt * 7));
+  w.step += v * dt * 3.6 * (w.state === 'drag' ? 1.6 : 1);
+  const run = Math.min(1, v / 3) + (w.state === 'drag' ? 0.4 : 0), sw = Math.sin(w.step);
   w.legs[0].rotation.x = sw * 0.8 * run; w.legs[3].rotation.x = sw * 0.8 * run;
   w.legs[1].rotation.x = -sw * 0.8 * run; w.legs[2].rotation.x = -sw * 0.8 * run;
-  w.tail.rotation.y = Math.sin(w.t * (w.state === 'flee' ? 14 : 3)) * (w.state === 'flee' ? 0.2 : 0.3);
-  w.tail.rotation.x = w.state === 'flee' ? 0.5 : -0.1;
-  w.head.rotation.x = w.state === 'prowl' ? 0.22 + Math.sin(w.t * 2) * 0.05 : -0.1;
-  w.obj.position.set(w.x, Math.abs(sw) * 0.05 * run, w.z);
+  const scared = w.state === 'flee' || w.state === 'leave';
+  w.tail.rotation.y = Math.sin(w.t * (scared ? 14 : 3)) * (scared ? 0.2 : 0.3);
+  w.tail.rotation.x = scared ? 0.5 : -0.1;
+  w.head.rotation.x = w.state === 'drag' ? 0.4 : w.state === 'hunt' ? 0.22 + Math.sin(w.t * 2) * 0.05 : -0.1;
+  w.obj.position.set(w.x, Math.abs(sw) * 0.05 * Math.min(1, run), w.z);
   w.obj.rotation.y = w.ang;
   w.obj.scale.setScalar(1.7 * (w.born < 1 ? backOut(w.born) : 1));
   if (w.born < 1 && Math.random() < dt * 20) puff(w.x + rnd(-0.4, 0.4), 0.2, w.z + rnd(-0.4, 0.4), 0, rnd(0.3, 0.8), 0, 0.6, [0.6, 0.62, 0.68, 0.6], 0.35, 0, 1);
 }
 
+const SUN_DAY = new THREE.Color('#fff2d8'), SUN_EVE = new THREE.Color('#ffb36b');
+const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.6, 18).rotateX(Math.PI), new THREE.MeshToonMaterial({ color: '#ffd23f', gradientMap: GRAD }));
+arrow.add(new THREE.Mesh(arrow.geometry, outlineMat(0.03)));
+arrow.visible = false;
+scene.add(arrow);
+
 function update(dt) {
   now += dt; U.uTime.value = now;
   if (state === 'play') {
-    timeLeft -= dt; elapsed += dt;
-    if (timeLeft <= 0) { timeLeft = 0; end(); }
-    const want = (elapsed > 6) + (elapsed > 25) + (elapsed > 45);
-    if (wolves.length < want) spawnWolf();
+    const paused = tut === 1 || tut === 2; // the clock waits while the first lesson runs
+    if (!paused) { timeLeft -= dt; elapsed += dt; }
+    tutT += dt;
+    const want = Math.min(5, (elapsed > 3) + (elapsed > 20) + (elapsed > 40) + (day >= 2 && elapsed > 12) + (day >= 4 && elapsed > 30));
+    wolfCd -= dt;
+    if (wolves.filter((w) => w.state !== 'leave').length < want && wolfCd <= 0) { spawnWolf(); wolfCd = 4; }
+    if (goldAt.length && elapsed >= goldAt[0]) {
+      goldAt.shift();
+      const g = spawnSheep('gold');
+      setTimeout(() => { if (state === 'play') popup(g.x, 1.4, g.z, '황금 양 등장!', 'good'); }, 150);
+      sparkleSnd();
+    }
     birds();
+    const sk = Math.max(0, Math.min(1, 1 - timeLeft / 25)); // evening light
+    sun.color.copy(SUN_DAY).lerp(SUN_EVE, sk);
+    hemi.intensity = 1.9 - sk * 0.45;
+    if (timeLeft <= 0) { timeLeft = 0; endDay('sunset'); }
+    else if (flockLeft() < goal) endDay('fail');
   }
   const s = updDog(dt);
   if (state === 'play') {
+    if (tut === 1) { tutMoved += s * dt; if (tutMoved > 4) setTut(2); }
+    if (tut === 3 && tutT > 4) setTut(4);
+    if (tut === 5 && tutT > 8) setTut(0);
     const ax = P.x - Math.sin(P.ang) * 0.5, az = P.z - Math.cos(P.ang) * 0.5;
     const last = trail[trail.length - 1];
     if (s > 0.6 && (!last || Math.hypot(ax - last.x, az - last.z) > POST_GAP)) {
@@ -929,15 +1051,22 @@ function update(dt) {
     }
   }
   while (trail.length && now - trail[0].t > FENCE_LIFE) trail.shift();
-  if (trail.length > MAXP / 2) trail.splice(0, trail.length - MAXP / 2);
+  if (trail.length > 200) trail.splice(0, trail.length - 200);
   ghosts = ghosts.filter((g) => now - g.t0 < g.hold + g.dur);
+  pens = pens.filter((p) => p.until > now);
 
+  for (const q of sheep) q.safe = !q.lost && !q.grabbed && pens.some((p) => pip(q.x, q.z, p.pts));
   for (const q of sheep) updSheep(q, dt);
-  sheep = sheep.filter((q) => { if (q.caught >= 1) { scene.remove(q.obj); return false; } return true; });
-  const cnt = { white: 0, lamb: 0, black: 0 };
-  for (const q of sheep) if (!q.caught) cnt[q.kind]++;
-  for (const k in QUOTA) if (cnt[k] < QUOTA[k] && Math.random() < dt * 1.4) spawnSheep(k);
   for (const w of wolves) updWolf(w, dt);
+  wolves = wolves.filter((w) => { if (w.gone) { if (w.prey) w.prey.gone = true; scene.remove(w.obj); return false; } return true; });
+  sheep = sheep.filter((q) => { if (q.gone) { scene.remove(q.obj); return false; } return true; });
+  // tutorial pointer above the nearest sheep
+  arrow.visible = tut === 2;
+  if (arrow.visible) {
+    let tg = null, bd = 1e9;
+    for (const q of sheep) { if (q.lost) continue; const d = Math.hypot(q.x - P.x, q.z - P.z); if (d < bd) { bd = d; tg = q; } }
+    if (tg) { arrow.position.set(tg.x, 2.2 + Math.sin(now * 5) * 0.2, tg.z); arrow.rotation.y += dt * 2; } else arrow.visible = false;
+  }
 
   for (const f of flashes) { f.t += dt; f.mesh.material.opacity = Math.max(0, 1 - f.t / 0.9) * f.a; }
   flashes = flashes.filter((f) => { if (f.t > 0.9) { scene.remove(f.mesh); f.mesh.geometry.dispose(); f.mesh.material.dispose(); return false; } return true; });
@@ -1058,21 +1187,49 @@ function writeBuffers() {
 
 /* ------------------------------------------------------------ HUD + flow */
 const ring = $('ring'), barkBtn = $('bark'), joy = $('joy'), knob = $('knob');
+let day = 1, goal = goalFor(1), wolfCd = 0, goldAt = [], bestDay = 0, nextAction = null;
+let stats = { rescued: 0, expelled: 0, lost: 0 };
+let tut = 0, tutT = 0, tutMoved = 0, tutDone = false;
+try { tutDone = localStorage.getItem('sheep-fence-tut') === '1'; bestDay = +localStorage.getItem('sheep-fence-day') || 0; } catch (e) { /* storage unavailable */ }
+const flockLeft = () => sheep.filter((s) => s.kind !== 'gold' && !s.lost).length;
+const buzz = (p) => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* not supported */ } };
+const TUT_TEXT = {
+  1: '조이스틱을 밀어서 개를 움직여 보세요',
+  2: '화살표가 가리키는 양 무리를 한 바퀴 빙 둘러 울타리로 감싸요',
+  3: '잘했어요! 울타리 안의 양은 늑대가 건드리지 못해요. 우리는 7초 뒤에 사라져요',
+  5: '늑대가 양을 물어 가요! 몸으로 부딪히거나 멍! 해서 쫓아내요',
+};
+function setTut(n) {
+  tut = n; tutT = 0;
+  const t = TUT_TEXT[n];
+  $('tut').hidden = !t;
+  if (t) { $('tutText').textContent = t; $('tutNote').hidden = !(n === 1 || n === 2); }
+  barkBtn.classList.toggle('hint', n === 5);
+  if (n === 0 && !tutDone) { tutDone = true; try { localStorage.setItem('sheep-fence-tut', '1'); } catch (e) { /* storage unavailable */ } }
+}
+$('tutSkip').addEventListener('click', () => setTut(0));
 function hud() {
   $('score').textContent = score;
   $('time').textContent = Math.ceil(timeLeft);
   ring.style.strokeDashoffset = String(100 - Math.min(1, timeLeft / GAME_TIME) * 100);
+  const left = flockLeft();
+  $('dayLbl').textContent = day + '일차';
+  $('flockLbl').textContent = left;
+  $('goalLbl').textContent = goal;
   $('hud').classList.toggle('low', timeLeft < 10 && state === 'play');
+  $('hud').classList.toggle('danger', state === 'play' && left <= goal + 1);
   barkBtn.style.setProperty('--cd', (P.cd / BARK_CD).toFixed(3));
 }
+function showBestLine() { $('bestLine').textContent = best > 0 ? `최고 점수 ${best}점 · 최고 기록 ${bestDay}일차` : ''; }
+showBestLine();
 function clearWorld() {
   for (const q of sheep) scene.remove(q.obj);
   for (const w of wolves) scene.remove(w.obj);
   for (const f of flashes) scene.remove(f.mesh);
   for (const r of rings) scene.remove(r.m);
-  sheep = []; wolves = []; trail = []; ghosts = []; debris = []; flashes = []; rings = []; spList = [];
+  sheep = []; wolves = []; trail = []; ghosts = []; debris = []; flashes = []; rings = []; spList = []; pens = [];
 }
-function start() {
+function initAudio() {
   try {
     if (!AC) {
       AC = new (window.AudioContext || window.webkitAudioContext)();
@@ -1082,31 +1239,59 @@ function start() {
     }
     if (AC.state === 'suspended') AC.resume();
   } catch (e) { AC = null; }
+}
+function beginDay(fresh) {
+  initAudio();
+  if (fresh) { day = 1; score = 0; }
   clearWorld();
   Object.assign(P, { x: 0, z: 2, vx: 0, vz: 0, ang: Math.PI, cd: 0, bark: 0 });
   populate();
-  score = 0; timeLeft = GAME_TIME; elapsed = 0; caughtTotal = 0; maxOnce = 0;
+  timeLeft = GAME_TIME; elapsed = 0; goal = goalFor(day); wolfCd = 0;
+  stats = { rescued: 0, expelled: 0, lost: 0 };
+  goldAt = day >= 3 ? [rnd(12, 26), rnd(34, 48)] : [rnd(16, 38)];
+  sun.color.copy(SUN_DAY); hemi.intensity = 1.9;
   state = 'play';
   $('start').hidden = true; $('over').hidden = true; $('hud').hidden = false;
   joy.hidden = false; barkBtn.hidden = false;
+  tutMoved = 0;
+  setTut(!tutDone && day === 1 ? 1 : 0);
+  setTimeout(() => { if (state === 'play') popup(P.x, 2.2, P.z, `${day}일차 · ${goal}마리 지키기`, 'day'); }, 300);
 }
-const TIPS = ['양은 개를 피해 달아나요. 반대편에서 몰아 보세요.', '작은 원 여러 개보다 큰 원 하나가 점수가 커요.', '늑대가 다가오면 멍! 하고 짖어서 쫓아 보세요.',
-  '검은 양은 겁이 많아서 멀리서부터 도망가요. 크게 돌아서 감싸 보세요.', '울타리는 3초쯤 지나면 땅속으로 들어가요. 빠르게 닫아야 해요.', '양은 울타리를 넘지 못해요. 울타리로 길을 막아 보세요.'];
-function end() {
+const TIPS = ['늑대는 무리에서 떨어진 양을 노려요. 양을 한데 모아 두세요.', '양을 문 늑대는 뒷걸음질로 끌고 가요. 따라가서 부딪히면 구출돼요.',
+  '울타리 우리는 7초 동안 늑대를 막아 줘요. 늑대가 많아지면 큰 원으로 감싸 주세요.', '늑대를 울타리로 감싸면 목장 밖으로 쫓겨나요.',
+  '멍!은 1.8초마다 쓸 수 있어요. 늑대가 몰려올 때 아껴 두세요.', '황금 양은 18초 뒤에 떠나요. 보이면 바로 감싸 주세요.'];
+function endDay(reason) {
+  if (state !== 'play') return;
   state = 'over'; trail = []; releaseJoy();
+  if (tut) setTut(0);
+  arrow.visible = false;
   joy.hidden = true; barkBtn.hidden = true;
+  const alive = sheep.filter((s) => !s.lost && !s.grabbed);
+  const kept = alive.filter((s) => s.kind !== 'gold').length;
+  const ok = reason === 'sunset' && kept >= goal;
+  let surv = 0;
+  if (ok) { surv = alive.reduce((a, s) => a + KINDS[s.kind].pts, 0); score += surv; }
   const nb = score > best;
   if (nb) { best = score; try { localStorage.setItem('sheep-fence-best', best); } catch (e) { /* storage unavailable */ } }
-  $('best').textContent = best;
-  $('fs').textContent = score; $('fc').textContent = caughtTotal; $('fm').textContent = maxOnce;
-  $('fb').textContent = nb && score > 0 ? '새 최고 점수예요!' : `최고 점수 ${best}점`;
+  if (ok && day > bestDay) { bestDay = day; try { localStorage.setItem('sheep-fence-day', bestDay); } catch (e) { /* storage unavailable */ } }
+  $('overTitle').textContent = ok ? `${day}일차 무사히 지켰어요!` : '양을 지키지 못했어요';
+  $('fs').textContent = score;
+  $('overLine').textContent = ok
+    ? `지킨 양 ${kept}마리 +${surv}점 · 구출 ${stats.rescued}번 · 늑대 퇴치 ${stats.expelled}번`
+    : `남은 양 ${kept}마리 · 목표 ${goal}마리 · ${day}일차에서 멈췄어요`;
+  $('fb').textContent = ok ? `${day + 1}일차 목표는 ${goalFor(day + 1)}마리예요. 늑대가 더 빨라져요.`
+    : nb && score > 0 ? '새 최고 점수예요!' : `최고 점수 ${best}점 · 최고 기록 ${bestDay}일차`;
+  $('again').textContent = ok ? '다음 날' : '처음부터';
+  nextAction = ok ? () => { day++; beginDay(false); } : () => beginDay(true);
   $('tip').textContent = TIPS[(Math.random() * TIPS.length) | 0];
   $('over').hidden = false;
+  showBestLine();
   setTimeout(() => $('again').focus(), 60);
-  [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.7, 'triangle', 0.06, i * 0.13));
+  if (ok) { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.7, 'triangle', 0.06, i * 0.13)); buzz([30, 40, 30, 40, 80]); }
+  else { [392, 330, 262].forEach((f, i) => tone(f, 0.6, 'triangle', 0.06, i * 0.2)); buzz(200); }
 }
-$('go').addEventListener('click', start);
-$('again').addEventListener('click', start);
+$('go').addEventListener('click', () => beginDay(true));
+$('again').addEventListener('click', () => { if (nextAction) nextAction(); });
 
 /* ------------------------------------------------------------ joystick + bark input */
 const JR = 52;
@@ -1149,7 +1334,7 @@ function setView(v) {
 }
 function nextView() { setView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]); }
 setView(view);
-viewBtn.addEventListener('click', nextView);
+viewBtn.addEventListener('click', () => { nextView(); viewBtn.blur(); }); // keep Space for barking
 barkBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); bark(); });
 barkBtn.addEventListener('click', (e) => { if (e.detail === 0) bark(); });
 const KEYMAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', A: 'left', D: 'right', W: 'up', S: 'down' };
@@ -1184,5 +1369,5 @@ $('loading').hidden = true;
 $('start').hidden = false;
 requestAnimationFrame(frame);
 window.__dbg = (d) => { dbgDist = d; };
-window.__game = { update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; }, setView, get view() { return view; },
+window.__game = { update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; }, get day() { return day; }, get pens() { return pens; }, get stats() { return stats; }, get tut() { return tut; }, get goal() { return goal; }, beginDay, endDay, closeLoop, spawnSheep, setView, get view() { return view; },
   get sheep() { return sheep; }, get wolves() { return wolves; }, P, camera, W: () => W, H: () => H };
