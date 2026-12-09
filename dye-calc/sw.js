@@ -1,7 +1,7 @@
 // 홈 화면 앱용 오프라인 캐시
 // 이 사이트의 파일은 늘 인터넷에서 새로 받고, 끊겼을 때만 저장해 둔 것을 쓴다.
 // 글꼴은 바뀌지 않으니 저장해 둔 것을 먼저 쓴다.
-const CACHE = 'dyecalc-v19';
+const CACHE = 'dyecalc-v20';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'stage3d.js', 'manifest.webmanifest', 'icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -26,7 +26,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin === location.origin) {
     e.respondWith(
       fetch(req)
-        .then((res) => { if (res.ok) keep(req, res.clone()); return res; })
+        .then((res) => { if (res.status === 200 && !url.pathname.endsWith('.mp4')) keep(req, res.clone()); return res; }) // 영상은 저장하지 않는다
         .catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match('./')))
     );
     return;

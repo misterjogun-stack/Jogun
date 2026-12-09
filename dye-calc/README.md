@@ -26,6 +26,7 @@
 | `style.css` | 디자인 (유리 패널, 시험관, 계산기) |
 | `app.js` | 계산, 버튼 동작, 이름 바꾸기, 레시피, 효과음 (Web Audio로 직접 만든 소리라 소리 파일이 없다) |
 | `stage3d.js` | 3D 유리 시험관과 크롬 거치대 (three.js). 원본은 `../dye-calc-3d/stage3d.src.js`이고 `../dye-calc-3d/build.sh`로 만든다. 3D를 못 쓰는 폰에서는 원래 그림이 그대로 나온다 |
+| `promo/mixlab-reel.mp4` | 홍보 영상 (원본과 만드는 법: `../mixlab-promo/reel/`) |
 | `sw.js` | 홈 화면 앱용 오프라인 캐시 |
 | `manifest.webmanifest`, `icon-*.png` | 홈 화면에 추가할 때 쓰는 이름과 아이콘 |
 
