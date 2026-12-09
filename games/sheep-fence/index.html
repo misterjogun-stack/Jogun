@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>양몰이 울타리</title>
-<meta name="claude:search" content="햇살 좋은 연두색 목장을 높은 각도에서 내려다보는 3D 캐주얼 게임입니다. 빨간 반다나를 맨 양치기 개가 달린 자리에 나무 울타리가 쏙쏙 솟아나고, 늑대가 양을 물어 끌고 가면 몸으로 부딪히거나 멍! 하고 짖어 구해 내고, 울타리로 양 무리를 동그랗게 감싸 잠시 안전한 우리를 만들어 해가 질 때까지 양을 지킵니다. 하루가 지날수록 늑대가 늘어나고 황금 양이 나타납니다. 가상 조이스틱, 만화풍 외곽선, 미니어처 같은 흐림 효과가 있는 모바일 게임입니다.">
+<meta name="claude:search" content="햇살 좋은 연두색 목장을 높은 각도에서 내려다보는 3D 캐주얼 양몰이 게임입니다. 빨간 반다나를 맨 양치기 개를 조이스틱으로 움직여 들판 곳곳에 흩어진 양들 뒤로 돌아가 북쪽 끝 양들의 집 문으로 몰아넣습니다. 달린 자리에 잠깐 솟는 나무 울타리로 양이 새는 길을 막고, 멍! 하고 짖어 무리를 밀어냅니다. 2일차부터는 늑대가 나타나 양을 물어 가므로 부딪히거나 짖어 구해 냅니다. 개 짖는 소리, 양 울음, 늑대 울음, 워낭 소리가 실제 녹음처럼 들리는 모바일 게임입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
 <style>
@@ -38,7 +38,7 @@ html,body{height:100%;margin:0;background:#a9dc7a;color:var(--ink);font:16px/1.5
 #tut{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 140px);transform:translateX(-50%);width:min(460px,calc(100% - 28px));display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;border-radius:18px;background:var(--cream);box-shadow:0 0 0 3px #c98b4f,0 5px 0 3px #9c6536,0 10px 24px rgba(40,70,20,.3);animation:tutIn .35s ease-out}
 #tut[hidden]{display:none}
 #tut p{margin:0;flex:1;font:400 17px/1.35 Jua,sans-serif;color:var(--ink);word-break:keep-all}
-#tut small{display:block;font:13px/1.3 "Gowun Dodum",sans-serif;color:var(--dim)}
+#tut small{display:block;}#tut small[hidden]{display:none}#tut small{font:13px/1.3 "Gowun Dodum",sans-serif;color:var(--dim)}
 #tutSkip{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:14px;font:400 15px/1 Jua,sans-serif;color:var(--dim);background:#efe6c4;cursor:pointer;touch-action:manipulation}
 @keyframes tutIn{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
 #bark.hint{animation:pulse 0.9s ease-in-out infinite}
@@ -92,7 +92,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
   <div id="hud" hidden>
     <div class="badge">
       <svg width="44" height="38" viewBox="0 0 44 38" aria-hidden="true"><g fill="#fffdf6" stroke="#2f4a1f" stroke-width="2"><circle cx="14" cy="17" r="8"/><circle cx="22" cy="12" r="8"/><circle cx="30" cy="17" r="8"/><circle cx="22" cy="21" r="9"/></g><ellipse cx="34" cy="20" rx="5.5" ry="6.5" fill="#3b3434"/><circle cx="35.5" cy="19" r="1.3" fill="#fff"/><path d="M15 27v7M28 27v7" stroke="#3b3434" stroke-width="3" stroke-linecap="round"/></svg>
-      <div><div class="num" id="score">0</div><div class="lbl"><span id="dayLbl">1일차</span> · 양 <span class="flock" id="flockLbl">18</span> / 목표 <span id="goalLbl">13</span></div></div>
+      <div><div class="num" id="score">0</div><div class="lbl"><span id="dayLbl">1일차</span> · 집 <span class="flock" id="flockLbl">0</span>/<span id="totalLbl">10</span> · 목표 <span id="goalLbl">8</span></div></div>
     </div>
     <div class="right">
     <div class="timer"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" stroke="rgba(47,74,31,.12)"/><circle id="ring" cx="18" cy="18" r="15.9" pathLength="100"/></svg><span id="time">60</span></div>
@@ -103,14 +103,14 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
   <div class="ov" id="start" hidden>
     <div class="card">
       <h2>양몰이 <em>울타리</em></h2>
-      <p>배고픈 늑대들이 목장을 노려요.<br>해가 질 때까지 양을 지켜 주세요.</p>
+      <p>양들이 들판에 흩어졌어요.<br>해가 지기 전에 양들의 집으로 몰아 주세요.</p>
       <dl class="legend">
-        <dt class="w">늑대</dt><dd>양을 물어 목장 밖으로 끌고 가요. 끌려 나간 양은 돌아오지 않아요</dd>
-        <dt class="r">구출</dt><dd>양을 문 늑대에게 부딪히거나 멍! 하고 짖으면 양을 놓쳐요. +20점</dd>
-        <dt>울타리 우리</dt><dd>달린 자리에 솟는 울타리로 양을 동그랗게 감싸면 7초 동안 늑대가 못 들어와요</dd>
-        <dt>늑대 퇴치</dt><dd>늑대를 울타리로 감싸면 목장 밖으로 쫓겨나요. +50점</dd>
-        <dt>하루 목표</dt><dd>해 질 녘까지 목표 수만큼 양이 남아 있으면 다음 날로 넘어가요</dd>
-        <dt>황금 양</dt><dd>가끔 나타나요. 18초 안에 울타리로 감싸면 무리에 합류해요. 100점</dd>
+        <dt>양몰이</dt><dd>양은 개를 피해 반대쪽으로 걸어가요. 양 뒤로 돌아가서 화살표가 있는 집 문 쪽으로 밀어요</dd>
+        <dt>울타리</dt><dd>달린 자리에 잠깐 솟는 울타리는 양이 못 지나가요. 옆으로 새는 길을 막아요</dd>
+        <dt>멍!</dt><dd>가까운 양을 한꺼번에 밀어내요. 문 앞에서 쓰면 좋아요</dd>
+        <dt>하루 목표</dt><dd>해 질 녘까지 목표 수만큼 집에 들이면 다음 날로. 모두 들이면 남은 시간만큼 보너스</dd>
+        <dt class="w">늑대</dt><dd>2일차부터 나타나 양을 물어 가요. 부딪히거나 멍! 하면 놓쳐요. 울타리로 감싸면 쫓겨나요</dd>
+        <dt>황금 양</dt><dd>가끔 나타나요. 25초 안에 집에 들이면 100점</dd>
       </dl>
       <button class="cta" id="go">시작</button>
       <p class="small">화면을 누르면 그 자리에 조이스틱이 생겨요 · 오른쪽 아래 멍! 버튼<br>키보드는 WASD나 방향키, 스페이스로 짖기, V로 시점 바꾸기</p>

@@ -11,16 +11,18 @@ import MODELS from '../assets/models.glb';
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
 const TAU = Math.PI * 2;
-const WORLD_R = 12.5, GAME_TIME = 60, FENCE_LIFE = 2.9, POST_GAP = 0.42, BARK_CD = 1.8;
+const WORLD_R = 12.5, GAME_TIME = 80, FENCE_LIFE = 2.9, POST_GAP = 0.42, BARK_CD = 1.8;
 const KINDS = {
   white: { pts: 10, model: 'Sheep', s: 1.6, sp: 2.5, fear: 3.0 },
   lamb: { pts: 20, model: 'Sheep', s: 1.05, sp: 3.3, fear: 2.7 },
   black: { pts: 30, model: 'SheepBlack', s: 1.6, sp: 3.0, fear: 3.7 },
   gold: { pts: 100, model: 'Sheep', s: 1.35, sp: 3.6, fear: 4.2 },
 };
-const FLOCK = { white: 11, lamb: 5, black: 2 };
-const PEN_LIFE = 7;
-const goalFor = (d) => Math.min(15, 11 + d);
+// the sheep's home: a fenced yard at the north edge with its gate facing the field
+const HOME = { hw: 3.2, back: -11.6, front: -8.0, gate: 1.6 };
+const inHome = (x, z, m = 0) => Math.abs(x) < HOME.hw - m && z < HOME.front - m && z > HOME.back + m;
+const flockFor = (d) => Math.min(20, 8 + d * 2);
+const goalFor = (d) => flockFor(d) - 2 - Math.floor(d / 2);
 const MOBILE = matchMedia('(pointer:coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
 const rnd = (a, b) => a + Math.random() * (b - a);
 let seed = 20261208;
@@ -284,11 +286,18 @@ const railM = (ax, az, bx, bz, y, s = 1) => {
 
 /* ------------------------------------------------------------ scatter world */
 const colliders = [];
-const BARN = { x: -3.5, z: -(WORLD_R + 5.4) };
+const WING = { x: 10.25, z: -7.15 };
+const YARD_WALLS = [[-HOME.hw, HOME.back, HOME.hw, HOME.back, 5], [-HOME.hw, HOME.back, -HOME.hw, HOME.front, 3], [HOME.hw, HOME.back, HOME.hw, HOME.front, 3],
+  [-HOME.hw, HOME.front, -HOME.gate, HOME.front, 2], [HOME.gate, HOME.front, HOME.hw, HOME.front, 2],
+  // wings out to the ranch fence: a funnel, so no sheep can hide in the corners behind the yard
+  [-HOME.hw, HOME.front, -WING.x, WING.z, 6], [HOME.hw, HOME.front, WING.x, WING.z, 6]];
+const WALL_SEGS = YARD_WALLS.map(([x0, z0, x1, z1]) => [{ x: x0, z: z0 }, { x: x1, z: z1 }]);
+const GATE_SEG = [{ x: -HOME.gate, z: HOME.front }, { x: HOME.gate, z: HOME.front }];
+const BARN = { x: 0, z: -(WORLD_R + 3.4) };
 function scatter() {
   const L = {};
   const add = (k, M) => (L[k] = L[k] || []).push(M);
-  const free = (x, z, r) => Math.hypot(x, z - 2) > 3.2 && colliders.every((c) => Math.hypot(c.x - x, c.z - z) > c.r + r);
+  const free = (x, z, r) => Math.hypot(x, z + 5.5) > 3.2 && !(Math.abs(x) < HOME.hw + 2 + r && z < HOME.front + 3 + r) && !(Math.hypot(x, z) < WORLD_R + 1 && z < HOME.front + 1.4 + r) && colliders.every((c) => Math.hypot(c.x - x, c.z - z) > c.r + r);
   const spot = (minR, maxR, r) => {
     for (let k = 0; k < 60; k++) {
       const a = srand() * TAU, rr = Math.sqrt(srnd(minR * minR, maxR * maxR));
@@ -307,8 +316,18 @@ function scatter() {
     add('fence_rail', railM(x0, z0, x1, z1, 0.27));
     add('fence_rail', railM(x0, z0, x1, z1, 0.55));
   }
+  // the sheep's yard: three walls and a wide gate facing the field
+  const yard = (x0, z0, x1, z1, n) => {
+    for (let i = 0; i <= n; i++) add('fence_post', M4(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, 1.15, srnd(-0.2, 0.2), 1.2));
+    for (let i = 0; i < n; i++) {
+      const ax = x0 + (x1 - x0) * i / n, az = z0 + (z1 - z0) * i / n, bx = x0 + (x1 - x0) * (i + 1) / n, bz = z0 + (z1 - z0) * (i + 1) / n;
+      add('fence_rail', railM(ax, az, bx, bz, 0.27)); add('fence_rail', railM(ax, az, bx, bz, 0.55));
+    }
+  };
+  for (const [x0, z0, x1, z1, n] of YARD_WALLS) yard(x0, z0, x1, z1, n);
+  for (const sx of [-1, 1]) add('fence_post', M4(sx * HOME.gate, HOME.front, 1.7, 0, 1.25));
   // barn + hay
-  add('barn', M4(BARN.x, BARN.z, 1.5, 0.08));
+  add('barn', M4(BARN.x, BARN.z, 1.5, 0));
   for (const [dx, dz, ry] of [[3.4, 1.2, 0.3], [4.3, 0.4, 1.2], [3.8, 0.8, 0.6], [-3.2, 1.6, -0.2]]) add('hay', M4(BARN.x + dx, BARN.z + dz, 1.1, ry, 1.1, dx === 3.8 ? 0.62 : 0));
   // trees + bushes outside the field
   for (let i = 0; i < 52; i++) {
@@ -353,6 +372,12 @@ function scatter() {
   for (const k in L) placeInstanced(k, L[k], { sway: SWAY[k] || 0, cast: !k.startsWith('flowers') && k !== 'grass_lime', outline: OL[k] || 0 });
 }
 scatter();
+{ // straw floor inside the yard, so home reads at a glance
+  const g = new THREE.PlaneGeometry(HOME.hw * 2 - 0.2, HOME.front - HOME.back - 0.2).rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, new THREE.MeshToonMaterial({ color: '#f1d98a', gradientMap: GRAD }));
+  m.position.set(0, 0.025, (HOME.front + HOME.back) / 2); m.receiveShadow = true;
+  scene.add(m);
+}
 
 /* ------------------------------------------------------------ dog */
 const DOG_S = 1.85;
@@ -411,7 +436,7 @@ function dynIM(part, max, th) {
   return { im, ol, base: part.m };
 }
 const fPost = dynIM(postPart, MAXP, 0.016), fRail = dynIM(railPart, MAXR, 0.012), fDeb = dynIM(railPart, MAXD, 0.012);
-let trail = [], ghosts = [], debris = [], pens = [];
+let trail = [], ghosts = [], debris = [];
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
 
 /* ------------------------------------------------------------ fx meshes */
@@ -489,7 +514,7 @@ function freeSpot(minD, minR = 0, maxR = WORLD_R - 1.2) {
   for (let k = 0; k < 50; k++) {
     const a = Math.random() * TAU, r = Math.sqrt(rnd(minR * minR, maxR * maxR));
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (Math.hypot(x - P.x, z - P.z) > minD && colliders.every((c) => Math.hypot(c.x - x, c.z - z) > c.r + 0.5)) return [x, z];
+    if (Math.hypot(x - P.x, z - P.z) > minD && !(Math.abs(x) < HOME.hw + 3 && z < HOME.front + 3.5) && z > HOME.front + 1.6 && colliders.every((c) => Math.hypot(c.x - x, c.z - z) > c.r + 0.5)) return [x, z];
   }
   return [WORLD_R - 2, 0];
 }
@@ -514,28 +539,30 @@ function spawnSheep(kind, at) {
   if (kind === 'gold') goldify(obj);
   const pre = K.model;
   const s = { kind, x, z, vx: 0, vz: 0, ang: Math.random() * TAU, t: Math.random() * 10, born: 0, y: 0, mode: at ? 'graze' : 'walk', mt: rnd(1, 3),
-    wa: Math.atan2(-z, -x), step: 0, hd: 0, panic: 0, hop: 0, grabbed: null, lost: false, gone: false, safe: false, ttl: kind === 'gold' ? 18 : 0, joined: false,
+    wa: Math.atan2(-z, -x), step: 0, hd: 0, panic: 0, hop: 0, grabbed: null, lost: false, gone: false, home: false, ttl: kind === 'gold' ? 25 : 0,
     obj, head: obj.getObjectByName(pre + '_head'), legs: ['FL', 'FR', 'BL', 'BR'].map((n) => obj.getObjectByName(pre + '_leg' + n)) };
   obj.scale.setScalar(0.01);
   sheep.push(s);
   return s;
 }
-function populate() {
+function populate(n = flockFor(day)) {
+  // scattered in twos and threes all over the field, away from the yard
   const kinds = [];
-  for (const k in FLOCK) for (let i = 0; i < FLOCK[k]; i++) kinds.push(k);
+  for (let i = 0; i < n; i++) kinds.push(i % 5 === 3 ? 'lamb' : i % 7 === 5 ? 'black' : 'white');
   kinds.sort(() => Math.random() - 0.5);
   let i = 0;
-  for (let f = 0; f < 4 && i < kinds.length; f++) {
-    const [cx, cz] = freeSpot(4, 2.5, WORLD_R - 4);
-    const n = f === 3 ? kinds.length - i : 4 + (Math.random() * 3 | 0);
-    for (let k = 0; k < n && i < kinds.length; k++, i++) {
-      const s = spawnSheep(kinds[i], [cx + rnd(-1.4, 1.4), cz + rnd(-1.4, 1.4)]);
+  while (i < kinds.length) {
+    const [cx, cz] = freeSpot(3.5, 3, WORLD_R - 1.8);
+    const k = Math.min(kinds.length - i, 1 + (Math.random() * 3 | 0));
+    for (let j = 0; j < k; j++, i++) {
+      const s = spawnSheep(kinds[i], [cx + rnd(-0.8, 0.8), cz + rnd(-0.8, 0.8)]);
       s.born = 1; s.obj.scale.setScalar(KINDS[s.kind].s);
     }
   }
 }
 function spawnWolf() {
-  const a = Math.atan2(P.z, P.x) + Math.PI + rnd(-1, 1);
+  let a = Math.atan2(P.z, P.x) + Math.PI + rnd(-1, 1);
+  if (Math.sin(a) < -0.5) a = -a; // never behind the yard's wings
   const x = Math.cos(a) * (WORLD_R - 0.6), z = Math.sin(a) * (WORLD_R - 0.6);
   const obj = cloneModel('Wolf', 1.7, 0.016);
   const w = { x, z, vx: 0, vz: 0, ang: a + Math.PI, t: 0, born: 0, state: 'hunt', st: 0, step: 0, prey: null, wa: rnd(0, TAU), gone: false, obj,
@@ -544,7 +571,7 @@ function spawnWolf() {
   wolves.push(w);
   howl();
   setTimeout(() => { if (state === 'play') popup(w.x, 1.4, w.z, '늑대 등장!', 'bad'); }, 200);
-  if (tut === 4) setTut(5);
+  if (!wolfTip) { wolfTip = true; store('sheep-fence-wolftip', '1'); setTut(5); }
 }
 // a wolf lets go of the sheep in its jaws; true if it was carrying one
 function dropPrey(w) {
@@ -559,7 +586,22 @@ function dropPrey(w) {
 function rescue(w) {
   score += 20; stats.rescued++;
   popup(w.x, 1.5, w.z, '구출! +20', 'good');
-  tone(880, 0.12, 'triangle', 0.05, 0, 0, 1320); buzz(25);
+  sfx('pant', { vol: 0.55, pan: panAt(w.x, w.z) }); buzz(25);
+}
+// a sheep walks through the gate
+let homeChain = 0, lastHomeT = -9;
+function reachHome(s) {
+  s.home = true; s.panic = 0; s.hop = 1; s.vx *= 0.3; s.vz = Math.min(s.vz, 0) * 0.3 - 0.6;
+  homeChain = now - lastHomeT < 2.2 ? homeChain + 1 : 1; lastHomeT = now;
+  const pts = KINDS[s.kind].pts + (homeChain - 1) * 5;
+  score += pts; stats.home++;
+  popup(s.x, 1.5, s.z, homeChain > 1 ? `+${pts} 연속 ${homeChain}` : `+${pts}`, 'good');
+  sfx('cowbell', { vol: 0.42, rate: 0.95 + Math.min(homeChain, 6) * 0.04, pan: panAt(s.x, s.z) });
+  baa(panAt(s.x, s.z), s.kind === 'lamb' ? 1.3 : s.kind === 'black' ? 0.85 : 1, 0.12);
+  for (let i = 0; i < 8; i++) puff(s.x, 0.6, s.z, rnd(-0.6, 0.6), rnd(1.2, 2.2), rnd(-0.6, 0.6), rnd(0.7, 1), [C_GOLD, C_LEAF, C_HEART][i % 3], rnd(0.1, 0.15), 0, 0, -3);
+  if (s.kind === 'gold') { sfx('sparkle', { vol: 0.6 }); setTimeout(() => popup(s.x, 1.9, s.z, '황금 양 귀가!', 'good'), 250); }
+  buzz(20);
+  if (tut === 2) setTut(3);
 }
 
 /* ------------------------------------------------------------ geometry helpers */
@@ -592,51 +634,50 @@ function postS(p) {
 }
 
 /* ------------------------------------------------------------ audio */
-let AC = null, master = null, noiseBuf = null, nextBird = 0;
-function tone(f, d, type = 'sine', vol = 0.1, delay = 0, pan = 0, f2 = 0) {
+let AC = null, master = null, nextBird = 0, nextBaa = 0, lastBaa = 0;
+// recorded effects (sfx/*.mp3), fetched now and decoded once the first tap unlocks audio
+const SFX_NAMES = ['bark1', 'bark2', 'bark3', 'baa1', 'baa2', 'lamb1', 'lamb2', 'panic', 'howl1', 'howl2', 'growl', 'yelp', 'knock', 'crunch', 'cowbell', 'farmbell', 'gate', 'sparkle', 'pant', 'bird1', 'bird2'];
+const SFX_RAW = {}, SFX = {};
+for (const n of SFX_NAMES) SFX_RAW[n] = fetch(`sfx/${n}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+function decodeSfx() {
+  for (const n of SFX_NAMES) {
+    if (SFX[n]) continue;
+    SFX_RAW[n].then((ab) => ab && AC.decodeAudioData(ab.slice(0))).then((buf) => { if (buf) SFX[n] = buf; }).catch(() => { /* skip a bad file */ });
+  }
+}
+function sfx(name, { vol = 1, rate = 1, pan = 0, delay = 0 } = {}) {
+  if (!AC || !SFX[name]) return;
+  const src = AC.createBufferSource(), g = AC.createGain(), p = AC.createStereoPanner();
+  src.buffer = SFX[name]; src.playbackRate.value = rate; g.gain.value = vol; p.pan.value = Math.max(-1, Math.min(1, pan));
+  src.connect(g).connect(p).connect(master);
+  src.start(AC.currentTime + delay);
+}
+const pick = (...a) => a[(Math.random() * a.length) | 0];
+// left/right on screen for a point in the world
+const panAt = (x, z) => Math.max(-0.85, Math.min(0.85, ((x - P.x) * Math.cos(camYaw) - (z - P.z) * Math.sin(camYaw)) / 8));
+const barkSnd = () => sfx(pick('bark1', 'bark2', 'bark3'), { vol: 0.9, rate: rnd(0.97, 1.05) });
+function baa(pan = 0, hi = 1, delay = 0, vol = 0.5) {
+  if (!AC || AC.currentTime + delay - lastBaa < 0.18) return; // keep the flock from drowning everything
+  lastBaa = AC.currentTime + delay;
+  if (hi >= 1.25) sfx(pick('lamb1', 'lamb2'), { vol: vol * 0.9, rate: rnd(0.96, 1.08), pan, delay });
+  else sfx(pick('baa1', 'baa2'), { vol, rate: hi * rnd(0.94, 1.06), pan, delay });
+}
+const howl = () => sfx(pick('howl1', 'howl2'), { vol: 0.55, pan: rnd(-0.6, 0.6), rate: rnd(0.95, 1.05) });
+const crunch = () => sfx('crunch', { vol: 0.7, rate: rnd(0.92, 1.08) });
+const knock = () => sfx('knock', { vol: 0.32, rate: rnd(0.9, 1.15), pan: rnd(-0.2, 0.2) });
+const yelp = () => sfx('yelp', { vol: 0.65, rate: rnd(0.97, 1.08) });
+const grabSnd = (x, z) => { sfx('growl', { vol: 0.75, pan: panAt(x, z) }); sfx('panic', { vol: 0.6, pan: panAt(x, z), delay: 0.12 }); };
+const lostSnd = () => { sfx('panic', { vol: 0.45, rate: 0.82 }); sfx('howl2', { vol: 0.4, delay: 0.35 }); };
+const sparkleSnd = () => sfx('sparkle', { vol: 0.6 });
+function ambience() {
   if (!AC) return;
-  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain(), p = AC.createStereoPanner();
-  o.type = type; o.frequency.setValueAtTime(f, t);
-  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  p.pan.value = pan;
-  o.connect(g).connect(p).connect(master); o.start(t); o.stop(t + d + 0.05);
+  if (AC.currentTime > nextBird) { sfx(pick('bird1', 'bird2'), { vol: rnd(0.1, 0.2), pan: rnd(-0.9, 0.9), rate: rnd(0.95, 1.1) }); nextBird = AC.currentTime + rnd(4, 8); }
+  if (AC.currentTime > nextBaa) { // a sheep somewhere calls out now and then
+    const q = sheep.filter((o) => !o.lost && !o.grabbed);
+    if (q.length) { const o = pick(...q); baa(panAt(o.x, o.z), o.kind === 'lamb' ? 1.3 : o.kind === 'black' ? 0.85 : 1, 0, 0.22); }
+    nextBaa = AC.currentTime + rnd(2.5, 5.5);
+  }
 }
-function noise(d, vol, f = 1200, delay = 0, q = 0.8) {
-  if (!AC) return;
-  const t = AC.currentTime + delay, s = AC.createBufferSource(), bp = AC.createBiquadFilter(), g = AC.createGain();
-  s.buffer = noiseBuf; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  s.connect(bp).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + d + 0.05);
-}
-function vib(f0, f1, f2, d, vol, rate, depth, type = 'sawtooth', lp = 1600, delay = 0, pan = 0) {
-  if (!AC) return;
-  const t = AC.currentTime + delay, o = AC.createOscillator(), l = AC.createOscillator(), lg = AC.createGain(), f = AC.createBiquadFilter(), g = AC.createGain(), p = AC.createStereoPanner();
-  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f1, t + d * 0.35); o.frequency.linearRampToValueAtTime(f2, t + d);
-  l.frequency.value = rate; lg.gain.value = depth; l.connect(lg).connect(o.frequency);
-  f.type = 'lowpass'; f.frequency.value = lp;
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.05); g.gain.setValueAtTime(vol, t + d * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  p.pan.value = pan;
-  o.connect(f).connect(g).connect(p).connect(master); o.start(t); l.start(t); o.stop(t + d + 0.05); l.stop(t + d + 0.05);
-}
-const barkSnd = () => { tone(620, 0.11, 'square', 0.06, 0, 0, 240); noise(0.07, 0.08, 900); tone(300, 0.12, 'sawtooth', 0.04, 0, 0, 150); tone(660, 0.1, 'square', 0.05, 0.15, 0, 250); noise(0.06, 0.06, 1000, 0.15); };
-const baa = (pan = 0, hi = 1) => vib(330 * hi, 370 * hi, 300 * hi, 0.55, 0.05, 7, 22, 'sawtooth', 1500, 0, pan);
-const howl = () => vib(300, 560, 400, 1.6, 0.045, 5, 10, 'triangle', 2200);
-const crunch = () => { noise(0.25, 0.14, 650, 0, 0.6); noise(0.14, 0.1, 2600, 0.04); tone(140, 0.18, 'square', 0.035, 0, 0, 60); };
-const knock = () => tone(rnd(760, 880), 0.06, 'triangle', 0.03, 0, rnd(-0.3, 0.3), 420);
-const NOTES = [523, 659, 784, 880, 1047, 1319, 1568, 1760];
-const chime = (n) => { for (let k = 0; k < Math.min(n + 2, 8); k++) tone(NOTES[k], 0.5, 'triangle', 0.06, k * 0.065, Math.sin(k) * 0.4); };
-function birds() {
-  if (!AC || AC.currentTime < nextBird) return;
-  const pan = rnd(-0.9, 0.9), f = rnd(2400, 3200);
-  for (let i = 0; i < 2 + (Math.random() * 3 | 0); i++) tone(f * rnd(0.95, 1.1), 0.08, 'sine', 0.012, i * 0.11, pan, f * 1.35);
-  nextBird = AC.currentTime + rnd(2, 5);
-}
-
-const yelp = () => { tone(980, 0.09, 'triangle', 0.05, 0, 0, 620); tone(900, 0.12, 'triangle', 0.04, 0.11, 0, 480); };
-const grabSnd = () => { tone(190, 0.12, 'square', 0.04, 0, 0, 120); noise(0.08, 0.06, 500); baa(0, 1.3); };
-const lostSnd = () => { tone(392, 0.35, 'triangle', 0.05, 0, 0, 330); tone(294, 0.5, 'triangle', 0.05, 0.3, 0, 220); };
-const sparkleSnd = () => { for (let k = 0; k < 6; k++) tone(1568 + k * 220, 0.25, 'sine', 0.035, k * 0.05, Math.sin(k)); };
 
 /* ------------------------------------------------------------ popups */
 const popLayer = $('pops');
@@ -690,53 +731,17 @@ function checkLoop() {
   }
 }
 function closeLoop(poly) {
-  const inside = sheep.filter((s) => !s.lost && s.born > 0.6 && pip(s.x, s.z, poly));
   const wIn = wolves.filter((w) => w.state !== 'leave' && w.born > 0.5 && pip(w.x, w.z, poly));
-  let cx = 0, cz = 0;
-  for (const q of poly) { cx += q.x; cz += q.z; }
-  cx /= poly.length; cz /= poly.length;
-  // the loop stays up as a wolf-proof pen for a while
-  pens.push({ pts: poly, until: now + PEN_LIFE });
-  if (pens.length > 3) pens.shift();
-  ghosts.push({ pts: poly, closed: true, t0: now, hold: PEN_LIFE, dur: 0.4, boing: true });
-  const tri = THREE.ShapeUtils.triangulateShape(poly.map((q) => new THREE.Vector2(q.x, q.z)), []);
-  const pos = new Float32Array(poly.length * 3);
-  poly.forEach((q, i) => pos.set([q.x, 0.05, q.z], i * 3));
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setIndex(tri.flat());
-  const ok = inside.length > 0 || wIn.length > 0;
-  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: ok ? '#fff6a8' : '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-  mesh.renderOrder = 3;
-  scene.add(mesh);
-  flashes.push({ mesh, t: 0, a: ok ? 0.55 : 0.25 });
-  let gain = 0;
+  ghosts.push({ pts: poly, closed: true, t0: now, hold: wIn.length ? 0.6 : 0.3, dur: 0.35, boing: true });
+  if (!wIn.length) { knock(); return; }
   for (const w of wIn) {
-    dropPrey(w);
-    w.state = 'leave'; gain += 50; stats.expelled++;
+    if (dropPrey(w)) rescue(w);
+    w.state = 'leave'; score += 50; stats.expelled++;
     popup(w.x, 1.6, w.z, '늑대 퇴치! +50', 'good');
     for (let i = 0; i < 10; i++) puff(w.x, 0.3, w.z, rnd(-1, 1), rnd(0.4, 1.2), rnd(-1, 1), rnd(0.5, 0.8), C_DUST, rnd(0.25, 0.4), 0, 1);
   }
-  if (wIn.length) { yelp(); buzz([30, 30, 60]); if (tut === 5) setTut(0); }
-  if (inside.length) {
-    const n = inside.length, bonus = n * 5 + (n >= 5 ? 20 : 0);
-    gain += bonus;
-    for (const s of inside) {
-      s.hop = 0.9; s.panic = 0;
-      if (s.grabbed) dropPrey(s.grabbed);
-      if (s.kind === 'gold' && !s.joined) { s.joined = true; setTimeout(() => popup(s.x, 1.6, s.z, '황금 양 합류!', 'good'), 300); sparkleSnd(); }
-    }
-    popup(cx, 1.2, cz, `안전! +${bonus}`, 'good');
-    chime(n);
-    inside.slice(0, 3).forEach((s, k) => setTimeout(() => baa(rnd(-0.5, 0.5), s.kind === 'lamb' ? 1.35 : s.kind === 'black' ? 0.85 : 1), 120 + k * 170));
-    for (let i = 0; i < 14 + n * 3; i++) {
-      const q = poly[(Math.random() * poly.length) | 0], k = Math.random();
-      puff(cx + (q.x - cx) * k, 0.3, cz + (q.z - cz) * k, rnd(-0.4, 0.4), rnd(1.5, 3), rnd(-0.4, 0.4), rnd(0.8, 1.3), [C_GOLD, C_LEAF, C_HEART][i % 3], rnd(0.1, 0.16), 0, 0, -3);
-    }
-    buzz([20, 30, 40]);
-    if (tut === 2) setTut(3);
-  } else if (!wIn.length) tone(520, 0.12, 'triangle', 0.04, 0, 0, 380);
-  score += gain;
+  yelp(); buzz([30, 30, 60]);
+  if (tut === 5) setTut(0);
 }
 
 /* ------------------------------------------------------------ bark */
@@ -747,9 +752,9 @@ function bark() {
   popup(P.x, 1.6, P.z, '멍!', 'woof');
   ringFx(P.x, P.z, '#fffbea', 4.2, 0.5);
   for (const s of sheep) {
-    if (s.lost || s.grabbed) continue;
+    if (s.lost || s.grabbed || s.home) continue;
     const dx = s.x - P.x, dz = s.z - P.z, d = Math.hypot(dx, dz) || 1;
-    if (d < 4) { const k = (4 - d) / 4; s.vx += dx / d * 5 * k; s.vz += dz / d * 5 * k; s.panic = Math.max(s.panic, 0.7 * k); }
+    if (d < 4.5) { const k = (4.5 - d) / 4.5; s.vx += dx / d * 5.5 * k; s.vz += dz / d * 5.5 * k; s.panic = Math.max(s.panic, 0.8 * k); }
   }
   let hit = false;
   for (const w of wolves) {
@@ -778,15 +783,17 @@ function blockSeg(o, r, a, b) {
     if (vn < 0) { o.vx -= vn * nx; o.vz -= vn * nz; }
   }
 }
-// sheep are stopped by the fresh fence and by pens; wolves only by pens (they smash the fresh fence)
-function fenceBlock(o, r, trailToo = true) {
+// everyone is stopped by the yard walls; the gate stops the dog, wolves and sheep already home.
+// the fresh fence stops sheep only (wolves smash through it)
+function fenceBlock(o, r, trailToo = true, gate = true) {
   if (trailToo) {
     for (let i = 1; i < trail.length; i++) {
       const a = trail[i - 1], b = trail[i];
       if (Math.min(postS(a), postS(b)) >= 0.5) blockSeg(o, r, a, b);
     }
   }
-  for (const pen of pens) { const q = pen.pts; for (let i = 0; i < q.length; i++) blockSeg(o, r, q[i], q[(i + 1) % q.length]); }
+  for (const [a, b] of WALL_SEGS) blockSeg(o, r, a, b);
+  if (gate) blockSeg(o, r, GATE_SEG[0], GATE_SEG[1]);
 }
 
 function updDog(dt) {
@@ -808,6 +815,7 @@ function updDog(dt) {
   if (s > MAXS) { P.vx *= MAXS / s; P.vz *= MAXS / s; s = MAXS; }
   P.x += P.vx * dt; P.z += P.vz * dt;
   pushOut(P, 0.3, WORLD_R - 0.2);
+  fenceBlock(P, 0.34, false);
   if (s > 0.3) P.ang = angLerp(P.ang, Math.atan2(P.vx, P.vz), Math.min(1, dt * 12));
   P.step += s * dt * 3.3;
   P.bark = Math.max(0, P.bark - dt * 2.6);
@@ -850,7 +858,7 @@ function updSheep(s, dt) {
     if (!s.lost && Math.random() < dt * 0.7) baa(rnd(-0.4, 0.4), 1.25);
     return;
   }
-  if (s.kind === 'gold' && !s.joined && state === 'play') {
+  if (s.kind === 'gold' && !s.home && state === 'play') {
     s.ttl -= dt;
     if (Math.random() < dt * 8) puff(s.x + rnd(-0.3, 0.3), rnd(0.4, 1), s.z + rnd(-0.3, 0.3), 0, rnd(0.3, 0.7), 0, rnd(0.5, 0.9), C_GOLD, rnd(0.07, 0.12));
     if (s.ttl <= 0) {
@@ -867,16 +875,17 @@ function updSheep(s, dt) {
   for (const o of sheep) {
     if (o === s || o.grabbed || o.lost) continue;
     const dx = o.x - s.x, dz = o.z - s.z, d2 = dx * dx + dz * dz;
+    if (o.home !== s.home && d2 > 0.5) continue;
     if (d2 < 9) { cx += o.x; cz += o.z; cn++; ax += o.vx; az += o.vz; }
     const rr = 0.42 * (KINDS[o.kind].s + K.s) / 1.45;
     if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); sx -= dx / d * (rr - d); sz -= dz / d * (rr - d); }
   }
-  if (live) {
+  if (live && !s.home) {
     const dx = s.x - P.x, dz = s.z - P.z, d = Math.hypot(dx, dz) || 1;
     if (d < K.fear) { const k = (K.fear - d) / K.fear; tx += dx / d * K.sp * (0.55 + k); tz += dz / d * K.sp * (0.55 + k); fear = k; }
   }
   for (const w of wolves) {
-    if (w.state === 'leave') continue;
+    if (w.state === 'leave' || s.home) continue;
     const dx = s.x - w.x, dz = s.z - w.z, d = Math.hypot(dx, dz) || 1;
     if (d < 3.4) { const k = (3.4 - d) / 3.4; tx += dx / d * K.sp * (0.6 + k); tz += dz / d * K.sp * (0.6 + k); fear = Math.max(fear, k); }
   }
@@ -886,6 +895,15 @@ function updSheep(s, dt) {
     s.mt -= dt;
     if (s.mt <= 0) { s.mode = s.mode === 'graze' ? 'walk' : 'graze'; s.mt = s.mode === 'graze' ? rnd(1.5, 4.5) : rnd(1, 2.6); s.wa += rnd(-1.5, 1.5); }
     if (s.mode === 'walk') { s.wa += (Math.random() - 0.5) * dt * 2.5; tx += Math.cos(s.wa) * 0.55; tz += Math.sin(s.wa) * 0.55; }
+  }
+  // sheep that come near the open gate want to go in: it is home after all
+  if (live && !s.home) {
+    const gx = -s.x, gz = HOME.front - 1.2 - s.z, gd = Math.hypot(gx, gz);
+    if (gd < 4.2 && s.z > HOME.front - 0.6) {
+      const kk = (4.2 - gd) / 4.2 * (fear > 0.05 ? 1.6 : 1.1);
+      tx += gx / gd * K.sp * kk; tz += gz / gd * K.sp * kk;
+      if (fear <= 0.05 && s.panic <= 0) { s.mode = 'walk'; s.mt = Math.max(s.mt, 0.5); }
+    }
   }
   if (cn) {
     cx /= cn; cz /= cn; ax /= cn; az /= cn;
@@ -902,7 +920,9 @@ function updSheep(s, dt) {
   const dc = Math.hypot(s.x, s.z);
   if (dc > WORLD_R - 0.4) { s.x *= (WORLD_R - 0.4) / dc; s.z *= (WORLD_R - 0.4) / dc; s.wa = Math.atan2(-s.z, -s.x) + rnd(-0.5, 0.5); }
   pushOut(s, 0.3 * sc + 0.05);
-  fenceBlock(s, 0.3 * sc + 0.08);
+  fenceBlock(s, 0.3 * sc + 0.08, !s.home, s.home);
+  if (!s.home && state === 'play' && inHome(s.x, s.z, 0.35)) reachHome(s);
+  if (s.home && Math.hypot(s.x, s.z - (HOME.front + HOME.back) / 2) > 1.3) s.wa = Math.atan2((HOME.front + HOME.back) / 2 - s.z, -s.x); // drift toward the middle of the yard
   // pose
   const v = Math.hypot(s.vx, s.vz);
   if (v > 0.12) s.ang = angLerp(s.ang, Math.atan2(s.vx, s.vz), Math.min(1, dt * 8));
@@ -914,7 +934,7 @@ function updSheep(s, dt) {
   s.hd += (hdT - s.hd) * Math.min(1, dt * 5);
   s.head.rotation.x = s.hd;
   s.y = Math.abs(Math.sin(s.step)) * 0.07 * run * K.s;
-  if (s.hop > 0) { // happy hops after being penned
+  if (s.hop > 0) { // happy hops on getting home
     s.hop -= dt;
     s.y += Math.abs(Math.sin(s.hop * 11)) * 0.22 * sc;
     if (Math.random() < dt * 4) puff(s.x, 0.9 * sc, s.z, rnd(-0.2, 0.2), rnd(0.8, 1.3), 0, 0.9, C_HEART, 0.26, 1);
@@ -926,6 +946,12 @@ function updSheep(s, dt) {
   else s.obj.scale.set(K.s, K.s * (1 + Math.sin(s.t * 3) * 0.012), K.s);
 }
 
+// the way off the ranch from here, going round the yard instead of into it
+function outward(w) {
+  const rc = Math.hypot(w.x, w.z) || 1;
+  if (w.z < HOME.front + 2.6 && w.z > HOME.front - 0.5 && Math.abs(w.x) < WING.x) { const sx = w.x >= 0 ? 1 : -1; return [sx * 0.96, 0.28]; }
+  return [w.x / rc, w.z / rc];
+}
 function updWolf(w, dt) {
   w.t += dt; w.born = Math.min(1, w.born + dt * 1.2);
   const lvl = (day - 1) * 0.22 + elapsed * 0.01;
@@ -933,7 +959,7 @@ function updWolf(w, dt) {
   const dPx = w.x - P.x, dPz = w.z - P.z, dP = Math.hypot(dPx, dPz) || 1;
   const rc = Math.hypot(w.x, w.z) || 1;
   if (w.state === 'leave') { // off the ranch, with or without a sheep
-    tx = w.x / rc; tz = w.z / rc; spd = 4.6;
+    [tx, tz] = outward(w); spd = 4.6;
     if (rc > WORLD_R + 3) w.gone = true;
   } else if (w.state === 'flee') {
     w.st -= dt; tx = dPx / dP; tz = dPz / dP; spd = 4.4;
@@ -945,7 +971,7 @@ function updWolf(w, dt) {
     const s = w.prey;
     if (!s) w.state = 'hunt';
     else {
-      tx = w.x / rc; tz = w.z / rc; spd = 1.35 + lvl * 0.4;
+      [tx, tz] = outward(w); spd = 1.35 + lvl * 0.4;
       face = Math.atan2(-tx, -tz);
       w.dragT += dt;
       // always leaves the player a moment to give chase, even when the grab happens at the fence line
@@ -957,7 +983,7 @@ function updWolf(w, dt) {
   } else { // hunt: the nearest sheep that is not safe in a pen
     let tgt = null, bd = 1e9;
     for (const s of sheep) {
-      if (s.lost || s.grabbed || s.safe || s.born < 1) continue;
+      if (s.lost || s.grabbed || s.home || s.born < 1) continue;
       const d = Math.hypot(s.x - w.x, s.z - w.z);
       if (d < bd) { bd = d; tgt = s; }
     }
@@ -965,7 +991,7 @@ function updWolf(w, dt) {
       tx = (tgt.x - w.x) / bd; tz = (tgt.z - w.z) / bd;
       if (bd < 0.62 && w.born >= 1) {
         tgt.grabbed = w; w.prey = tgt; w.state = 'drag'; w.dragT = 0;
-        grabSnd(); buzz([40, 30, 40]);
+        grabSnd(tgt.x, tgt.z); buzz([40, 30, 40]);
         popup(tgt.x, 1.3, tgt.z, '늑대가 양을 물었어요!', 'bad');
       }
     } else { w.wa += (Math.random() - 0.5) * dt * 2; tx = Math.cos(w.wa) - w.x / rc * 0.3; tz = Math.sin(w.wa) - w.z / rc * 0.3; spd *= 0.5; }
@@ -976,6 +1002,7 @@ function updWolf(w, dt) {
   w.vx += (tx * spd - w.vx) * k; w.vz += (tz * spd - w.vz) * k;
   w.x += w.vx * dt; w.z += w.vz * dt;
   if (w.state !== 'leave') { pushOut(w, 0.35, WORLD_R - 0.3); fenceBlock(w, 0.42, false); }
+  else if (Math.hypot(w.x, w.z) < WORLD_R) fenceBlock(w, 0.42, false);
   if (w.born >= 1 && (w.state === 'hunt' || w.state === 'drag')) {
     if (dP < 0.9) { // the dog body-checks it
       if (dropPrey(w)) rescue(w);
@@ -989,7 +1016,7 @@ function updWolf(w, dt) {
       }
     }
   }
-  if (w.state === 'hunt') for (const s of sheep) if (!s.grabbed && !s.lost && Math.hypot(s.x - w.x, s.z - w.z) < 1.1) s.panic = Math.max(s.panic, 1);
+  if (w.state === 'hunt') for (const s of sheep) if (!s.grabbed && !s.lost && !s.home && Math.hypot(s.x - w.x, s.z - w.z) < 1.1) s.panic = Math.max(s.panic, 1);
   // pose
   const v = Math.hypot(w.vx, w.vz);
   const aim = face !== null ? face : v > 0.15 ? Math.atan2(w.vx, w.vz) : w.ang;
@@ -1020,32 +1047,34 @@ function update(dt) {
     const paused = tut === 1 || tut === 2; // the clock waits while the first lesson runs
     if (!paused) { timeLeft -= dt; elapsed += dt; }
     tutT += dt;
-    const want = Math.min(5, (elapsed > 3) + (elapsed > 20) + (elapsed > 40) + (day >= 2 && elapsed > 12) + (day >= 4 && elapsed > 30));
+    const want = day < 2 ? 0 : Math.min(4, (elapsed > 8) + (day >= 3 && elapsed > 28) + (day >= 5 && elapsed > 45) + (day >= 7 && elapsed > 20));
     wolfCd -= dt;
-    if (wolves.filter((w) => w.state !== 'leave').length < want && wolfCd <= 0) { spawnWolf(); wolfCd = 4; }
+    if (wolves.filter((w) => w.state !== 'leave').length < want && wolfCd <= 0) { spawnWolf(); wolfCd = 6; }
     if (goldAt.length && elapsed >= goldAt[0]) {
       goldAt.shift();
       const g = spawnSheep('gold');
       setTimeout(() => { if (state === 'play') popup(g.x, 1.4, g.z, '황금 양 등장!', 'good'); }, 150);
       sparkleSnd();
     }
-    birds();
+    ambience();
     const sk = Math.max(0, Math.min(1, 1 - timeLeft / 25)); // evening light
     sun.color.copy(SUN_DAY).lerp(SUN_EVE, sk);
     hemi.intensity = 1.9 - sk * 0.45;
-    if (timeLeft <= 0) { timeLeft = 0; endDay('sunset'); }
-    else if (flockLeft() < goal) endDay('fail');
-  }
+    const field = sheep.filter((q) => q.kind !== 'gold' && !q.lost && !q.home).length;
+    if (!field && !sheep.some((q) => q.kind === 'gold' && !q.lost && !q.home && q.born > 0)) endDay('all');
+    else if (timeLeft <= 0) { timeLeft = 0; endDay('sunset'); }
+    else if (homeCount() + field < goal) endDay('fail');
+  } else if (state === 'title') ambience();
   const s = updDog(dt);
   if (state === 'play') {
     if (tut === 1) { tutMoved += s * dt; if (tutMoved > 4) setTut(2); }
-    if (tut === 3 && tutT > 4) setTut(4);
+    if (tut === 3 && tutT > 6) setTut(0);
     if (tut === 5 && tutT > 8) setTut(0);
     const ax = P.x - Math.sin(P.ang) * 0.5, az = P.z - Math.cos(P.ang) * 0.5;
     const last = trail[trail.length - 1];
     if (s > 0.6 && (!last || Math.hypot(ax - last.x, az - last.z) > POST_GAP)) {
       trail.push({ x: ax, z: az, t: now, r: rnd(-0.12, 0.12), yaw: rnd(0, TAU) });
-      if (++postCount % 2 === 0) knock();
+      if (++postCount % 3 === 0) knock();
       puff(ax, 0.05, az, rnd(-0.3, 0.3), 0.3, rnd(-0.3, 0.3), 0.5, C_DUST, 0.22, 0, 1.2);
       checkLoop();
     }
@@ -1053,19 +1082,17 @@ function update(dt) {
   while (trail.length && now - trail[0].t > FENCE_LIFE) trail.shift();
   if (trail.length > 200) trail.splice(0, trail.length - 200);
   ghosts = ghosts.filter((g) => now - g.t0 < g.hold + g.dur);
-  pens = pens.filter((p) => p.until > now);
 
-  for (const q of sheep) q.safe = !q.lost && !q.grabbed && pens.some((p) => pip(q.x, q.z, p.pts));
   for (const q of sheep) updSheep(q, dt);
   for (const w of wolves) updWolf(w, dt);
   wolves = wolves.filter((w) => { if (w.gone) { if (w.prey) w.prey.gone = true; scene.remove(w.obj); return false; } return true; });
   sheep = sheep.filter((q) => { if (q.gone) { scene.remove(q.obj); return false; } return true; });
-  // tutorial pointer above the nearest sheep
-  arrow.visible = tut === 2;
+  // a bobbing marker over the gate shows where home is
+  arrow.visible = state === 'play';
   if (arrow.visible) {
-    let tg = null, bd = 1e9;
-    for (const q of sheep) { if (q.lost) continue; const d = Math.hypot(q.x - P.x, q.z - P.z); if (d < bd) { bd = d; tg = q; } }
-    if (tg) { arrow.position.set(tg.x, 2.2 + Math.sin(now * 5) * 0.2, tg.z); arrow.rotation.y += dt * 2; } else arrow.visible = false;
+    const big = tut === 2 ? 1.5 : 1;
+    arrow.position.set(0, 2.4 + Math.sin(now * 4) * 0.25, HOME.front - 0.2);
+    arrow.scale.setScalar(big); arrow.rotation.y += dt * 2;
   }
 
   for (const f of flashes) { f.t += dt; f.mesh.material.opacity = Math.max(0, 1 - f.t / 0.9) * f.a; }
@@ -1188,15 +1215,17 @@ function writeBuffers() {
 /* ------------------------------------------------------------ HUD + flow */
 const ring = $('ring'), barkBtn = $('bark'), joy = $('joy'), knob = $('knob');
 let day = 1, goal = goalFor(1), wolfCd = 0, goldAt = [], bestDay = 0, nextAction = null;
-let stats = { rescued: 0, expelled: 0, lost: 0 };
-let tut = 0, tutT = 0, tutMoved = 0, tutDone = false;
-try { tutDone = localStorage.getItem('sheep-fence-tut') === '1'; bestDay = +localStorage.getItem('sheep-fence-day') || 0; } catch (e) { /* storage unavailable */ }
-const flockLeft = () => sheep.filter((s) => s.kind !== 'gold' && !s.lost).length;
+let stats = { rescued: 0, expelled: 0, lost: 0, home: 0 };
+let tut = 0, tutT = 0, tutMoved = 0, tutDone = false, wolfTip = false;
+const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } };
+try { tutDone = localStorage.getItem('sheep-fence-tut') === '1'; wolfTip = localStorage.getItem('sheep-fence-wolftip') === '1'; bestDay = +localStorage.getItem('sheep-fence-day') || 0; } catch (e) { /* storage unavailable */ }
+const homeCount = () => sheep.filter((s) => s.kind !== 'gold' && s.home).length;
+const flockTotal = () => sheep.filter((s) => s.kind !== 'gold').length;
 const buzz = (p) => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* not supported */ } };
 const TUT_TEXT = {
   1: '조이스틱을 밀어서 개를 움직여 보세요',
-  2: '화살표가 가리키는 양 무리를 한 바퀴 빙 둘러 울타리로 감싸요',
-  3: '잘했어요! 울타리 안의 양은 늑대가 건드리지 못해요. 우리는 7초 뒤에 사라져요',
+  2: '양 뒤쪽으로 돌아가서 화살표가 있는 집 쪽으로 몰아 보세요. 양은 개를 피해 반대쪽으로 걸어가요',
+  3: '잘했어요! 달린 자리에 솟는 울타리는 잠깐 벽이 돼요. 양이 옆으로 새는 길을 막아 보세요',
   5: '늑대가 양을 물어 가요! 몸으로 부딪히거나 멍! 해서 쫓아내요',
 };
 function setTut(n) {
@@ -1205,19 +1234,20 @@ function setTut(n) {
   $('tut').hidden = !t;
   if (t) { $('tutText').textContent = t; $('tutNote').hidden = !(n === 1 || n === 2); }
   barkBtn.classList.toggle('hint', n === 5);
-  if (n === 0 && !tutDone) { tutDone = true; try { localStorage.setItem('sheep-fence-tut', '1'); } catch (e) { /* storage unavailable */ } }
+  if (n === 0 && !tutDone) { tutDone = true; store('sheep-fence-tut', '1'); }
 }
 $('tutSkip').addEventListener('click', () => setTut(0));
 function hud() {
   $('score').textContent = score;
   $('time').textContent = Math.ceil(timeLeft);
   ring.style.strokeDashoffset = String(100 - Math.min(1, timeLeft / GAME_TIME) * 100);
-  const left = flockLeft();
+  const home = homeCount();
   $('dayLbl').textContent = day + '일차';
-  $('flockLbl').textContent = left;
+  $('flockLbl').textContent = home;
+  $('totalLbl').textContent = flockTotal();
   $('goalLbl').textContent = goal;
   $('hud').classList.toggle('low', timeLeft < 10 && state === 'play');
-  $('hud').classList.toggle('danger', state === 'play' && left <= goal + 1);
+  $('hud').classList.toggle('danger', state === 'play' && timeLeft < 20 && home < goal);
   barkBtn.style.setProperty('--cd', (P.cd / BARK_CD).toFixed(3));
 }
 function showBestLine() { $('bestLine').textContent = best > 0 ? `최고 점수 ${best}점 · 최고 기록 ${bestDay}일차` : ''; }
@@ -1227,16 +1257,15 @@ function clearWorld() {
   for (const w of wolves) scene.remove(w.obj);
   for (const f of flashes) scene.remove(f.mesh);
   for (const r of rings) scene.remove(r.m);
-  sheep = []; wolves = []; trail = []; ghosts = []; debris = []; flashes = []; rings = []; spList = []; pens = [];
+  sheep = []; wolves = []; trail = []; ghosts = []; debris = []; flashes = []; rings = []; spList = [];
 }
 function initAudio() {
   try {
     if (!AC) {
       AC = new (window.AudioContext || window.webkitAudioContext)();
       master = AC.createGain(); master.gain.value = 0.9; master.connect(AC.destination);
-      noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
-      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
+    decodeSfx();
     if (AC.state === 'suspended') AC.resume();
   } catch (e) { AC = null; }
 }
@@ -1244,42 +1273,41 @@ function beginDay(fresh) {
   initAudio();
   if (fresh) { day = 1; score = 0; }
   clearWorld();
-  Object.assign(P, { x: 0, z: 2, vx: 0, vz: 0, ang: Math.PI, cd: 0, bark: 0 });
-  populate();
-  timeLeft = GAME_TIME; elapsed = 0; goal = goalFor(day); wolfCd = 0;
-  stats = { rescued: 0, expelled: 0, lost: 0 };
-  goldAt = day >= 3 ? [rnd(12, 26), rnd(34, 48)] : [rnd(16, 38)];
+  Object.assign(P, { x: 0, z: -5.6, vx: 0, vz: 0, ang: 0, cd: 0, bark: 0 });
+  populate(flockFor(day));
+  timeLeft = GAME_TIME; elapsed = 0; goal = goalFor(day); wolfCd = 0; homeChain = 0;
+  stats = { rescued: 0, expelled: 0, lost: 0, home: 0 };
+  goldAt = day >= 2 ? [rnd(15, 35)] : [];
   sun.color.copy(SUN_DAY); hemi.intensity = 1.9;
   state = 'play';
   $('start').hidden = true; $('over').hidden = true; $('hud').hidden = false;
   joy.hidden = false; barkBtn.hidden = false;
   tutMoved = 0;
   setTut(!tutDone && day === 1 ? 1 : 0);
-  setTimeout(() => { if (state === 'play') popup(P.x, 2.2, P.z, `${day}일차 · ${goal}마리 지키기`, 'day'); }, 300);
+  setTimeout(() => { if (state === 'play') popup(P.x, 2.2, P.z, `${day}일차 · ${goal}마리 집으로`, 'day'); }, 300);
+  sfx('gate', { vol: 0.5 });
 }
-const TIPS = ['늑대는 무리에서 떨어진 양을 노려요. 양을 한데 모아 두세요.', '양을 문 늑대는 뒷걸음질로 끌고 가요. 따라가서 부딪히면 구출돼요.',
-  '울타리 우리는 7초 동안 늑대를 막아 줘요. 늑대가 많아지면 큰 원으로 감싸 주세요.', '늑대를 울타리로 감싸면 목장 밖으로 쫓겨나요.',
-  '멍!은 1.8초마다 쓸 수 있어요. 늑대가 몰려올 때 아껴 두세요.', '황금 양은 18초 뒤에 떠나요. 보이면 바로 감싸 주세요.'];
+const TIPS = ['양은 개를 피해 반대쪽으로 걸어가요. 양 뒤로 크게 돌아가서 밀어 주세요.', '너무 빨리 다가가면 양이 흩어져요. 천천히 따라가면 무리째 움직여요.',
+  '울타리를 문 옆에 그어 두면 양이 옆으로 새지 않아요.', '멍!은 가까운 양을 한꺼번에 밀어내요. 문 앞에서 쓰면 좋아요.',
+  '양이 잇따라 들어가면 연속 점수가 붙어요.', '늑대가 양을 물면 따라가서 부딪히거나 멍! 하세요. 울타리로 감싸면 쫓겨나요.'];
 function endDay(reason) {
   if (state !== 'play') return;
   state = 'over'; trail = []; releaseJoy();
   if (tut) setTut(0);
   arrow.visible = false;
   joy.hidden = true; barkBtn.hidden = true;
-  const alive = sheep.filter((s) => !s.lost && !s.grabbed);
-  const kept = alive.filter((s) => s.kind !== 'gold').length;
-  const ok = reason === 'sunset' && kept >= goal;
-  let surv = 0;
-  if (ok) { surv = alive.reduce((a, s) => a + KINDS[s.kind].pts, 0); score += surv; }
+  const home = homeCount(), total = flockTotal();
+  const ok = reason === 'all' || (reason === 'sunset' && home >= goal);
+  let bonus = 0;
+  if (reason === 'all') { bonus = Math.ceil(timeLeft) * 5; score += bonus; }
   const nb = score > best;
-  if (nb) { best = score; try { localStorage.setItem('sheep-fence-best', best); } catch (e) { /* storage unavailable */ } }
-  if (ok && day > bestDay) { bestDay = day; try { localStorage.setItem('sheep-fence-day', bestDay); } catch (e) { /* storage unavailable */ } }
-  $('overTitle').textContent = ok ? `${day}일차 무사히 지켰어요!` : '양을 지키지 못했어요';
+  if (nb) { best = score; store('sheep-fence-best', best); }
+  if (ok && day > bestDay) { bestDay = day; store('sheep-fence-day', bestDay); }
+  $('overTitle').textContent = reason === 'all' ? `${day}일차 모두 집으로!` : ok ? `${day}일차 무사히 끝!` : '양들이 집에 못 갔어요';
   $('fs').textContent = score;
-  $('overLine').textContent = ok
-    ? `지킨 양 ${kept}마리 +${surv}점 · 구출 ${stats.rescued}번 · 늑대 퇴치 ${stats.expelled}번`
-    : `남은 양 ${kept}마리 · 목표 ${goal}마리 · ${day}일차에서 멈췄어요`;
-  $('fb').textContent = ok ? `${day + 1}일차 목표는 ${goalFor(day + 1)}마리예요. 늑대가 더 빨라져요.`
+  $('overLine').textContent = (ok ? `집에 온 양 ${home} / ${total}마리` : `집에 온 양 ${home}마리 · 목표 ${goal}마리`)
+    + (bonus ? ` · 남은 시간 +${bonus}점` : '') + (stats.rescued ? ` · 구출 ${stats.rescued}번` : '') + (stats.lost ? ` · 잃은 양 ${stats.lost}마리` : '');
+  $('fb').textContent = ok ? `${day + 1}일차에는 양 ${flockFor(day + 1)}마리, 목표 ${goalFor(day + 1)}마리예요.${day + 1 >= 2 ? ' 늑대를 조심하세요.' : ''}`
     : nb && score > 0 ? '새 최고 점수예요!' : `최고 점수 ${best}점 · 최고 기록 ${bestDay}일차`;
   $('again').textContent = ok ? '다음 날' : '처음부터';
   nextAction = ok ? () => { day++; beginDay(false); } : () => beginDay(true);
@@ -1287,8 +1315,11 @@ function endDay(reason) {
   $('over').hidden = false;
   showBestLine();
   setTimeout(() => $('again').focus(), 60);
-  if (ok) { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.7, 'triangle', 0.06, i * 0.13)); buzz([30, 40, 30, 40, 80]); }
-  else { [392, 330, 262].forEach((f, i) => tone(f, 0.6, 'triangle', 0.06, i * 0.2)); buzz(200); }
+  if (ok) {
+    sfx('farmbell', { vol: 0.6 }); sfx('gate', { vol: 0.5, delay: 1.3 });
+    for (let k = 0; k < 3; k++) baa(rnd(-0.6, 0.6), k === 1 ? 1.3 : 1, 0.4 + k * 0.35, 0.4);
+    buzz([30, 40, 30, 40, 80]);
+  } else { sfx('howl1', { vol: 0.6 }); buzz(200); }
 }
 $('go').addEventListener('click', () => beginDay(true));
 $('again').addEventListener('click', () => { if (nextAction) nextAction(); });
@@ -1369,5 +1400,5 @@ $('loading').hidden = true;
 $('start').hidden = false;
 requestAnimationFrame(frame);
 window.__dbg = (d) => { dbgDist = d; };
-window.__game = { update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; }, get day() { return day; }, get pens() { return pens; }, get stats() { return stats; }, get tut() { return tut; }, get goal() { return goal; }, beginDay, endDay, closeLoop, spawnSheep, setView, get view() { return view; },
+window.__game = { update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; }, get day() { return day; }, set day(v) { day = v; }, get stats() { return stats; }, get sfxLoaded() { return Object.keys(SFX).length; }, reachHome, HOME, get tut() { return tut; }, get goal() { return goal; }, beginDay, endDay, closeLoop, spawnSheep, setView, get view() { return view; },
   get sheep() { return sheep; }, get wolves() { return wolves; }, P, camera, W: () => W, H: () => H };
