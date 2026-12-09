@@ -474,3 +474,30 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
   .splash .liquid { animation: none; height: var(--h); }
   .splash-title, .splash-sub { animation: none; opacity: 1; }
 }
+
+/* ---------- 저울로 넣기 ---------- */
+.scale-btn { display: inline-flex; align-items: center; margin-left: 8px; padding: 3px 11px; border: 0; border-radius: 99px; font: inherit; font-size: 13px; font-weight: 700; color: #0b0b10; background: #CCFF00; vertical-align: 1px; cursor: pointer; }
+.scale-body { overflow-y: auto; }
+.scale-hint { margin: 0; font-size: 13.5px; color: #cfc8de; }
+.scale-hint b { color: #fff; }
+.scale-now { flex: none; padding: 16px 14px 14px; border-radius: 20px; border: 1px solid rgba(204, 255, 0, .45); background: rgba(204, 255, 0, .07); text-align: center; }
+.scale-now .who { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; font-weight: 700; }
+.scale-now .who b { color: #fff; }
+.scale-now .dot { width: 14px; height: 14px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; }
+.scale-now .until { margin-top: 6px; font-size: 13px; color: #cfc8de; }
+.scale-now .big { font-size: 64px; line-height: 1.05; font-weight: 800; color: #CCFF00; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+.scale-now .big small { margin-left: 2px; font-size: 26px; }
+.scale-now .add { font-size: 14px; color: #e6dcff; font-variant-numeric: tabular-nums; }
+.sheet .scale-now .next { margin-top: 12px; width: 100%; min-height: 52px; border: 0; border-radius: 16px; font-size: 17px; font-weight: 800; color: #0b0b10; background: #CCFF00; }
+.scale-now.done .big { font-size: 40px; }
+.scale-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.sheet .scale-list button { width: 100%; display: grid; grid-template-columns: 22px 12px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 10px 12px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .04); color: #ece6fa; font: inherit; font-size: 14px; text-align: left; font-variant-numeric: tabular-nums; }
+.scale-list .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: rgba(255, 255, 255, .1); }
+.scale-list .dot { width: 12px; height: 12px; border-radius: 50%; background: currentColor; }
+.scale-list .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scale-list .plus { font-size: 13px; color: #a9a2b8; }
+.scale-list .at { min-width: 74px; text-align: right; font-weight: 800; }
+.sheet .scale-list .cur { background: rgba(204, 255, 0, .1); outline: 1px solid rgba(204, 255, 0, .5); }
+.scale-list .cur .at { color: #CCFF00; }
+.scale-list .ok { opacity: .45; }
+.scale-list .ok .n { background: #CCFF00; color: #0b0b10; }

@@ -112,6 +112,19 @@
     </div>
   </dialog>
 
+  <!-- 저울로 넣기: 볼을 저울에 올리고 0으로 맞춘 뒤, 차례로 넣으며 저울에 뜰 숫자만 본다 -->
+  <dialog class="sheet" id="scaleSheet" aria-labelledby="scaleTitle">
+    <div class="sheet-body scale-body">
+      <div class="sheet-head">
+        <h2 id="scaleTitle">저울로 넣기</h2>
+        <button class="glass" id="closeScaleBtn">닫기</button>
+      </div>
+      <p class="scale-hint">볼을 저울에 올리고 <b>0</b>으로 맞춘 뒤, 위에서부터 차례로 넣으세요.</p>
+      <div class="scale-now" id="scaleNow" aria-live="polite"></div>
+      <ol class="scale-list" id="scaleList"></ol>
+    </div>
+  </dialog>
+
   <script src="app.js"></script>
 </body>
 </html>

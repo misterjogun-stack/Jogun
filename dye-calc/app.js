@@ -347,7 +347,8 @@
         `${esc(devName())} 1:${state.dev} → <b>${fmt(result.devGrams)}g</b>` +
         (state.mix
           ? ` · ${esc(mixName())} ${state.mix}% → <b>${fmt(result.mixGrams)}g</b><br>전체 <b>${fmt(result.bowl)}g</b>`
-          : ` · 전체 <b>${fmt(result.bowl)}g</b>`)
+          : ` · 전체 <b>${fmt(result.bowl)}g</b>`) +
+        '<button class="scale-btn" id="scaleBtn">저울로 넣기</button>'
       : '아래 계산기로 총량(g)을 넣어 주세요';
     $('#screen').innerHTML = sevenSegment(startFresh ? fmt(state.total) : (typed || '0'), 6);
   }
@@ -407,6 +408,47 @@
     sound.play('tube');
     render();
   }
+
+  // ---------- 저울로 넣기 ----------
+  // 볼을 저울에 올리고 0으로 맞춘 뒤 차례로 넣을 때, 칸마다 저울에 떠야 할 숫자(지금까지 넣은 양의 합)를 보여 준다.
+  // 순서는 시험관이 놓인 순서(약 → 첨가제 → 산화제)를 따른다.
+  const scaleSheet = $('#scaleSheet');
+  let step = 0;
+
+  function scaleSteps() {
+    let sum = 0;
+    return columns(calculate())
+      .filter((c) => c.key !== 'add' && c.grams > 0)
+      .map((c) => { sum += c.grams; return { name: c.name, color: c.color, add: c.grams, at: sum }; });
+  }
+
+  function renderScale() {
+    const steps = scaleSteps();
+    const cur = steps[step];
+    const now = $('#scaleNow');
+    now.classList.toggle('done', !cur);
+    now.innerHTML = cur
+      ? `<div class="who" style="color:${cur.color}"><span class="dot"></span><b>${step + 1}. ${esc(cur.name)} 넣기</b></div>` +
+        '<div class="until">저울이 이 숫자가 될 때까지</div>' +
+        `<div class="big">${fmt(cur.at)}<small>g</small></div>` +
+        `<div class="add">이번에 넣는 양 +${fmt(cur.add)}g</div>` +
+        `<button class="next" data-next>${step + 1 < steps.length ? '다 넣었어요 → 다음' : '다 넣었어요'}</button>`
+      : `<div class="big">다 넣었어요</div><div class="add">볼 전체 ${fmt(steps.length ? steps[steps.length - 1].at : 0)}g</div>`;
+    $('#scaleList').innerHTML = steps.map((s, i) =>
+      `<li><button class="${i < step ? 'ok' : i === step ? 'cur' : ''}" data-step="${i}" aria-label="${i + 1}번째 ${esc(s.name)}, 저울 ${fmt(s.at)}g">` +
+      `<span class="n">${i < step ? '✓' : i + 1}</span><span class="dot" style="color:${s.color}"></span>` +
+      `<span class="name">${esc(s.name)}</span><span class="plus">+${fmt(s.add)}g</span><span class="at">저울 ${fmt(s.at)}g</span></button></li>`
+    ).join('');
+  }
+
+  function openScale() {
+    step = 0;
+    renderScale();
+    scaleSheet.showModal();
+    sound.play('tube');
+  }
+
+  scaleSheet.addEventListener('click', (e) => { if (e.target === scaleSheet) scaleSheet.close(); });
 
   // ---------- 레시피 ----------
   // 지금 배합(총량, 배수, 이름, 첨가제, 산화제)을 이름 붙여 이 기기에 저장한다. 같은 이름이면 덮어쓴다.
@@ -858,6 +900,8 @@
     if (d.load) return useRecipe(d.load);
     if (d.color) return pickColor(cleanColor(d.color));
     if (d.del) return deleteRecipe(d.del);
+    if ('next' in d) { step++; sound.play('tube'); return renderScale(); }
+    if (d.step) { step = Number(d.step); return renderScale(); }
 
     if (d.tube !== undefined) {
       selected = d.tube === 'dev' || d.tube === 'mix' ? d.tube : Number(d.tube);
@@ -918,6 +962,12 @@
         break;
       case 'closeSheetBtn':
         sheet.close();
+        break;
+      case 'scaleBtn':
+        openScale();
+        break;
+      case 'closeScaleBtn':
+        scaleSheet.close();
         break;
       case 'titleBtn':
         startEditing('title');
