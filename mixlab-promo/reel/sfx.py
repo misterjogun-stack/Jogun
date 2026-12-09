@@ -2,7 +2,7 @@
 import numpy as np, wave
 
 SR = 48000
-DUR = 15.0
+DUR = 16.3
 rng = np.random.default_rng(7)
 track = np.zeros(int(SR * DUR))
 

@@ -10,12 +10,12 @@ fs.writeFileSync('scene.built.html', fs.readFileSync('scene.html', 'utf8').repla
   await p.evaluate(() => document.fonts.ready);
   await p.waitForTimeout(500);
   const shot = async (t, path) => { await p.evaluate((t) => window.seek(t), t); await p.screenshot({ path }); };
-  if (mode === 'check') {
+  if (mode === 'range') { for (let f = +process.argv[3]; f <= +process.argv[4]; f++) await shot(f / 30, `frames/f${String(f).padStart(5, '0')}.png`); } else if (mode === 'check') {
     fs.mkdirSync('check', { recursive: true });
-    for (const t of [1.2, 2.4, 2.9, 3.7, 5.1, 6.3, 8.1, 10.6, 12.6, 13.6, 14.95]) await shot(t, `check/t${t.toFixed(2)}.png`);
+    for (const t of [7.0, 15.5, 16.25]) await shot(t, `check/t${t.toFixed(2)}.png`);
   } else {
     fs.mkdirSync('frames', { recursive: true });
-    const N = 15 * 30;
+    const N = Math.round(16.3 * 30);
     for (let f = 0; f < N; f++) await shot(f / 30, `frames/f${String(f).padStart(5, '0')}.png`);
   }
   await b.close();

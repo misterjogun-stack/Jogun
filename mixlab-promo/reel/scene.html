@@ -55,7 +55,7 @@
 <script>
 // seek(t): 시각 t(초)만 받아 화면을 그린다. 같은 t면 늘 같은 화면.
 const REC = __REC__;
-window.DUR = 15;
+window.DUR = 16.3; // 마지막 문장(프로필 링크에서 바로 써보세요)이 끝날 때까지
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -83,8 +83,8 @@ function typed(el, html, t, a) {
 // 자막 (시작, 끝, 글)
 const CAPS = [
   [3.15, 5.0, '총량 <b>90g</b> 넣고'],
-  [5.25, 7.15, '몇 <b>배</b>인지 톡'],
-  [7.25, 9.4, '첨가제 <b>%</b>도 톡'],
+  [5.25, 6.75, '몇 <b>배</b>인지 톡'],
+  [6.8, 9.4, '첨가제 <b>%</b>도 톡'],
   [9.6, 12.3, '섞을 양이 <b>한눈에</b>'],
 ];
 
@@ -160,9 +160,9 @@ window.seek = function (t) {
     $('cap').style.opacity = 1 - k;
   } else $('cap').innerHTML = '';
 
-  // ---- 마무리 (12.7 ~ 15초). 마지막 0.5초는 빈 화면으로 돌아가 처음과 이어진다.
+  // ---- 마무리 (12.7 ~ 16.3초). 마지막 0.5초는 빈 화면으로 돌아가 처음과 이어진다.
   const oin = out(span(t, 12.75, 13.25));
-  const oend = span(t, 14.45, 14.95);
+  const oend = span(t, 15.8, 16.3);
   $('outro').style.opacity = oin * (1 - oend);
   $('outro').style.transform = `translateY(${(1 - oin) * 60}px)`;
   const rk = $('rack');
