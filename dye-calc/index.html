@@ -88,13 +88,17 @@
   </main>
 
   <!-- 레시피: 지금 배합을 이름 붙여 저장하고, 눌러서 불러온다 -->
-  <dialog class="sheet" id="recipeSheet" aria-labelledby="recipeTitle">
+  <dialog class="sheet" id="recipeSheet" aria-label="레시피와 손님 기록">
     <div class="sheet-body">
       <div class="sheet-head">
-        <h2 id="recipeTitle">레시피</h2>
+        <div class="tabs" role="tablist">
+          <button role="tab" id="tabRecipe" aria-controls="paneRecipe" aria-selected="true">레시피</button>
+          <button role="tab" id="tabClient" aria-controls="paneClient" aria-selected="false">손님 기록</button>
+        </div>
         <button class="glass" id="shareImgBtn">이미지로 저장</button>
         <button class="glass" id="closeSheetBtn">닫기</button>
       </div>
+      <div class="pane" id="paneRecipe" role="tabpanel" aria-labelledby="tabRecipe">
       <!-- 글로 넣기: 키보드의 마이크로 말해도 된다 -->
       <p class="sheet-label">글로 넣기 <small>예) 총 90g 브라운1 그레이1 틴트10% 산화제1</small></p>
       <form class="recipe-save" data-text-form>
@@ -109,6 +113,21 @@
       <p class="recipe-now" id="recipeNow"></p>
       <p class="recipe-msg" id="recipeMsg" aria-live="polite"></p>
       <ul class="recipe-list" id="recipeList"></ul>
+      </div>
+
+      <!-- 손님 기록: 지금 배합을 손님 이름과 날짜, 메모로 남기고 이름으로 찾아 불러온다. 이 기기에만 저장된다. -->
+      <div class="pane" id="paneClient" role="tabpanel" aria-labelledby="tabClient" hidden>
+        <p class="sheet-label">지금 배합 기록하기 <small>이 기기에만 저장돼요</small></p>
+        <form class="recipe-save client-save" data-client-form>
+          <input id="clientName" maxlength="12" placeholder="손님 이름 (예: 김민지)" aria-label="손님 이름" autocomplete="off" enterkeyhint="next">
+          <input id="clientMemo" maxlength="40" placeholder="메모 (예: 뿌리 2cm, 밝게 나옴)" aria-label="메모" autocomplete="off" enterkeyhint="done">
+          <button class="save">기록</button>
+        </form>
+        <p class="recipe-now" id="clientNow"></p>
+        <div class="recipe-save"><input id="clientSearch" type="search" placeholder="이름으로 찾기" aria-label="손님 이름으로 찾기" autocomplete="off" enterkeyhint="search"></div>
+        <p class="recipe-msg" id="clientMsg" aria-live="polite"></p>
+        <ul class="recipe-list" id="clientList"></ul>
+      </div>
     </div>
   </dialog>
 

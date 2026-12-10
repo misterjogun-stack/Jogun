@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@500;700&family=Noto+Serif+KR:wght@700&display=block">
+<style>
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#0b0b10}
+.c{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:"IBM Plex Sans KR",sans-serif;color:#fff;
+ background:radial-gradient(70% 40% at 50% 62%,rgba(155,107,255,.30),transparent 70%),radial-gradient(60% 30% at 50% 100%,rgba(204,255,0,.07),transparent 70%),#0b0b10}
+.abs{position:absolute}
+.kicker{left:0;right:0;top:300px;text-align:center;font-size:44px;font-weight:500;color:#c9b6ff;letter-spacing:-.01em}
+.title{left:0;right:0;top:370px;text-align:center;font-size:118px;font-weight:700;line-height:1.18;letter-spacing:-.03em}
+.title b{color:#CCFF00}
+.phone{left:50%;transform:translateX(-50%);overflow:hidden;border:12px solid #1d1c24;box-shadow:0 0 0 2px #3a3846,0 40px 120px rgba(0,0,0,.7),0 0 90px rgba(155,107,255,.3);background:#000}
+.phone img{position:absolute;left:0;top:0;transform-origin:0 0}
+.brand{left:0;right:0;top:1700px;text-align:center}
+.brand .logo{font:700 64px/1 "Noto Serif KR",serif;background:linear-gradient(180deg,#fff,#c9c6d3);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand .sub{margin-top:14px;font-size:34px;color:#a9a2b8}
+.grid{display:none;left:0;right:0;top:240px;height:1440px;outline:3px dashed rgba(255,0,0,.7)}
+body.guide .grid{display:block}
+</style></head>
+<body><div class="c" id="c"></div>
+<script>
+const V = new URLSearchParams(location.search).get('v');
+const c = document.getElementById('c');
+if (V === '15') {
+  c.innerHTML = `
+  <div class="abs kicker">원장이 쓰려고 직접 만든 계산기</div>
+  <div class="abs title">염색약 비율,<br><b>톡톡</b> 누르면 끝</div>
+  <div class="abs phone" style="top:720px;width:430px;height:931px;border-radius:60px"><img src="app15.png" style="width:430px;height:931px"></div>
+  <div class="abs brand"><div class="logo">MixLab</div><div class="sub">염색약 비율 계산기</div></div>
+  <div class="abs grid"></div>`;
+} else {
+  // 저울 시트 부분만 크게 (앱 화면 y 300~844)
+  const w = 760, s = w / 390, top = 300;
+  c.innerHTML = `
+  <div class="abs kicker">약 넣을 때마다 저울 0 맞추세요?</div>
+  <div class="abs title">저울 <b>0</b>은<br>한 번만</div>
+  <div class="abs phone" style="top:680px;width:${w}px;height:${Math.round(544 * s)}px;border-radius:44px"><img src="appscale.png" style="width:${w}px;height:${Math.round(844 * s)}px;top:${-top * s}px"></div>
+  <div class="abs brand" style="top:1760px"><div class="logo">MixLab</div><div class="sub">저울로 넣기</div></div>
+  <div class="abs grid"></div>`;
+}
+</script></body></html>

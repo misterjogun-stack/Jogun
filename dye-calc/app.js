@@ -33,6 +33,8 @@
   const RECIPE_KEY = 'mixlab_recipes';
   const MAX_RECIPES = 50;
   const MAX_RECIPE_NAME = 16;
+  const CLIENT_KEY = 'mixlab_clients';
+  const MAX_CLIENTS = 300;
   const FEEDBACK_URL = 'https://ig.me/m/soowan_jg'; // 인스타그램 DM 창이 바로 열린다
 
   const $ = (sel) => document.querySelector(sel);
@@ -599,7 +601,8 @@
 
   function openSheet() {
     armed = null;
-    renderSheet();
+    armedClient = null;
+    showTab(tab);
     prepareCard(); // 누르자마자 공유창을 띄울 수 있게 미리 만들어 둔다
     sheet.showModal();
     sound.play('tube');
@@ -649,6 +652,115 @@
     sound.play('remove');
     renderSheet(r ? `"${r.name}" 지웠어요.` : '');
   }
+
+  // ---------- 손님 기록 ----------
+  // 지금 배합을 손님 이름, 날짜, 메모와 함께 이 기기에 남긴다. 이름으로 찾아서 눌러 불러온다.
+  let clients = loadClients();
+  let armedClient = null;
+  let tab = 'recipe';
+
+  function loadClients() {
+    try {
+      const list = JSON.parse(localStorage.getItem(CLIENT_KEY) || '[]');
+      if (!Array.isArray(list)) return [];
+      return list.filter(isMix).slice(0, MAX_CLIENTS).map((r, i) => ({
+        id: String(r.id || `c${i}`),
+        client: cleanName(r.client, 12) || '이름 없음',
+        memo: String(r.memo || '').replace(/\s+/g, ' ').trim().slice(0, 40),
+        date: /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : '',
+        ...cleanMix(r),
+      }));
+    } catch {
+      return [];
+    }
+  }
+
+  function storeClients() {
+    try { localStorage.setItem(CLIENT_KEY, JSON.stringify(clients)); return true; } catch { return false; }
+  }
+
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const showDate = (d) => (d ? d.replace(/-/g, '.') : '');
+  const sameName = (a, b) => a.replace(/\s/g, '') === b.replace(/\s/g, '');
+
+  function renderClients(message = '') {
+    $('#clientNow').innerHTML = `<b>지금 배합</b> ${describe(state)}`;
+    // 찾기 칸이 비어 있으면, 이름 칸에 쓰는 중인 이름으로 지난 기록을 보여 준다
+    const q = ($('#clientSearch').value || $('#clientName').value).replace(/\s/g, '');
+    const list = q ? clients.filter((r) => r.client.replace(/\s/g, '').includes(q)) : clients;
+    $('#clientMsg').textContent = message || (q && clients.length ? `"${q}" 기록 ${list.length}개` : '');
+    $('#clientList').innerHTML = list.length
+      ? list.map((r) => {
+        const sure = armedClient === r.id;
+        return `<li><button class="recipe-load" data-cload="${esc(r.id)}" aria-label="${esc(r.client)} ${showDate(r.date)} 배합 불러오기">` +
+          `<b><span class="dots">${dots(r)}</span>${esc(r.client)}<small>${showDate(r.date)}</small></b><span>${describe(r)}</span>` +
+          (r.memo ? `<span class="memo">${esc(r.memo)}</span>` : '') + '</button>' +
+          `<button class="glass recipe-del${sure ? ' armed' : ''}" data-cdel="${esc(r.id)}" aria-label="${esc(r.client)} ${showDate(r.date)} ${sure ? '정말 지우기' : '지우기'}">${sure ? '정말<br>지우기' : '지우기'}</button></li>`;
+      }).join('')
+      : `<li class="empty">${q ? '이 이름으로 남긴 기록이 없어요.' : '아직 남긴 기록이 없어요.<br>배합을 맞춘 뒤 손님 이름을 넣고 기록해 보세요.'}</li>`;
+  }
+
+  function showTab(name) {
+    tab = name;
+    $('#tabRecipe').setAttribute('aria-selected', String(name === 'recipe'));
+    $('#tabClient').setAttribute('aria-selected', String(name === 'client'));
+    $('#paneRecipe').hidden = name !== 'recipe';
+    $('#paneClient').hidden = name !== 'client';
+    if (name === 'client') renderClients(); else renderSheet();
+  }
+
+  function saveClient() {
+    const nameInput = $('#clientName');
+    const memoInput = $('#clientMemo');
+    const client = cleanName(nameInput.value, 12);
+    if (!client) { nameInput.focus(); return renderClients('손님 이름을 넣어 주세요.'); }
+    const memo = memoInput.value.replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (clients.length >= MAX_CLIENTS) clients.pop(); // 가장 오래된 기록부터 지운다
+    clients.unshift({ id: `c${Date.now()}`, client, memo, date: today(), ...cleanMix(state) });
+    armedClient = null;
+    if (!storeClients()) { clients.shift(); return renderClients('이 기기에 저장하지 못했어요. 사파리 개인정보 보호 모드인지 확인해 주세요.'); }
+    const count = clients.filter((r) => sameName(r.client, client)).length;
+    memoInput.value = '';
+    memoInput.blur();
+    nameInput.blur();
+    $('#clientSearch').value = '';
+    sound.play('save');
+    renderClients(`${client} 님 기록 남겼어요.${count > 1 ? ` (지금까지 ${count}번)` : ''}`);
+  }
+
+  function useClient(id) {
+    const r = clients.find((x) => x.id === id);
+    if (!r) return;
+    const { id: _id, client: _c, memo: _m, date: _d, ...mix } = r;
+    state = { ...state, ...mix, total: mix.total > 0 ? mix.total : state.total };
+    selected = 0;
+    typed = '';
+    startFresh = true;
+    sheet.close();
+    sound.play('done');
+    render();
+  }
+
+  function deleteClient(id) {
+    if (armedClient !== id) {
+      armedClient = id;
+      sound.play('key');
+      return renderClients();
+    }
+    const r = clients.find((x) => x.id === id);
+    clients = clients.filter((x) => x.id !== id);
+    armedClient = null;
+    storeClients();
+    sound.play('remove');
+    renderClients(r ? `${r.client} 님 ${showDate(r.date)} 기록 지웠어요.` : '');
+  }
+
+  $('#clientName').addEventListener('input', () => { if (!$('#clientSearch').value) renderClients(); });
+  $('#clientSearch').addEventListener('input', () => renderClients());
+  $('#clientName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#clientMemo').focus(); } });
 
   sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); }); // 바깥 어두운 곳을 누르면 닫힌다
   $('#feedbackLink').href = FEEDBACK_URL;
@@ -876,6 +988,7 @@
   document.addEventListener('submit', (e) => {
     e.preventDefault();
     if (e.target.matches('[data-recipe-form]')) return saveRecipe();
+    if (e.target.matches('[data-client-form]')) return saveClient();
     if (e.target.matches('[data-text-form]')) return applyText();
     finishEditing();
   });
@@ -900,6 +1013,8 @@
     if (d.load) return useRecipe(d.load);
     if (d.color) return pickColor(cleanColor(d.color));
     if (d.del) return deleteRecipe(d.del);
+    if (d.cload) return useClient(d.cload);
+    if (d.cdel) return deleteClient(d.cdel);
     if ('next' in d) { step++; sound.play('tube'); return renderScale(); }
     if (d.step) { step = Number(d.step); return renderScale(); }
 
@@ -962,6 +1077,14 @@
         break;
       case 'closeSheetBtn':
         sheet.close();
+        break;
+      case 'tabRecipe':
+        showTab('recipe');
+        sound.play('tube');
+        break;
+      case 'tabClient':
+        showTab('client');
+        sound.play('tube');
         break;
       case 'scaleBtn':
         openScale();

@@ -396,6 +396,18 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
 .recipe-del.armed { background: #8a2a3a; border-color: #ff8a9a; color: #fff !important; }
 .recipe-list .empty { display: block; padding: 22px 8px; text-align: center; font-size: 13.5px; line-height: 1.6; color: var(--mute); }
 
+/* 레시피 | 손님 기록 탭 */
+.tabs { flex: 1; display: flex; gap: 4px; padding: 3px; border-radius: 14px; background: rgba(0, 0, 0, .35); border: 1px solid var(--edge); min-width: 0; }
+.sheet .tabs button { flex: 1; min-height: 34px; padding: 0 6px; border: 0; border-radius: 11px; background: none; font-size: 14px; font-weight: 600; color: var(--mute); white-space: nowrap; }
+.sheet .tabs button[aria-selected="true"] { background: linear-gradient(180deg, #5d3bb0, #2b1a55); color: #fff; box-shadow: 0 0 12px rgba(var(--violet), .4); }
+.pane { min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.pane[hidden] { display: none; }
+.client-save { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.client-save #clientName { grid-column: 1 / -1; }
+.recipe-save input[type="search"] { -webkit-appearance: none; appearance: none; }
+.recipe-load small { margin-left: 6px; font-size: 12px; font-weight: 500; color: #c9b6ff; }
+.recipe-load .memo { color: #e6dcff; }
+
 /* ---------- 3D 시험관 (stage3d.js가 불러와지면 .stage에 three가 붙는다) ---------- */
 /* 3D로 그린 시험관과 거치대를 보여 주고, 원래 그림은 숨긴다. 시험관 버튼은 투명하게 남아서 누를 수 있다. */
 .stage.three .gl { position: absolute; left: -8px; top: -18px; width: calc(100% + 16px); height: calc(100% + 28px); pointer-events: none; }
@@ -415,6 +427,22 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
   .screen svg { max-height: 28px; }
   .keys { grid-auto-rows: 32px; gap: 5px; }
   .key { font-size: 18px; }
+}
+
+/* 아주 작은 폰 (아이폰 SE 1세대처럼 높이 600px 이하): 안내 문구를 숨기고 칸을 줄인다.
+   그래도 모자라면(첨가제까지 넣어 결과가 세 줄일 때 등) 화면을 위아래로 밀어 계산기를 볼 수 있다. */
+@media (max-height: 600px) {
+  .app { gap: 5px; overflow-y: auto; overscroll-behavior: contain; }
+  .top { height: 42px; }
+  .guide { display: none; }
+  .stage { min-height: 120px; }
+  .picker { padding: 6px 8px 8px; }
+  .numbers { gap: 5px; }
+  .numbers button { min-height: 30px; }
+  .result { min-height: 36px; font-size: 12.5px; line-height: 1.35; }
+  .result b { font-size: 13.5px; }
+  .calc { padding: 8px; gap: 6px; }
+  .keys { grid-auto-rows: 30px; }
 }
 
 /* ---------- 여는 화면 ---------- */
