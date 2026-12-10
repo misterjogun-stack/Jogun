@@ -244,7 +244,7 @@ function parts(name) {
   root.traverse((o) => { if (o.isMesh) out.push({ geo: o.geometry, mat: o.material, m: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld) }); });
   return out;
 }
-function placeInstanced(name, list, { sway = 0, cast = true, outline = 0 } = {}) {
+function placeInstanced(name, list, { sway = 0, cast = true, outline = 0 } = {}, parent = scene) {
   if (!list.length) return;
   const tmp = new THREE.Matrix4();
   for (const p of parts(name)) {
@@ -253,12 +253,12 @@ function placeInstanced(name, list, { sway = 0, cast = true, outline = 0 } = {})
     im.castShadow = cast;
     im.receiveShadow = true;
     im.computeBoundingSphere();
-    scene.add(im);
+    parent.add(im);
     if (outline) {
       const ol = new THREE.InstancedMesh(p.geo, outlineMat(outline), list.length);
       ol.instanceMatrix = im.instanceMatrix;
       ol.boundingSphere = im.boundingSphere;
-      scene.add(ol);
+      parent.add(ol);
     }
   }
 }
@@ -345,28 +345,6 @@ function scatter() {
     const a = srand() * TAU, r = srnd(WORLD_R + 0.9, WORLD_R + 6), x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (!nearBarn(x, z, 0)) add(['flowers_yellow', 'flowers_pink', 'flowers_white', 'grass_lime'][i % 4], M4(x, z, srnd(1.2, 1.8)));
   }
-  // inside the field: a few shade trees, rocks, bushes, hay
-  const solid = (k, r, s, cnt, minR = 4, maxR = WORLD_R - 2) => {
-    for (let i = 0; i < cnt; i++) {
-      const p = spot(minR, maxR, r * s + 1.2);
-      if (!p) continue;
-      add(typeof k === 'function' ? k(i) : k, M4(p[0], p[1], s));
-      colliders.push({ x: p[0], z: p[1], r: r * s });
-      add('grass_lime', M4(p[0] + srnd(-0.8, 0.8), p[1] + srnd(-0.8, 0.8), srnd(0.9, 1.3)));
-      if (srand() < 0.6) add('flowers_' + ['yellow', 'pink', 'white'][i % 3], M4(p[0] + srnd(-1, 1), p[1] + srnd(-1, 1), srnd(1.1, 1.5)));
-    }
-  };
-  solid('tree_round', 0.32, 1.25, 2, 6, WORLD_R - 3);
-  solid((i) => 'rock_' + (i % 3), 0.48, 1.25, 6);
-  solid('bush', 0.5, 1.1, 4);
-  solid('hay', 0.48, 1.1, 2, 5);
-  for (let c = 0; c < 26; c++) {
-    const p = spot(2, WORLD_R - 0.8, 0.2);
-    if (!p) continue;
-    const kind = ['flowers_yellow', 'flowers_white', 'flowers_pink', 'grass_lime', 'grass_lime', 'mushroom'][c % 6];
-    const n = kind === 'mushroom' ? 1 : 2 + (srand() * 3 | 0);
-    for (let i = 0; i < n; i++) add(kind, M4(p[0] + srnd(-0.9, 0.9), p[1] + srnd(-0.9, 0.9), srnd(1.1, 1.6)));
-  }
   const SWAY = { grass_lime: 0.12, flowers_yellow: 0.35, flowers_pink: 0.35, flowers_white: 0.35 };
   const OL = { tree_round: 0.022, tree_pine: 0.02, bush: 0.022, rock_0: 0.02, rock_1: 0.02, rock_2: 0.02, hay: 0.02, fence_post: 0.014, mushroom: 0.012 };
   for (const k in L) placeInstanced(k, L[k], { sway: SWAY[k] || 0, cast: !k.startsWith('flowers') && k !== 'grass_lime', outline: OL[k] || 0 });
@@ -378,6 +356,93 @@ scatter();
   m.position.set(0, 0.025, (HOME.front + HOME.back) / 2); m.receiveShadow = true;
   scene.add(m);
 }
+
+/* ------------------------------------------------------------ a different field every day */
+const LAYOUTS = [
+  { name: '넓은 풀밭', kind: 'meadow' }, { name: '연못 목장', kind: 'pond' }, { name: '산울타리 길', kind: 'hedge' },
+  { name: '쌍둥이 연못', kind: 'ponds' }, { name: '바위 골짜기', kind: 'rocks' }, { name: '과수원', kind: 'orchard' },
+];
+const layoutFor = (d) => LAYOUTS[(d - 1) % LAYOUTS.length];
+const layGroup = new THREE.Group();
+scene.add(layGroup);
+const WATER = new THREE.MeshToonMaterial({ color: '#62c3ea', gradientMap: GRAD });
+const SHORE = new THREE.MeshToonMaterial({ color: '#e8d69e', gradientMap: GRAD });
+const LILY = new THREE.MeshToonMaterial({ color: '#58a83e', gradientMap: GRAD });
+let layDay = -1;
+function buildLayout(d) {
+  if (layDay === d) return;
+  layDay = d;
+  for (const c of [...layGroup.children]) { layGroup.remove(c); if (c.isInstancedMesh) c.dispose(); else if (c.geometry) c.geometry.dispose(); }
+  for (let i = colliders.length - 1; i >= 0; i--) if (colliders[i].lay) colliders.splice(i, 1);
+  let sd = d * 7919 + 13;
+  const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647), rn = (a, b) => a + rr() * (b - a);
+  for (let i = 0; i < 5; i++) rr();
+  const L = {}, add = (k, M) => (L[k] = L[k] || []).push(M);
+  // keep the gate, the dog's start and the yard's wings clear
+  const ok = (x, z, r, tight = false) => Math.hypot(x, z) < WORLD_R - 1 - r && !(Math.abs(x) < HOME.hw + 2.6 + r && z < HOME.front + 4.2 + r)
+    && Math.hypot(x, z + 5.6) > 2.6 + r && z > HOME.front + 1.8 + r && colliders.every((c) => Math.hypot(c.x - x, c.z - z) > c.r + r + (tight ? -0.7 : 0.15));
+  const spotL = (minR, maxR, r) => {
+    for (let k = 0; k < 80; k++) {
+      const a = rr() * TAU, q = Math.sqrt(rn(minR * minR, maxR * maxR)), x = Math.cos(a) * q, z = Math.sin(a) * q;
+      if (ok(x, z, r)) return [x, z];
+    }
+    return null;
+  };
+  const solid = (k, x, z, r, sc, extra = true, tight = false) => {
+    if (!ok(x, z, r * sc, tight)) return false;
+    add(k, M4(x, z, sc, rr() * TAU));
+    colliders.push({ x, z, r: r * sc, lay: true });
+    if (extra && rr() < 0.5) add('grass_lime', M4(x + rn(-0.8, 0.8), z + rn(-0.8, 0.8), rn(0.9, 1.3), rr() * TAU));
+    return true;
+  };
+  const rock = (x, z, tight = false) => solid('rock_' + ((rr() * 3) | 0), x, z, 0.48, rn(1.1, 1.35), true, tight);
+  const bush = (x, z, sc = 1.1, tight = false) => solid('bush', x, z, 0.5, sc, false, tight);
+  const tree = (x, z) => solid('tree_round', x, z, 0.34, rn(1.15, 1.35));
+  const some = (fn, n, minR = 4, maxR = WORLD_R - 2, r = 0.7) => { for (let i = 0; i < n; i++) { const p = spotL(minR, maxR, r); if (p) fn(p[0], p[1]); } };
+  const pond = (x, z, r) => {
+    const shore = new THREE.Mesh(new THREE.CircleGeometry(r + 0.38, 44).rotateX(-Math.PI / 2), SHORE);
+    shore.position.set(x, 0.03, z); shore.receiveShadow = true; layGroup.add(shore);
+    const w = new THREE.Mesh(new THREE.CircleGeometry(r, 44).rotateX(-Math.PI / 2), WATER);
+    w.position.set(x, 0.045, z); w.receiveShadow = true; layGroup.add(w);
+    for (let i = 0; i < 4; i++) {
+      const a = rr() * TAU, q = rr() * r * 0.7, pad = new THREE.Mesh(new THREE.CircleGeometry(rn(0.14, 0.24), 12, 0.4, TAU - 0.5).rotateX(-Math.PI / 2), LILY);
+      pad.position.set(x + Math.cos(a) * q, 0.055, z + Math.sin(a) * q); pad.rotation.y = rr() * TAU; layGroup.add(pad);
+    }
+    for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + rn(-0.2, 0.2); add(i % 3 ? 'grass_lime' : 'flowers_white', M4(x + Math.cos(a) * (r + 0.45), z + Math.sin(a) * (r + 0.45), rn(1, 1.5), rr() * TAU)); }
+    colliders.push({ x, z, r: r + 0.08, lay: true });
+  };
+  const kind = layoutFor(d).kind, hard = Math.floor((d - 1) / LAYOUTS.length); // later rounds get busier
+  if (kind === 'meadow') { some(rock, 5 + hard); some(bush, 3); some(tree, 1, 6, WORLD_R - 3); some((x, z) => solid('hay', x, z, 0.48, 1.1), 2, 5); }
+  if (kind === 'pond') { const p = spotL(2.5, 7, 2.6); if (p) pond(p[0], p[1], 2.3); some(rock, 3 + hard); some(bush, 2); }
+  if (kind === 'ponds') { for (let i = 0; i < 2; i++) { const p = spotL(3, WORLD_R - 3.5, 2.1); if (p) pond(p[0], p[1], rn(1.5, 1.9)); } some(rock, 2 + hard); some(tree, 1, 6, WORLD_R - 3); }
+  if (kind === 'hedge') { // a long hedge across the field with two gaps to drive the flock through
+    const z0 = rn(0.8, 3.2), g1 = rn(-7.5, -2.5), g2 = rn(2.5, 7.5), gw = 1.5 - Math.min(0.4, hard * 0.15);
+    for (let x = -11.5; x <= 11.5; x += 0.9) if (Math.abs(x - g1) > gw && Math.abs(x - g2) > gw) bush(x, z0 + Math.sin(x * 0.35) * 0.6, rn(1, 1.15), true);
+    some(rock, 2 + hard);
+  }
+  if (kind === 'rocks') { // two rocky ridges forming a valley that opens toward the yard
+    for (const sx of [-1, 1]) {
+      const gap = rn(0.25, 0.75);
+      for (let t = 0; t <= 1.001; t += 0.13) { if (Math.abs(t - gap) < 0.1) continue; rock(sx * (9.5 - t * 4.6), -3.5 + t * 9 + rn(-0.2, 0.2), true); }
+    }
+    some(bush, 2 + hard);
+  }
+  if (kind === 'orchard') {
+    for (const x of [-6.5, -2.2, 2.2, 6.5]) for (const z of [0.5, 4.2, 7.9]) if (rr() > 0.22) tree(x + rn(-0.6, 0.6), z + rn(-0.6, 0.6));
+    some((x, z) => solid('hay', x, z, 0.48, 1.1), 1 + hard, 4);
+  }
+  for (let c = 0; c < 22; c++) { // flowers and tufts, wherever they fit
+    const p = spotL(2, WORLD_R - 0.8, 0.2);
+    if (!p) continue;
+    const k = ['flowers_yellow', 'flowers_white', 'flowers_pink', 'grass_lime', 'grass_lime', 'mushroom'][c % 6];
+    const n = k === 'mushroom' ? 1 : 2 + ((rr() * 3) | 0);
+    for (let i = 0; i < n; i++) add(k, M4(p[0] + rn(-0.9, 0.9), p[1] + rn(-0.9, 0.9), rn(1.1, 1.6), rr() * TAU));
+  }
+  const SW = { grass_lime: 0.12, flowers_yellow: 0.35, flowers_pink: 0.35, flowers_white: 0.35 };
+  const OLW = { tree_round: 0.022, bush: 0.022, rock_0: 0.02, rock_1: 0.02, rock_2: 0.02, hay: 0.02, mushroom: 0.012 };
+  for (const k in L) placeInstanced(k, L[k], { sway: SW[k] || 0, cast: !k.startsWith('flowers') && k !== 'grass_lime', outline: OLW[k] || 0 }, layGroup);
+}
+buildLayout(1);
 
 /* ------------------------------------------------------------ dog */
 const DOG_S = 1.85;
@@ -539,7 +604,7 @@ function spawnSheep(kind, at) {
   if (kind === 'gold') goldify(obj);
   const pre = K.model;
   const s = { kind, x, z, vx: 0, vz: 0, ang: Math.random() * TAU, t: Math.random() * 10, born: 0, y: 0, mode: at ? 'graze' : 'walk', mt: rnd(1, 3),
-    wa: Math.atan2(-z, -x), step: 0, hd: 0, panic: 0, hop: 0, grabbed: null, lost: false, gone: false, home: false, ttl: kind === 'gold' ? 25 : 0,
+    wa: Math.atan2(-z, -x), step: 0, hd: 0, panic: 0, hop: 0, grabbed: null, lost: false, gone: false, home: false, side: Math.random() < 0.5 ? -1 : 1, ttl: kind === 'gold' ? 25 : 0,
     obj, head: obj.getObjectByName(pre + '_head'), legs: ['FL', 'FR', 'BL', 'BR'].map((n) => obj.getObjectByName(pre + '_leg' + n)) };
   obj.scale.setScalar(0.01);
   sheep.push(s);
@@ -801,18 +866,17 @@ function updDog(dt) {
   if (state === 'play') {
     const k = input.keys;
     // stick/keys are screen-relative: turn them by the camera's heading
-    const sx = input.jx + (k.has('right') - k.has('left')), sy = input.jy + (k.has('down') - k.has('up'));
+    let sx = input.jx + (k.has('right') - k.has('left')), sy = input.jy + (k.has('down') - k.has('up'));
+    if (k.has('sneak')) { sx *= 0.4; sy *= 0.4; }
     const cy = Math.cos(camYaw), sy2 = Math.sin(camYaw);
     ax = cy * sx + sy2 * sy;
     az = -sy2 * sx + cy * sy;
     const l = Math.hypot(ax, az); if (l > 1) { ax /= l; az /= l; }
   }
   P.ax = ax; P.az = az;
-  P.vx += ax * 28 * dt; P.vz += az * 28 * dt;
-  const fr = Math.pow(0.08, dt); P.vx *= fr; P.vz *= fr;
-  let s = Math.hypot(P.vx, P.vz);
-  const MAXS = 5.3;
-  if (s > MAXS) { P.vx *= MAXS / s; P.vz *= MAXS / s; s = MAXS; }
+  const MAXS = 5.3, kv = Math.min(1, dt * (ax || az ? 7 : 9));
+  P.vx += (ax * MAXS - P.vx) * kv; P.vz += (az * MAXS - P.vz) * kv;
+  const s = Math.hypot(P.vx, P.vz);
   P.x += P.vx * dt; P.z += P.vz * dt;
   pushOut(P, 0.3, WORLD_R - 0.2);
   fenceBlock(P, 0.34, false);
@@ -834,6 +898,7 @@ function updDog(dt) {
   D.dog_tail.rotation.x = -0.25 * run;
   D.dog_head.rotation.x = -0.45 * Math.sin(Math.min(1, b * 1.4) * Math.PI) + Math.sin(g * 2) * 0.06 * run + (state === 'title' ? Math.sin(now * 1.3) * 0.05 : 0);
   D.dog_head.rotation.y = state === 'play' ? 0 : Math.sin(now * 0.8) * 0.3;
+  if (state === 'play' && s > 0.3 && s < 2.6) { D.dog_head.rotation.x += 0.3; dog.scale.y *= 0.92; } // creeping low, like a real herding dog
   // dust
   if (run > 0.5 && Math.random() < dt * 16) puff(P.x - Math.sin(P.ang) * 0.4 + rnd(-0.15, 0.15), 0.08, P.z - Math.cos(P.ang) * 0.4 + rnd(-0.15, 0.15), rnd(-0.2, 0.2), rnd(0.2, 0.5), rnd(-0.2, 0.2), rnd(0.4, 0.7), C_DUST, rnd(0.18, 0.28), 0, 1.4);
   return s;
@@ -880,9 +945,24 @@ function updSheep(s, dt) {
     const rr = 0.42 * (KINDS[o.kind].s + K.s) / 1.45;
     if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2); sx -= dx / d * (rr - d); sz -= dz / d * (rr - d); }
   }
+  let cohW = 0, cap = 1;
   if (live && !s.home) {
     const dx = s.x - P.x, dz = s.z - P.z, d = Math.hypot(dx, dz) || 1;
-    if (d < K.fear) { const k = (K.fear - d) / K.fear; tx += dx / d * K.sp * (0.55 + k); tz += dz / d * K.sp * (0.55 + k); fear = k; }
+    const dogSp = Math.hypot(P.vx, P.vz), toward = (P.vx * dx + P.vz * dz) / d;
+    const charge = dogSp > 3.7 && toward > 2.4, sneak = dogSp < 2.6;
+    const RF = K.fear * (charge ? 1.3 : 1);
+    if (d < RF) {
+      const k = (RF - d) / RF;
+      if (charge) { // a dog tearing in: the flock bolts every which way
+        const kk = K.sp * (0.8 + k), sw = K.sp * 0.75 * k * s.side;
+        tx += dx / d * kk - dz / d * sw; tz += dz / d * kk + dx / d * sw;
+        fear = k; cohW = 0.12;
+        if (s.panic <= 0.05) { s.panic = 0.7; if (Math.random() < 0.3) baa(panAt(s.x, s.z), s.kind === 'lamb' ? 1.3 : 1.1, 0, 0.35); }
+      } else if (sneak) { // a calm dog: the flock walks off together
+        tx += dx / d * K.sp * (0.35 + 0.5 * k); tz += dz / d * K.sp * (0.35 + 0.5 * k);
+        fear = k * 0.6; cohW = 1.25; cap = 0.7;
+      } else { tx += dx / d * K.sp * (0.55 + k); tz += dz / d * K.sp * (0.55 + k); fear = k; }
+    }
   }
   for (const w of wolves) {
     if (w.state === 'leave' || s.home) continue;
@@ -908,11 +988,11 @@ function updSheep(s, dt) {
   if (cn) {
     cx /= cn; cz /= cn; ax /= cn; az /= cn;
     const dd = Math.hypot(cx - s.x, cz - s.z);
-    if (dd > 1) { const w = fear > 0 ? 0.9 : 0.35; tx += (cx - s.x) / dd * w; tz += (cz - s.z) / dd * w; }
-    if (fear > 0) { tx += ax * 0.3; tz += az * 0.3; }
+    if (dd > 1) { const w = cohW || (fear > 0 ? 0.9 : 0.35); tx += (cx - s.x) / dd * w; tz += (cz - s.z) / dd * w; }
+    if (fear > 0) { const al = cap < 1 ? 0.5 : cohW ? 0 : 0.3; tx += ax * al; tz += az * al; }
   }
   tx += sx * 4; tz += sz * 4;
-  const tl = Math.hypot(tx, tz), mx = K.sp * (s.panic > 0 ? 1.25 : 1);
+  const tl = Math.hypot(tx, tz), mx = K.sp * (s.panic > 0 ? 1.25 : cap);
   if (tl > mx) { tx *= mx / tl; tz *= mx / tl; }
   const k = Math.min(1, dt * (fear > 0 || s.panic > 0 ? 6 : 2.4));
   s.vx += (tx - s.vx) * k; s.vz += (tz - s.vz) * k;
@@ -1217,14 +1297,17 @@ const ring = $('ring'), barkBtn = $('bark'), joy = $('joy'), knob = $('knob');
 let day = 1, goal = goalFor(1), wolfCd = 0, goldAt = [], bestDay = 0, nextAction = null;
 let stats = { rescued: 0, expelled: 0, lost: 0, home: 0 };
 let tut = 0, tutT = 0, tutMoved = 0, tutDone = false, wolfTip = false;
+let stars = {};
+try { stars = JSON.parse(localStorage.getItem('sheep-fence-stars') || '{}') || {}; } catch (e) { stars = {}; }
+const starStr = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } };
 try { tutDone = localStorage.getItem('sheep-fence-tut') === '1'; wolfTip = localStorage.getItem('sheep-fence-wolftip') === '1'; bestDay = +localStorage.getItem('sheep-fence-day') || 0; } catch (e) { /* storage unavailable */ }
 const homeCount = () => sheep.filter((s) => s.kind !== 'gold' && s.home).length;
-const flockTotal = () => sheep.filter((s) => s.kind !== 'gold').length;
+const flockTotal = () => sheep.filter((s) => s.kind !== 'gold' && !s.lost).length;
 const buzz = (p) => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* not supported */ } };
 const TUT_TEXT = {
   1: '조이스틱을 밀어서 개를 움직여 보세요',
-  2: '양 뒤쪽으로 돌아가서 화살표가 있는 집 쪽으로 몰아 보세요. 양은 개를 피해 반대쪽으로 걸어가요',
+  2: '양 뒤쪽으로 돌아가서 화살표가 있는 집 쪽으로 몰아 보세요. 조이스틱을 살짝 밀면 살금살금 걸어서 양이 무리째 움직여요',
   3: '잘했어요! 달린 자리에 솟는 울타리는 잠깐 벽이 돼요. 양이 옆으로 새는 길을 막아 보세요',
   5: '늑대가 양을 물어 가요! 몸으로 부딪히거나 멍! 해서 쫓아내요',
 };
@@ -1249,8 +1332,26 @@ function hud() {
   $('hud').classList.toggle('low', timeLeft < 10 && state === 'play');
   $('hud').classList.toggle('danger', state === 'play' && timeLeft < 20 && home < goal);
   barkBtn.style.setProperty('--cd', (P.cd / BARK_CD).toFixed(3));
+  const sp = Math.hypot(P.vx, P.vz);
+  joy.classList.toggle('sneak', state === 'play' && sp > 0.3 && sp < 2.6);
+  joy.classList.toggle('fast', state === 'play' && sp > 3.7);
 }
-function showBestLine() { $('bestLine').textContent = best > 0 ? `최고 점수 ${best}점 · 최고 기록 ${bestDay}일차` : ''; }
+function showBestLine() {
+  $('bestLine').textContent = best > 0 ? `최고 점수 ${best}점 · 최고 기록 ${bestDay}일차` : '';
+  // replay any day reached so far
+  const row = $('dayRow'), maxD = Math.min(60, bestDay + 1);
+  row.textContent = '';
+  $('days').hidden = maxD < 2;
+  for (let d = 1; d <= maxD; d++) {
+    const b = document.createElement('button');
+    b.className = 'dayb';
+    const t = document.createElement('span'); t.textContent = d + '일차';
+    const st = document.createElement('small'); st.textContent = starStr(stars[d] || 0);
+    b.append(t, st);
+    b.addEventListener('click', () => beginDay(true, d));
+    row.appendChild(b);
+  }
+}
 showBestLine();
 function clearWorld() {
   for (const q of sheep) scene.remove(q.obj);
@@ -1267,12 +1368,14 @@ function initAudio() {
     }
     decodeSfx();
     if (AC.state === 'suspended') AC.resume();
+    startMusic();
   } catch (e) { AC = null; }
 }
-function beginDay(fresh) {
+function beginDay(fresh, startDay = 1) {
   initAudio();
-  if (fresh) { day = 1; score = 0; }
+  if (fresh) { day = startDay; score = 0; }
   clearWorld();
+  buildLayout(day);
   Object.assign(P, { x: 0, z: -5.6, vx: 0, vz: 0, ang: 0, cd: 0, bark: 0 });
   populate(flockFor(day));
   timeLeft = GAME_TIME; elapsed = 0; goal = goalFor(day); wolfCd = 0; homeChain = 0;
@@ -1284,12 +1387,13 @@ function beginDay(fresh) {
   joy.hidden = false; barkBtn.hidden = false;
   tutMoved = 0;
   setTut(!tutDone && day === 1 ? 1 : 0);
-  setTimeout(() => { if (state === 'play') popup(P.x, 2.2, P.z, `${day}일차 · ${goal}마리 집으로`, 'day'); }, 300);
+  setTimeout(() => { if (state === 'play') popup(P.x, 2.2, P.z, `${day}일차 · ${layoutFor(day).name}`, 'day'); }, 300);
+  setTimeout(() => { if (state === 'play') popup(P.x, 2.2, P.z, `${goal}마리 집으로`, 'day'); }, 1500);
   sfx('gate', { vol: 0.5 });
 }
-const TIPS = ['양은 개를 피해 반대쪽으로 걸어가요. 양 뒤로 크게 돌아가서 밀어 주세요.', '너무 빨리 다가가면 양이 흩어져요. 천천히 따라가면 무리째 움직여요.',
+const TIPS = ['양은 개를 피해 반대쪽으로 걸어가요. 양 뒤로 크게 돌아가서 밀어 주세요.', '세게 달려들면 양이 놀라 흩어져요. 조이스틱을 살짝 밀어 살금살금 따라가면 무리째 걸어가요.', '날마다 목장 모양이 달라요. 연못과 산울타리 사이 길을 잘 이용하세요.',
   '울타리를 문 옆에 그어 두면 양이 옆으로 새지 않아요.', '멍!은 가까운 양을 한꺼번에 밀어내요. 문 앞에서 쓰면 좋아요.',
-  '양이 잇따라 들어가면 연속 점수가 붙어요.', '늑대가 양을 물면 따라가서 부딪히거나 멍! 하세요. 울타리로 감싸면 쫓겨나요.'];
+  '양이 잇따라 들어가면 연속 점수가 붙어요.', '가끔 나타나는 황금 양을 25초 안에 집에 들이면 100점이에요.', '해 질 녘까지 목표 수만큼 들이면 다음 날로 넘어가요. 모두 들이면 남은 시간만큼 보너스예요.', '늑대가 양을 물면 따라가서 부딪히거나 멍! 하세요. 울타리로 감싸면 쫓겨나요.'];
 function endDay(reason) {
   if (state !== 'play') return;
   state = 'over'; trail = []; releaseJoy();
@@ -1300,6 +1404,13 @@ function endDay(reason) {
   const ok = reason === 'all' || (reason === 'sunset' && home >= goal);
   let bonus = 0;
   if (reason === 'all') { bonus = Math.ceil(timeLeft) * 5; score += bonus; }
+  const got = ok ? (reason === 'all' ? (stats.lost === 0 && timeLeft >= 20 ? 3 : 2) : 1) : 0;
+  if (got > (stars[day] || 0)) { stars[day] = got; store('sheep-fence-stars', JSON.stringify(stars)); }
+  const se = $('stars');
+  se.hidden = !ok; se.textContent = '';
+  for (let i = 0; i < 3; i++) { const sp = document.createElement('span'); sp.textContent = '★'; sp.className = i < got ? 'on' : ''; sp.style.animationDelay = (0.25 + i * 0.22) + 's'; se.appendChild(sp); }
+  $('starHint').textContent = !ok ? '' : got === 1 ? '양을 모두 집에 들이면 별 2개' : got === 2 ? '양을 하나도 잃지 않고 20초 남기면 별 3개' : '별 3개! 완벽한 양몰이예요';
+  if (ok) for (let i = 0; i < got; i++) sfx('cowbell', { vol: 0.3, rate: 1.1 + i * 0.12, delay: 0.3 + i * 0.22 });
   const nb = score > best;
   if (nb) { best = score; store('sheep-fence-best', best); }
   if (ok && day > bestDay) { bestDay = day; store('sheep-fence-day', bestDay); }
@@ -1368,7 +1479,7 @@ setView(view);
 viewBtn.addEventListener('click', () => { nextView(); viewBtn.blur(); }); // keep Space for barking
 barkBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); bark(); });
 barkBtn.addEventListener('click', (e) => { if (e.detail === 0) bark(); });
-const KEYMAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', A: 'left', D: 'right', W: 'up', S: 'down' };
+const KEYMAP = { Shift: 'sneak', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', A: 'left', D: 'right', W: 'up', S: 'down' };
 addEventListener('keydown', (e) => {
   const k = KEYMAP[e.key];
   if (k) { input.keys.add(k); if (state === 'play') e.preventDefault(); }
@@ -1377,6 +1488,85 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { const k = KEYMAP[e.key]; if (k) input.keys.delete(k); });
 addEventListener('blur', () => { input.keys.clear(); releaseJoy(); });
+
+/* ------------------------------------------------------------ music */
+let musicOn = true, musicSrc = null, musicGain = null, musicBuf = null;
+try { musicOn = localStorage.getItem('sheep-fence-music') !== '0'; } catch (e) { /* storage unavailable */ }
+const MUSIC_RAW = fetch('music/ranch.mp3').then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+function startMusic() {
+  if (!AC || musicSrc || !musicOn) return;
+  musicSrc = 'loading';
+  MUSIC_RAW.then((ab) => musicBuf || (ab && AC.decodeAudioData(ab.slice(0)))).then((buf) => {
+    if (!buf || !musicOn) { musicSrc = null; return; }
+    musicBuf = buf;
+    if (!musicGain) { musicGain = AC.createGain(); musicGain.connect(master); }
+    musicGain.gain.cancelScheduledValues(AC.currentTime);
+    musicGain.gain.setValueAtTime(0, AC.currentTime);
+    musicGain.gain.setTargetAtTime(0.3, AC.currentTime, 0.9);
+    musicSrc = AC.createBufferSource(); musicSrc.buffer = buf; musicSrc.loop = true;
+    musicSrc.connect(musicGain); musicSrc.start();
+  }).catch(() => { musicSrc = null; });
+}
+function stopMusic() {
+  if (!musicSrc || musicSrc === 'loading' || !AC) { musicSrc = null; return; }
+  const src = musicSrc; musicSrc = null;
+  musicGain.gain.setTargetAtTime(0, AC.currentTime, 0.15);
+  setTimeout(() => { try { src.stop(); } catch (e) { /* already stopped */ } }, 700);
+}
+const musicBtn = $('music');
+function showMusic() { musicBtn.classList.toggle('off', !musicOn); $('musicLbl').textContent = musicOn ? '음악' : '음악 끔'; }
+showMusic();
+musicBtn.addEventListener('click', () => {
+  musicOn = !musicOn; store('sheep-fence-music', musicOn ? '1' : '0'); showMusic();
+  if (musicOn) startMusic(); else stopMusic();
+  musicBtn.blur();
+});
+
+/* ------------------------------------------------------------ install to the home screen */
+let installEvt = null;
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; $('install').hidden = standalone; });
+$('install').addEventListener('click', async () => {
+  if (!installEvt) return;
+  installEvt.prompt();
+  try { await installEvt.userChoice; } catch (e) { /* dismissed */ }
+  installEvt = null; $('install').hidden = true;
+});
+if (!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent)) $('iosHint').hidden = false;
+if ('serviceWorker' in navigator && window.isSecureContext && location.hostname !== 'game.test') navigator.serviceWorker.register('sw.js').catch(() => { /* offline play stays unavailable */ });
+
+/* ------------------------------------------------------------ edge markers for sheep off screen */
+const edgeLayer = $('edge'), EDGE_N = 8, edgeEls = [];
+for (let i = 0; i < EDGE_N; i++) { const e = document.createElement('div'); e.className = 'em'; e.append(document.createElement('i'), document.createElement('b')); e.hidden = true; edgeLayer.appendChild(e); edgeEls.push(e); }
+function edgeMarkers() {
+  let n = 0;
+  if (state === 'play') {
+    const list = sheep.filter((q) => !q.home && !q.lost && q.born > 0.5).map((q) => ({ q, d: Math.hypot(q.x - P.x, q.z - P.z) })).sort((a, b) => a.d - b.d);
+    const top = 104, bot = 26, side = 24, cx = W / 2, cy = H / 2, placed = [];
+    for (const { q } of list) {
+      if (n >= EDGE_N) break;
+      v3.set(q.x, 0.6, q.z).project(camera);
+      let x = (v3.x * 0.5 + 0.5) * W, y = (-v3.y * 0.5 + 0.5) * H;
+      const behind = v3.z > 1;
+      if (behind) { x = W - x; y = H - y; }
+      if (!behind && x > side && x < W - side && y > top && y < H - bot) continue; // already in view
+      let dx = x - cx, dy = y - cy;
+      if (behind && Math.abs(dy) < 1) dy = 1;
+      const kx = dx > 0 ? (W - side - cx) / dx : dx < 0 ? (side - cx) / dx : Infinity;
+      const ky = dy > 0 ? (H - bot - cy) / dy : dy < 0 ? (top - cy) / dy : Infinity;
+      const k = Math.min(kx, ky);
+      const ex = cx + dx * k, ey = cy + dy * k;
+      if (placed.some(([px, py]) => Math.hypot(px - ex, py - ey) < 30)) continue; // one marker per bunch
+      placed.push([ex, ey]);
+      const e = edgeEls[n++];
+      e.hidden = false;
+      e.style.transform = `translate(${ex.toFixed(1)}px,${ey.toFixed(1)}px)`;
+      e.style.setProperty('--a', Math.atan2(dy, dx).toFixed(3) + 'rad');
+      e.className = 'em' + (q.grabbed ? ' grab' : q.kind === 'gold' ? ' gold' : '');
+    }
+  }
+  for (let i = n; i < EDGE_N; i++) edgeEls[i].hidden = true;
+}
 
 /* ------------------------------------------------------------ loop */
 populate();
@@ -1388,6 +1578,7 @@ function frame(t) {
   writeBuffers();
   composer.render();
   hud();
+  edgeMarkers();
   frames++;
   slow += dt > 1 / 40 ? 1 : 0;
   if (frames >= 90) {
@@ -1400,5 +1591,5 @@ $('loading').hidden = true;
 $('start').hidden = false;
 requestAnimationFrame(frame);
 window.__dbg = (d) => { dbgDist = d; };
-window.__game = { update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; }, get day() { return day; }, set day(v) { day = v; }, get stats() { return stats; }, get sfxLoaded() { return Object.keys(SFX).length; }, reachHome, HOME, get tut() { return tut; }, get goal() { return goal; }, beginDay, endDay, closeLoop, spawnSheep, setView, get view() { return view; },
+window.__game = { update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; }, get day() { return day; }, set day(v) { day = v; }, get stats() { return stats; }, get stars() { return stars; }, buildLayout, layoutFor, colliders, edgeMarkers, get musicOn() { return musicOn; }, get musicPlaying() { return !!musicSrc && musicSrc !== 'loading'; }, get sfxLoaded() { return Object.keys(SFX).length; }, reachHome, HOME, get tut() { return tut; }, get goal() { return goal; }, beginDay, endDay, closeLoop, spawnSheep, setView, get view() { return view; },
   get sheep() { return sheep; }, get wolves() { return wolves; }, P, camera, W: () => W, H: () => H };
