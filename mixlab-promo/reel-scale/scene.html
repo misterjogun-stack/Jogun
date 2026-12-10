@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@500;700&family=Noto+Serif+KR:wght@700&display=block">
+<style>
+  html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #0b0b10; }
+  #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: "IBM Plex Sans KR", sans-serif; color: #fff;
+    background: radial-gradient(70% 40% at 50% 38%, rgba(155,107,255,.22), transparent 70%), radial-gradient(60% 30% at 50% 100%, rgba(204,255,0,.06), transparent 70%), #0b0b10; }
+  .abs { position: absolute; }
+  i { font-style: normal; }
+  /* 도입 */
+  #hook { left: 0; right: 0; top: 700px; text-align: center; }
+  #hook .l { font-size: 92px; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; }
+  #hook .lime { color: #CCFF00; }
+  #formula { left: 0; right: 0; top: 1000px; text-align: center; font-size: 64px; font-weight: 500; color: #E1523D; font-variant-numeric: tabular-nums; }
+  #formula span { position: relative; }
+  #strike { position: absolute; left: -10px; top: 50%; height: 7px; background: #E1523D; border-radius: 4px; }
+  /* 폰 */
+  #phone { left: 0; top: 0; overflow: hidden; background: #000; box-sizing: border-box; }
+  #phone img { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  #bezel { pointer-events: none; box-sizing: border-box; border: 12px solid #1d1c24; box-shadow: 0 0 0 2px #3a3846, 0 40px 120px rgba(0,0,0,.7), 0 0 90px rgba(155,107,255,.25); }
+  .tap { width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 6px solid #CCFF00; box-sizing: border-box; }
+  .tapdot { width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: rgba(255,255,255,.55); }
+  #hl { box-sizing: border-box; border: 6px solid #CCFF00; border-radius: 26px; box-shadow: 0 0 40px rgba(204,255,0,.45); }
+  /* 자막 */
+  #cap { left: 0; right: 0; top: 1418px; height: 130px; text-align: center; font-size: 70px; font-weight: 700; letter-spacing: -.02em; line-height: 130px; }
+  #cap b { color: #CCFF00; font-weight: 700; }
+  #cap i { font-style: normal; }
+  /* 마무리 */
+  #outro { left: 0; right: 0; top: 700px; text-align: center; }
+  #logo { font: 700 168px/1 "Noto Serif KR", serif; background: linear-gradient(180deg, #fff, #c9c6d3); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #sub { margin-top: 40px; font-size: 58px; font-weight: 500; color: #ddd8ea; }
+  #rack { left: 0; right: 0; top: 460px; display: flex; justify-content: center; gap: 34px; }
+  #rack span { position: relative; width: 64px; height: 190px; border-radius: 10px 10px 32px 32px; box-shadow: inset 0 0 0 3px rgba(255,255,255,.6); overflow: hidden; background: linear-gradient(90deg, rgba(255,255,255,.22), rgba(255,255,255,.03) 30%, rgba(255,255,255,.18)); }
+  #rack span i { position: absolute; left: 3px; right: 3px; bottom: 3px; border-radius: 0 0 30px 30px; }
+</style>
+</head>
+<body>
+<div id="root">
+  <div id="hook" class="abs"><div class="l" id="h1"></div><div class="l" id="h2"></div></div>
+  <div id="formula" class="abs"><span>33.3 + 66.7 + 10 = ?<i id="strike"></i></span></div>
+
+  <div id="phone" class="abs"><img id="app" alt=""></div>
+  <div id="bezel" class="abs"></div>
+  <div id="hl" class="abs"></div>
+  <div id="taps"></div>
+
+  <div id="cap" class="abs"></div>
+
+  <div id="rack" class="abs"><span><i style="background:#9a6440"></i></span><span><i style="background:#a3a8b3"></i></span><span><i style="background:#3b82f6"></i></span><span><i style="background:#e8e2f2"></i></span></div>
+  <div id="outro" class="abs"><div id="logo">MixLab</div><div id="sub">저울로 넣기</div></div>
+</div>
+<script>
+// seek(t): 시각 t(초)만 받아 화면을 그린다. 같은 t면 늘 같은 화면.
+const REC = __REC__;
+window.DUR = 12.3; // 마지막 말(믹스랩, 저울로 넣기)이 끝나고 로고를 잠깐 보여준 뒤까지
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = (k) => (k = clamp(k), k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+const out = (k) => 1 - Math.pow(1 - clamp(k), 3);
+const span = (t, a, b) => clamp((t - a) / (b - a));
+
+// 한 글자씩 찍히는 글: 아직 안 찍힌 글자는 투명 (자리는 처음부터 잡혀 있다)
+const typeDur = (n) => clamp(n * 0.03, 0.45, 0.8);
+function typed(el, html, t, a) {
+  // html 안의 <b>…</b>는 라임색. 글자 단위로 나눈다.
+  const parts = [];
+  html.replace(/<b>(.*?)<\/b>|([^<]+)/g, (m, b, s) => { for (const ch of (b ?? s)) parts.push([ch, b != null]); });
+  const n = parts.filter(([c]) => c !== ' ').length;
+  const d = typeDur(n);
+  let k = 0;
+  el.innerHTML = parts.map(([c, lime]) => {
+    if (c === ' ') return ' ';
+    const at = a + (d * k++) / n;
+    const o = t >= at ? 1 : 0;
+    return `<${lime ? 'b' : 'i'} style="opacity:${o}">${c}</${lime ? 'b' : 'i'}>`;
+  }).join('');
+}
+
+// 자막 (시작, 끝, 글)
+const CAPS = [
+  [3.6, 5.45, '볼 올리고 <b>0</b>은 한 번만'],
+  [5.75, 8.3, '숫자까지만 <b>부으면 끝</b>'],
+];
+
+// 폰 화면: 전체(phone) ↔ 위쪽 확대(zoom)
+const CSSW = 390, CSSH = 844;
+const PHONE = { x: 280, y: 250, w: 520, h: 1125, s: 520 / CSSW, oy: 0 };
+const ZY0 = 300, ZY1 = 844; // 저울 시트
+const zs = 1125 / (ZY1 - ZY0);
+const ZOOM = { w: CSSW * zs, h: 1125, s: zs, oy: -ZY0 * zs };
+ZOOM.x = (1080 - ZOOM.w) / 2; ZOOM.y = 250;
+
+const REC_AT = 2.9; // 녹화 0초가 영상 몇 초인지
+function appFrame(t) {
+  const f = Math.round((t - REC_AT) * REC.fps);
+  return clamp(f, 0, REC.frames - 1);
+}
+
+window.seek = function (t) {
+  // ---- 도입 (0 ~ 3초)
+  const hookOut = ease(span(t, 2.6, 3.0));
+  typed($('h1'), '약 넣을 때마다', t, 0.2);
+  typed($('h2'), '저울 <b>0</b> 맞추세요?', t, 1.45);
+  $('hook').style.opacity = 1 - hookOut;
+  $('hook').style.transform = `translateY(${-160 * hookOut}px)`;
+  const fIn = out(span(t, 1.0, 1.3));
+  $('formula').style.opacity = fIn * (1 - hookOut);
+  $('formula').style.transform = `translateY(${(1 - fIn) * 30 - 160 * hookOut}px)`;
+  $('strike').style.width = `${out(span(t, 2.2, 2.45)) * 105}%`;
+
+  // ---- 폰 (2.7 ~ 12.8초)
+  const pin = ease(span(t, 2.7, 3.2));
+  const pout = ease(span(t, 9.15, 9.55));
+  const z = ease(span(t, 3.8, 4.25));
+  const v = {};
+  for (const k of ['x', 'y', 'w', 'h', 's', 'oy']) v[k] = lerp(PHONE[k], ZOOM[k], z);
+  const slide = (1 - pin) * 900 + pout * -120;
+  const fade = pin * (1 - pout);
+  const scale = 1 - pout * 0.12;
+  const box = (el, r) => Object.assign(el.style, {
+    left: r.x + 'px', top: r.y + slide + 'px', width: r.w + 'px', height: r.h + 'px',
+    opacity: fade, transform: `scale(${scale})`, transformOrigin: '50% 50%', borderRadius: lerp(56, 30, z) + 'px',
+  });
+  box($('phone'), v);
+  box($('bezel'), { x: v.x - 12, y: v.y - 12, w: v.w + 24, h: v.h + 24 });
+  $('bezel').style.borderRadius = lerp(66, 40, z) + 'px';
+  const img = $('app');
+  img.style.width = CSSW * v.s + 'px';
+  img.style.height = CSSH * v.s + 'px';
+  img.style.transform = `translateY(${v.oy}px)`;
+  const map = (x, y) => [v.x + x * v.s, v.y + v.oy + y * v.s + slide];
+
+  // 누른 자리: 하얀 점 + 퍼지는 라임 고리
+  $('taps').innerHTML = REC.taps.map((p) => {
+    const at = REC_AT + p.t;
+    const k = (t - at) / 0.45;
+    if (k < -0.12 || k > 1) return '';
+    const [x, y] = map(p.x, p.y);
+    const dot = k < 0.35 ? `<div class="abs tapdot" style="left:${x}px;top:${y}px;opacity:${k < 0 ? 0.6 : 1 - k / 0.35}"></div>` : '';
+    return k < 0 ? dot : dot + `<div class="abs tap" style="left:${x}px;top:${y}px;opacity:${1 - k};transform:scale(${0.5 + out(k) * 0.9})"></div>`;
+  }).join('');
+
+  // 다 넣었어요 강조
+  const r = REC.zones['#scaleNow']; // 다 넣은 뒤의 '볼 전체 310g' 칸
+  const [hx, hy] = map(r.x - 4, r.y - 4);
+  const hk = out(span(t, 8.7, 8.95)) * (1 - span(t, 9.05, 9.2));
+  Object.assign($('hl').style, { left: hx + 'px', top: hy + 'px', width: (r.w + 8) * v.s + 'px', height: (r.h + 8) * v.s + 'px', opacity: hk, transform: `scale(${1.06 - 0.06 * hk})` });
+
+  // ---- 자막
+  const c = CAPS.find(([a, b]) => t >= a && t < b);
+  if (c) {
+    typed($('cap'), c[2], t, c[0]);
+    const k = span(t, c[1] - 0.18, c[1]);
+    $('cap').style.opacity = 1 - k;
+  } else $('cap').innerHTML = '';
+
+  // ---- 마무리 (9.45 ~ 12.3초). 마지막 0.5초는 빈 화면으로 돌아가 처음과 이어진다.
+  const oin = out(span(t, 9.45, 9.95));
+  const oend = span(t, 11.8, 12.3);
+  $('outro').style.opacity = oin * (1 - oend);
+  $('outro').style.transform = `translateY(${(1 - oin) * 60}px)`;
+  const rk = $('rack');
+  rk.style.opacity = oin * (1 - oend);
+  [...rk.children].forEach((s, i) => {
+    const h = [46, 46, 18, 82][i];
+    s.firstChild.style.height = `${out(span(t, 9.6 + i * 0.12, 10.3 + i * 0.12)) * h}%`;
+  });
+
+  const f = appFrame(t);
+  const src = `app/a${String(f).padStart(4, '0')}.png`;
+  if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+  return img.decode ? img.decode().catch(() => {}) : null;
+};
+window.seek(0);
+</script>
+</body>
+</html>

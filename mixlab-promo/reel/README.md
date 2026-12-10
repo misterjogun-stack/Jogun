@@ -1,7 +1,7 @@
 # MixLab 홍보 영상 (1080x1920, 30fps)
 
 결과물
-- `../mixlab-reel-voice.mp4`: 조군 목소리(ElevenLabs JOGUN 목소리) 내레이션, 15초. 끝의 "프로필 링크" 안내는 뺐다
+- `../mixlab-reel-voice.mp4`: 조군 목소리(ElevenLabs JOGUN 목소리) 내레이션, 15초. 끝의 "프로필 링크" 안내는 뺐다. 마지막 "믹스랩."이 빠져 있던 것을 소리를 다시 섞어 고쳤다
 - `../caption.txt`: 릴스 본문 글과 해시태그
 - `../mixlab-reel-15s.mp4`: 효과음만, 15초 (이 버전은 `scene.html`을 목소리판으로 고치기 전에 만들었다)
 
