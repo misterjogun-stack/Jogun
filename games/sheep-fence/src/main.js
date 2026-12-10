@@ -34,7 +34,8 @@ const angLerp = (a, b, k) => a + (((((b - a) % TAU) + TAU * 1.5) % TAU) - Math.P
 
 /* ------------------------------------------------------------ renderer */
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-let PR = Math.min(devicePixelRatio || 1, MOBILE ? 1.5 : 1.75);
+const PR_MAX = Math.min(devicePixelRatio || 1, 2);
+let PR = PR_MAX;
 renderer.setPixelRatio(PR);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -522,7 +523,7 @@ const TiltShader = {
     uFocus: { value: 0.5 }, uAmt: { value: 3 }, uVig: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uDir,uRes; uniform float uFocus,uAmt,uVig; varying vec2 vUv;
-    void main(){float b=smoothstep(.14,.5,abs(vUv.y-uFocus))*uAmt;vec2 st=uDir/uRes*b;
+    void main(){float b=smoothstep(.24,.62,abs(vUv.y-uFocus))*uAmt;vec2 st=uDir/uRes*b;
       vec4 c=texture2D(tDiffuse,vUv)*.2270270270;
       c+=(texture2D(tDiffuse,vUv+st*1.3846153846)+texture2D(tDiffuse,vUv-st*1.3846153846))*.3162162162;
       c+=(texture2D(tDiffuse,vUv+st*3.2307692308)+texture2D(tDiffuse,vUv-st*3.2307692308))*.0702702703;
@@ -530,13 +531,14 @@ const TiltShader = {
       gl_FragColor=c;}`,
 };
 const composer = new EffectComposer(renderer);
+composer.renderTarget1.samples = 4; composer.renderTarget2.samples = 4;
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.16, 0.4, 1.05);
 composer.addPass(bloom);
 const tilts = [0, 1, 2, 3].map((i) => {
   const t = new ShaderPass(TiltShader);
   t.uniforms.uDir.value.set(i % 2 ? 0 : 1, i % 2 ? 1 : 0);
-  t.uniforms.uAmt.value = i < 2 ? 2.2 : 1.1;
+  t.uniforms.uAmt.value = i < 2 ? 1.2 : 0.6;
   if (i === 3) t.uniforms.uVig.value = 1;
   composer.addPass(t);
   return t;
@@ -1360,7 +1362,25 @@ function clearWorld() {
   for (const r of rings) scene.remove(r.m);
   sheep = []; wolves = []; trail = []; ghosts = []; debris = []; flashes = []; rings = []; spList = [];
 }
+// iPhones mute web audio under the silent switch unless the page says it plays media
+let unlockEl = null;
+function iosPlayback() {
+  try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; return; } } catch (e) { /* not supported */ }
+  if (unlockEl || !/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) || !('ontouchend' in document)) return;
+  // older iOS: a silent looping <audio> switches the page to the media channel
+  unlockEl = document.createElement('audio');
+  unlockEl.setAttribute('x-webkit-airplay', 'deny'); unlockEl.preload = 'auto'; unlockEl.loop = true; unlockEl.volume = 0.01;
+  unlockEl.src = 'sfx/silence.mp3';
+  unlockEl.play().catch(() => { /* needs a later tap */ });
+}
+function wakeAudio() {
+  iosPlayback();
+  if (AC && AC.state !== 'running') AC.resume().catch(() => { /* retried on next touch */ });
+}
+addEventListener('pointerdown', wakeAudio, { capture: true });
+addEventListener('touchend', wakeAudio, { capture: true });
 function initAudio() {
+  iosPlayback();
   try {
     if (!AC) {
       AC = new (window.AudioContext || window.webkitAudioContext)();
@@ -1580,9 +1600,9 @@ function frame(t) {
   hud();
   edgeMarkers();
   frames++;
-  slow += dt > 1 / 40 ? 1 : 0;
+  slow += dt > 1 / 32 ? 1 : 0;
   if (frames >= 90) {
-    if (slow > 45 && PR > 0.8) { PR = Math.max(0.75, PR - 0.25); renderer.setPixelRatio(PR); resize(); }
+    if (slow > 60 && PR > 1.01) { PR = Math.max(1, PR - 0.25); renderer.setPixelRatio(PR); resize(); } // only on a really struggling phone, and never below 1x
     frames = 0; slow = 0;
   }
   requestAnimationFrame(frame);
