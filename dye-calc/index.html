@@ -110,7 +110,11 @@
         <input id="recipeName" maxlength="16" placeholder="이름 (예: 애쉬브라운 7)" aria-label="레시피 이름" autocomplete="off" enterkeyhint="done">
         <button class="save">지금 배합 저장</button>
       </form>
-      <p class="recipe-now" id="recipeNow"></p>
+      <div class="now-row">
+        <p class="recipe-now" id="recipeNow"></p>
+        <!-- 링크로 보내기: 받은 사람이 링크를 열면 이 배합이 그대로 들어간다 -->
+        <button class="glass link-btn" id="shareLinkBtn">링크로 보내기</button>
+      </div>
       <p class="recipe-msg" id="recipeMsg" aria-live="polite"></p>
       <ul class="recipe-list" id="recipeList"></ul>
       </div>

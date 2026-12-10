@@ -631,6 +631,7 @@
     if (!r) return;
     const { id: _id, name: _name, ...mix } = r;
     state = { ...state, ...mix, total: mix.total > 0 ? mix.total : state.total }; // 제목은 그대로 둔다
+    lastRecipe = r;
     selected = 0;
     typed = '';
     startFresh = true;
@@ -652,6 +653,78 @@
     sound.play('remove');
     renderSheet(r ? `"${r.name}" 지웠어요.` : '');
   }
+
+  // ---------- 링크로 보내기 ----------
+  // 지금 배합을 주소 뒤(#m=...)에 담는다. 받은 사람이 열면 그 배합이 들어가고, 레시피로 저장할 수 있게 이름 칸을 채워 준다.
+  // 주소의 # 뒤는 서버로 가지 않는다.
+  let lastRecipe = null; // 마지막으로 불러온 레시피. 배합이 그대로면 그 이름을 링크에 같이 담는다.
+  const toB64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const fromB64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (ch) => ch.charCodeAt(0)));
+  const sameMix = (a, b) => JSON.stringify(cleanMix(a)) === JSON.stringify(cleanMix(b));
+
+  function mixLink() {
+    const typedName = cleanName($('#recipeName').value, MAX_RECIPE_NAME);
+    const name = typedName || (lastRecipe && sameMix(lastRecipe, state) ? lastRecipe.name : '');
+    const url = `${location.origin}${location.pathname}#m=${toB64(JSON.stringify({ n: name, ...cleanMix(state) }))}`;
+    return { name, url };
+  }
+
+  async function shareLink() {
+    if (!(state.total > 0)) return renderSheet('총량을 넣은 뒤에 보내 주세요.');
+    const { name, url } = mixLink();
+    const plain = Object.assign(document.createElement('div'), { innerHTML: describe(state) }).textContent;
+    const text = `${name ? `[${name}] ` : ''}${plain}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'MixLab 배합', text, url });
+        return renderSheet('보냈어요. 받은 사람이 링크를 열면 이 배합이 그대로 들어가요.');
+      } catch (e) {
+        if (e.name === 'AbortError') return; // 공유창을 닫았을 때
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(`${text}\n${url}`);
+      sound.play('save');
+      renderSheet('링크를 복사했어요. 카카오톡이나 문자에 붙여 넣어 보내세요.');
+    } catch {
+      renderSheet(`이 주소를 복사해서 보내세요: ${url}`);
+    }
+  }
+
+  // 받은 링크 읽기. 이상한 값은 무시한다.
+  function readLink() {
+    const m = /^#m=([A-Za-z0-9_-]+)$/.exec(location.hash);
+    if (!m) return null;
+    history.replaceState(null, '', location.pathname + location.search); // 새로고침해도 다시 덮어쓰지 않게 지운다
+    try {
+      const v = JSON.parse(fromB64(m[1]));
+      if (!isMix(v)) return null;
+      return { name: cleanName(v.n, MAX_RECIPE_NAME), mix: cleanMix(v) };
+    } catch {
+      return null;
+    }
+  }
+
+  function takeLink(got) {
+    state = { ...state, ...got.mix }; // 제목은 그대로 둔다
+    selected = 0;
+    typed = '';
+    startFresh = true;
+    render();
+  }
+
+  function showReceived(got) {
+    tab = 'recipe';
+    openSheet();
+    $('#recipeName').value = got.name;
+    renderSheet(`받은 배합${got.name ? ` "${got.name}"` : ''}을 넣었어요. 레시피로 남기려면 이름을 확인하고 "지금 배합 저장"을 누르세요.`);
+  }
+
+  // 앱이 열려 있는 채로 링크를 다시 열었을 때
+  window.addEventListener('hashchange', () => {
+    const got = readLink();
+    if (got) { takeLink(got); showReceived(got); }
+  });
 
   // ---------- 손님 기록 ----------
   // 지금 배합을 손님 이름, 날짜, 메모와 함께 이 기기에 남긴다. 이름으로 찾아서 눌러 불러온다.
@@ -1086,6 +1159,9 @@
         showTab('client');
         sound.play('tube');
         break;
+      case 'shareLinkBtn':
+        shareLink();
+        break;
       case 'scaleBtn':
         openScale();
         break;
@@ -1144,7 +1220,8 @@
     document.head.appendChild(script);
   }
 
-  render();
+  const received = readLink();
+  if (received) takeLink(received); else render();
   start3D();
 
   // ---------- 여는 화면 ----------
@@ -1155,6 +1232,7 @@
     if (splash.classList.contains('gone')) return;
     splash.classList.add('gone');
     setTimeout(() => splash.remove(), 500);
+    if (received) showReceived(received); // 받은 링크로 열었으면 레시피 판을 열어 알려 준다
   };
   splash.addEventListener('pointerdown', hideSplash);
   setTimeout(hideSplash, matchMedia('(prefers-reduced-motion: reduce)').matches ? 2000 : 3200);

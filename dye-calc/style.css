@@ -396,6 +396,11 @@ button:focus-visible { outline: 2px solid #c9b3ff; outline-offset: 2px; }
 .recipe-del.armed { background: #8a2a3a; border-color: #ff8a9a; color: #fff !important; }
 .recipe-list .empty { display: block; padding: 22px 8px; text-align: center; font-size: 13.5px; line-height: 1.6; color: var(--mute); }
 
+/* 지금 배합 + 링크로 보내기 */
+.now-row { display: flex; align-items: center; gap: 8px; }
+.now-row .recipe-now { flex: 1; min-width: 0; }
+.sheet .link-btn { flex: none; min-height: 36px; padding: 0 12px; border-radius: 12px; font-size: 13px; font-weight: 700; color: #CCFF00; white-space: nowrap; }
+
 /* 레시피 | 손님 기록 탭 */
 .tabs { flex: 1; display: flex; gap: 4px; padding: 3px; border-radius: 14px; background: rgba(0, 0, 0, .35); border: 1px solid var(--edge); min-width: 0; }
 .sheet .tabs button { flex: 1; min-height: 34px; padding: 0 6px; border: 0; border-radius: 11px; background: none; font-size: 14px; font-weight: 600; color: var(--mute); white-space: nowrap; }
