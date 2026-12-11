@@ -1,0 +1,228 @@
+// 한국형 낚시어선 · 동승 낚시인
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { glowSprite } from './sea';
+
+const STATIONS = [ // z, 반폭, 뱃전 높이, 용골 깊이
+  [6.3, 1.72, 1.88, -.38], [5.2, 1.8, 1.86, -.5], [3.5, 1.86, 1.86, -.62], [1.2, 1.9, 1.88, -.7], [-1.2, 1.9, 1.92, -.72],
+  [-3.4, 1.84, 2.0, -.7], [-5.2, 1.66, 2.12, -.62], [-6.6, 1.36, 2.28, -.48], [-7.7, .92, 2.45, -.2], [-8.4, .42, 2.58, .25], [-8.8, .02, 2.7, .9],
+];
+function hullGeometry(): THREE.BufferGeometry {
+  const pos: number[] = [], col: number[] = [], idx: number[] = [];
+  const NP = 7; const white = new THREE.Color('#f1f2ef'), blue = new THREE.Color('#1d4f9c'), red = new THREE.Color('#8f2b22'), cap = new THREE.Color('#2a5fae');
+  const prof = (b: number, sh: number, k: number) => [[0, k], [b * .45, k * .85], [b * .82, k * .35], [b * .98, .12], [b, .55], [b * 1.02, sh - .25], [b * 1.03, sh]];
+  for (let side = -1; side <= 1; side += 2) {
+    const base = pos.length / 3;
+    for (const [z, b, sh, k] of STATIONS) {
+      for (const [x, y] of prof(b, sh, k)) {
+        pos.push(x * side, y, z);
+        const c = y < .06 ? red : y < .32 ? blue : y > sh - .2 ? cap : white; col.push(c.r, c.g, c.b);
+      }
+    }
+    for (let s = 0; s < STATIONS.length - 1; s++) for (let p = 0; p < NP - 1; p++) {
+      const a = base + s * NP + p, b2 = a + 1, c = a + NP, d = c + 1;
+      if (side > 0) idx.push(a, c, b2, b2, c, d); else idx.push(a, b2, c, b2, d, c);
+    }
+  }
+  // 선미 트랜섬
+  const st = STATIONS[0]; const tb = pos.length / 3; const tp = prof(st[1], st[2], st[3]);
+  for (const s of [-1, 1]) for (const [x, y] of tp) { pos.push(x * s, y, st[0]); const c = y < .06 ? red : y < .32 ? blue : white; col.push(c.r, c.g, c.b); }
+  for (let p = 0; p < NP - 1; p++) { const a = tb + p, b2 = tb + p + 1, c = tb + NP + p, d = tb + NP + p + 1; idx.push(a, c, b2, b2, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  g.computeVertexNormals(); return g;
+}
+function halfBeamAt(z: number, y = 1.0): number {
+  for (let i = 0; i < STATIONS.length - 1; i++) {
+    const a = STATIONS[i], b = STATIONS[i + 1];
+    if (z <= a[0] && z >= b[0]) { const t = (a[0] - z) / (a[0] - b[0]); return (a[1] + (b[1] - a[1]) * t) * .99; }
+  }
+  return 0;
+}
+export function gunwaleAt(z: number): number {
+  for (let i = 0; i < STATIONS.length - 1; i++) {
+    const a = STATIONS[i], b = STATIONS[i + 1];
+    if (z <= a[0] && z >= b[0]) { const t = (a[0] - z) / (a[0] - b[0]); return a[2] + (b[2] - a[2]) * t; }
+  }
+  return 1.9;
+}
+
+function deckTexture(): THREE.Texture {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!;
+  g.fillStyle = '#bfc4c6'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '60,66,70'},${Math.random() * .25})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+  g.strokeStyle = 'rgba(70,76,80,.35)'; g.lineWidth = 2;
+  for (let y = 0; y < 256; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); }
+  // 물 얼룩
+  for (let i = 0; i < 6; i++) { const gr = g.createRadialGradient(Math.random() * 256, Math.random() * 256, 0, 128, 128, 90); gr.addColorStop(0, 'rgba(90,100,105,.18)'); gr.addColorStop(1, 'rgba(90,100,105,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 7); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function flagTexture(): THREE.Texture {
+  const c = document.createElement('canvas'); c.width = 192; c.height = 128; const g = c.getContext('2d')!;
+  g.fillStyle = '#fbfbfb'; g.fillRect(0, 0, 192, 128);
+  g.save(); g.translate(96, 64); g.rotate(Math.atan2(2, 3));
+  g.fillStyle = '#c60c30'; g.beginPath(); g.arc(0, 0, 24, Math.PI, 0); g.fill();
+  g.fillStyle = '#003478'; g.beginPath(); g.arc(0, 0, 24, 0, Math.PI); g.fill();
+  g.fillStyle = '#c60c30'; g.beginPath(); g.arc(-12, 0, 12, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#003478'; g.beginPath(); g.arc(12, 0, 12, 0, Math.PI * 2); g.fill();
+  g.restore();
+  g.fillStyle = '#111';
+  const bars = (x: number, y: number, rot: number, pat: number[]) => { g.save(); g.translate(x, y); g.rotate(rot); pat.forEach((b, i) => { const yy = -10 + i * 8; if (b) g.fillRect(-12, yy, 24, 5); else { g.fillRect(-12, yy, 10, 5); g.fillRect(2, yy, 10, 5); } }); g.restore(); };
+  const a = Math.atan2(2, 3);
+  bars(34, 24, -a + Math.PI / 2 - Math.PI / 2 - a * 0 + a, [1, 1, 1]); bars(158, 104, a, [0, 0, 0]);
+  bars(158, 24, -a, [0, 1, 0]); bars(34, 104, -a, [1, 0, 1]);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+const L = (c: string, extra: any = {}) => new THREE.MeshLambertMaterial({ color: c, ...extra });
+const S = (c: string, r = .5, m = 0, extra: any = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...extra });
+
+export interface Angler { g: THREE.Group; rodPivot: THREE.Group; tip: THREE.Object3D; arm: THREE.Group; facing: number; state: number; t: number; fish?: THREE.Object3D | null; catchT: number; }
+
+function makeAngler(vest: string, cap: string, jacket: string, pants = '#2b2f36'): Angler {
+  const g = new THREE.Group();
+  const skin = S('#c99a7a', .7);
+  const legG = new THREE.CapsuleGeometry(.09, .7, 4, 8);
+  for (const x of [-.11, .11]) { const l = new THREE.Mesh(legG, S(pants, .8)); l.position.set(x, .45, 0); g.add(l); }
+  for (const x of [-.11, .11]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.14, .12, .28), S('#1c1c1c', .9)); b.position.set(x, .06, -.04); g.add(b); } // 장화
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.2, .45, 4, 10), S(jacket, .85)); torso.position.y = 1.15; torso.scale.set(1.05, 1, .75); g.add(torso);
+  const v = new THREE.Mesh(new THREE.CapsuleGeometry(.215, .3, 4, 10), S(vest, .6)); v.position.y = 1.2; v.scale.set(1.08, 1, .82); g.add(v); // 구명조끼
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(.44, .03, .34), S('#d9dde0', .3, .3, { emissive: '#222' })); strip.position.y = 1.08; g.add(strip);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.13, 14, 12), skin); head.position.y = 1.68; g.add(head);
+  const capM = new THREE.Mesh(new THREE.SphereGeometry(.14, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), S(cap, .7)); capM.position.y = 1.7; g.add(capM);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .02, 12, 1, false, 0, Math.PI), S(cap, .7)); brim.position.set(0, 1.72, -.08); brim.rotation.y = Math.PI / 2; brim.scale.set(1, 1, 1.4); g.add(brim);
+  const mask = new THREE.Mesh(new THREE.SphereGeometry(.132, 12, 8, Math.PI * .15, Math.PI * .7, Math.PI * .5, Math.PI * .28), S('#2a2e35', .9)); mask.position.y = 1.67; mask.rotation.y = Math.PI; g.add(mask); // 넥워머
+  // 팔 + 로드
+  const arm = new THREE.Group(); arm.position.set(0, 1.32, -.1); g.add(arm);
+  for (const x of [-.17, .17]) { const a = new THREE.Mesh(new THREE.CapsuleGeometry(.06, .42, 4, 8), S(jacket, .85)); a.position.set(x, -.12, -.2); a.rotation.x = 1.1; a.rotation.z = -x * 1.2; arm.add(a); }
+  const rodPivot = new THREE.Group(); rodPivot.position.set(.05, -.18, -.38); arm.add(rodPivot);
+  const segs = 6; let parent: THREE.Object3D = rodPivot; let tip: THREE.Object3D = rodPivot;
+  for (let i = 0; i < segs; i++) {
+    const seg = new THREE.Group(); seg.position.y = i === 0 ? 0 : .34; parent.add(seg);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(.008 - i * .0011, .013 - i * .0011, .34, 6), S(i < 1 ? '#111' : '#262a30', .4, .2)); m.position.y = .17; seg.add(m);
+    parent = seg; tip = seg;
+  }
+  const tipEnd = new THREE.Object3D(); tipEnd.position.y = .34; tip.add(tipEnd);
+  rodPivot.rotation.x = -1.05;
+  const reel = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .07, 12), S('#30343a', .35, .6)); reel.rotation.z = Math.PI / 2; reel.position.set(0, .08, .03); rodPivot.add(reel);
+  return { g, rodPivot, tip: tipEnd, arm, facing: 0, state: 0, t: Math.random() * 10, catchT: 0 };
+}
+
+export interface Boat {
+  group: THREE.Group; anglers: Angler[]; lampL: THREE.PointLight[]; lampSprites: THREE.Sprite[]; bulbs: THREE.Mesh[]; radar: THREE.Object3D; flag: THREE.Mesh;
+  cabinGlow: THREE.MeshStandardMaterial; lampWorld: THREE.Vector3[]; update(t: number, night: number, wind: number): void;
+  deckY: number; seats: { cooler: THREE.Object3D };
+}
+
+export function makeBoat(): Boat {
+  const group = new THREE.Group();
+  const hull = new THREE.Mesh(hullGeometry(), S('#ffffff', .45, .05, { vertexColors: true, side: THREE.DoubleSide }));
+  group.add(hull);
+  // 갑판
+  const shape = new THREE.Shape();
+  const zs = STATIONS.map(s => s[0]).filter(z => z > -8.4);
+  shape.moveTo(-halfBeamAt(zs[0]), zs[0]);
+  for (const z of zs) shape.lineTo(-halfBeamAt(z) * 1.025, z);
+  for (const z of [...zs].reverse()) shape.lineTo(halfBeamAt(z) * 1.025, z);
+  const deckG = new THREE.ShapeGeometry(shape); deckG.rotateX(Math.PI / 2);
+  const uv = deckG.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3.8, uv.getY(i) / 15);
+  const deck = new THREE.Mesh(deckG, S('#ffffff', .85, 0, { map: deckTexture() })); deck.position.y = 1.0; group.add(deck);
+  // 뱃전 캡 + 난간
+  const capPts = (side: number, dy: number) => STATIONS.filter(s => s[0] > -8.6).map(([z, b, sh]) => new THREE.Vector3(b * 1.03 * side, sh + dy, z));
+  const stain = S('#cfd6db', .25, .9);
+  const parts: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    const cap = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(capPts(side, .02)), 40, .07, 6); parts.push(cap);
+    const rail = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(capPts(side, .42).slice(0, 8)), 30, .025, 6); parts.push(rail);
+    for (const [z, b, sh] of STATIONS.slice(0, 8)) { const p = new THREE.CylinderGeometry(.02, .02, .42, 6); p.translate(b * 1.03 * side, sh + .21, z); parts.push(p); }
+  }
+  const sternRail = new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(-1.75, 2.28, 6.3), new THREE.Vector3(1.75, 2.28, 6.3)), 4, .025, 6); parts.push(sternRail);
+  group.add(new THREE.Mesh(mergeGeometries(parts), stain));
+  // 조타실
+  const cab = new THREE.Group(); group.add(cab);
+  const cabBody = new THREE.Mesh(new THREE.BoxGeometry(2.7, 2.2, 3.9), S('#f4f5f3', .5)); cabBody.position.set(0, 2.1, -4.5); cab.add(cabBody);
+  const glass = S('#1a2630', .1, .4, { emissive: '#000000' });
+  const cabinGlow = glass;
+  for (const [w, h, d, x, y, z] of [[2.72, .7, 3.2, 0, 2.7, -4.6], [2.4, .7, .05, 0, 2.7, -6.47]] as number[][]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glass); m.position.set(x, y, z); cab.add(m); }
+  const door = new THREE.Mesh(new THREE.BoxGeometry(.8, 1.7, .06), S('#d9dcde', .5)); door.position.set(.5, 1.9, -2.53); cab.add(door);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(3.0, .14, 4.3), S('#e9ebe8', .6)); roof.position.set(0, 3.27, -4.5); cab.add(roof);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.74, .16, 3.94), S('#1d4f9c', .5)); stripe.position.set(0, 1.55, -4.5); cab.add(stripe);
+  // 선명 판
+  const nc = document.createElement('canvas'); nc.width = 256; nc.height = 64; const ng = nc.getContext('2d')!;
+  ng.fillStyle = '#f4f5f3'; ng.fillRect(0, 0, 256, 64); ng.fillStyle = '#1d4f9c'; ng.font = 'bold 40px sans-serif'; ng.textAlign = 'center'; ng.fillText('바다손맛호', 128, 46);
+  const nt = new THREE.CanvasTexture(nc); nt.colorSpace = THREE.SRGBColorSpace;
+  const nameP = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .4), new THREE.MeshBasicMaterial({ map: nt })); nameP.position.set(0, 2.05, -2.52); cab.add(nameP);
+  // 마스트·레이더·안테나
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(.06, .08, 3.4, 8), stain); mast.position.set(0, 4.9, -4.2); group.add(mast);
+  const radar = new THREE.Group(); radar.position.set(0, 5.4, -4.2); group.add(radar);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(1.3, .12, .16), S('#eeeeea', .5)); radar.add(bar);
+  for (const x of [-.9, .9]) { const a = new THREE.Mesh(new THREE.CylinderGeometry(.015, .02, 2.2, 5), S('#f5f5f5', .5)); a.position.set(x, 4.4, -5.6); a.rotation.z = x * -.08; group.add(a); }
+  // 깃발
+  const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(.025, .03, 2.6, 6), stain); flagPole.position.set(-1.2, 3.3, 6.15); group.add(flagPole);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(.9, .6, 10, 4), new THREE.MeshLambertMaterial({ map: flagTexture(), side: THREE.DoubleSide }));
+  flag.position.set(-1.2 - .02, 4.25, 6.15 + .45); flag.rotation.y = Math.PI / 2; group.add(flag);
+  flag.userData.base = (flag.geometry.attributes.position.array as Float32Array).slice();
+  // 집어등 라인
+  const bulbs: THREE.Mesh[] = []; const lampSprites: THREE.Sprite[] = [];
+  const bulbMat = new THREE.MeshStandardMaterial({ color: '#f2fff4', emissive: '#000000', roughness: .3 });
+  const wireParts: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 7; i++) {
+      const z = -1.8 + i * 1.2; const x = side * 1.35; const y = 3.55;
+      const housing = new THREE.CylinderGeometry(.08, .12, .16, 8); housing.translate(x, y + .08, z); wireParts.push(housing);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), bulbMat); b.position.set(x, y - .02, z); group.add(b); bulbs.push(b);
+      const s = glowSprite('#e8fff0', 2.2, 0); s.position.set(x, y - .05, z); group.add(s); lampSprites.push(s);
+    }
+    const wire = new THREE.CylinderGeometry(.012, .012, 8.4, 4); wire.rotateX(Math.PI / 2); wire.translate(side * 1.35, 3.75, 1.8); wireParts.push(wire);
+    for (const z of [-2.2, 6.0]) { const p = new THREE.CylinderGeometry(.03, .03, 1.9, 6); p.translate(side * 1.45, 2.85, z); wireParts.push(p); }
+  }
+  group.add(new THREE.Mesh(mergeGeometries(wireParts), S('#9aa4aa', .4, .6)));
+  const lampL: THREE.PointLight[] = [];
+  for (const [x, z] of [[-1.1, 1.2], [1.1, 1.2]]) { const pl = new THREE.PointLight('#e6fff0', 0, 16, 1.8); pl.position.set(x, 3.3, z); group.add(pl); lampL.push(pl); }
+  // 갑판 소품: 쿨러, 밑밥통, 로드 거치대, 미끼통
+  const cooler = new THREE.Group(); cooler.position.set(-.65, 1.0, 2.15); group.add(cooler);
+  const cb = new THREE.Mesh(new THREE.BoxGeometry(.62, .42, .4), S('#2d6fb8', .5)); cb.position.y = .21; cooler.add(cb);
+  const cl = new THREE.Mesh(new THREE.BoxGeometry(.66, .08, .44), S('#f2f2ee', .5)); cl.position.y = .46; cooler.add(cl);
+  const bucket = new THREE.Mesh(new THREE.CylinderGeometry(.2, .17, .36, 14, 1, true), S('#e8b020', .6, 0, { side: THREE.DoubleSide })); bucket.position.set(-.9, 1.18, .55); group.add(bucket);
+  const water = new THREE.Mesh(new THREE.CircleGeometry(.18, 14), S('#4a5a40', .2)); water.rotation.x = -Math.PI / 2; water.position.set(-.9, 1.3, .55); group.add(water);
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(.34, .06, .24), S('#e04a2a', .6)); tray.position.set(-1.7, gunwaleAt(1.0) + .06, 1.0); group.add(tray);
+  for (const [x, z] of [[-1.82, 1.85], [-1.82, -1.3], [1.82, .4], [1.82, 3.4], [-1.82, 4.4]]) {
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .3, 8, 1, true), stain); h.position.set(x, gunwaleAt(z) + .05, z); h.rotation.z = x < 0 ? .5 : -.5; group.add(h);
+  }
+  // 좌석 번호판
+  for (const [x, z, n] of [[-1.86, 1.55, 7], [-1.86, -1.0, 6], [1.86, .4, 3], [1.86, 3.4, 2]] as number[][]) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g2 = c.getContext('2d')!; g2.fillStyle = '#ffd400'; g2.fillRect(0, 0, 64, 64); g2.fillStyle = '#111'; g2.font = 'bold 44px sans-serif'; g2.textAlign = 'center'; g2.fillText(String(n), 32, 48);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(.18, .18), new THREE.MeshLambertMaterial({ map: t }));
+    p.position.set(x * .985, gunwaleAt(z) - .18, z); p.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; group.add(p);
+  }
+  // 동승 낚시인
+  const anglers: Angler[] = [];
+  const spots: [number, number, number, string, string, string][] = [
+    [-1.3, -1.1, Math.PI / 2, '#ff6a1f', '#2b2d30', '#3b4a5a'], [1.3, .4, -Math.PI / 2, '#e8352b', '#f0f0ec', '#2c3a2c'],
+    [1.3, 3.4, -Math.PI / 2, '#ff8a1f', '#1e3f7a', '#4a3a30'], [.4, 5.6, Math.PI, '#d9e021', '#8a2b2b', '#2a2a30'],
+  ];
+  for (const [x, z, f, vest, cap, jk] of spots) {
+    const a = makeAngler(vest, cap, jk); a.g.position.set(x, 1.0, z); a.g.rotation.y = f; a.facing = f; group.add(a.g); anglers.push(a);
+  }
+  const lampWorld = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const tmp = new THREE.Vector3();
+  const boat: Boat = {
+    group, anglers, lampL, lampSprites, bulbs, radar, flag, cabinGlow, lampWorld, deckY: 1.0, seats: { cooler },
+    update(t: number, night: number, wind: number) {
+      radar.rotation.y = t * 2.2;
+      const on = night;
+      bulbMat.emissive.setRGB(on * 1.6, on * 1.8, on * 1.65);
+      for (const s of lampSprites) s.material.opacity = on * .9;
+      for (const l of lampL) l.intensity = on * 3.2;
+      glass.emissive.setRGB(.05 * on, .09 * on, .08 * on);
+      // 깃발 펄럭임
+      const pa = flag.geometry.attributes.position as THREE.BufferAttribute; const base = flag.userData.base as Float32Array;
+      for (let i = 0; i < pa.count; i++) { const x = base[i * 3] + .45; pa.setZ(i, Math.sin(x * 6 - t * (4 + wind * .5)) * .06 * x * (.5 + wind * .08)); }
+      pa.needsUpdate = true;
+      for (let i = 0; i < 4; i++) {
+        const b = bulbs[[1, 4, 8, 11][i]]; b.getWorldPosition(tmp); lampWorld[i].copy(tmp);
+      }
+    },
+  };
+  return boat;
+}

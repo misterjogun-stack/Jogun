@@ -1,0 +1,450 @@
+// 바다 손맛 — 메인 게임 루프
+import './style.css';
+import * as THREE from 'three';
+import { World } from './gfx/world3d';
+import { FishingSim, resolveGear, Gear } from './sim/fishing';
+import { Menus, GameAPI } from './ui/menus';
+import { Hud } from './ui/hud';
+import { load, save as persist, reset, SaveData } from './core/save';
+import { sfx, vibrate } from './core/audio';
+import { LOC, RIGS, COOLERS, MISSIONS, Location } from './data/world';
+import { SP, Species, legalMeasure, legalLimit, weightOf } from './data/species';
+import { makeFishModel, FishModel, renderThumb } from './gfx/fishmodels';
+import { josa } from './core/josa';
+import { weatherFor, lunarAge, mulTtae, DEPART_HOUR, Env, fmtDate, activeSpecies } from './core/conditions';
+
+const isMobile = /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 900);
+const won = (n: number) => n.toLocaleString('ko-KR') + '원';
+
+interface Trip {
+  loc: Location; date: Date; depart: string; hour: number; endHour: number; travel: number; travelLeft: number;
+  stats: { count: number; kg: number; reward: number; bySp: Record<string, number>; best: any; lost: number; released: number; xp: number; locName: string; dateStr: string };
+  pendingMove: boolean; ending: boolean; revealed: boolean; env: Env;
+}
+interface LandAnim { t: number; list: { sp: Species; len: number; w: number; trophy: boolean }[]; models: FishModel[]; from: THREE.Vector3[]; method: string; stage: number; to?: THREE.Vector3; kind?: 'keep' | 'release'; ink: boolean }
+
+class Game implements GameAPI {
+  save: SaveData = load();
+  world: World; sim: FishingSim | null = null; menus: Menus; hud: Hud;
+  trip: Trip | null = null; paused = false; inTrip = false;
+  fishM: FishModel[] = []; land: LandAnim | null = null; kick = 0;
+  splash: { pts: THREE.Points; pos: Float32Array; vel: Float32Array; life: Float32Array; n: number };
+  thumbs = new Map<string, string>(); frameT = 0; frames = 0; pr = 1; prMax = 1.5; timeAcc = 0;
+  npc: { st: number; t: number; fish: FishModel | null; seat: number; next: number }[] = [];
+  lastT = performance.now(); setT = 0;
+
+  constructor() {
+    const q = this.qualityLevel();
+    this.world = new World(document.getElementById('gl') as HTMLCanvasElement, q);
+    this.applyPR();
+    this.menus = new Menus(this); this.hud = new Hud({
+      sim: () => (this.paused || this.land ? null : this.sim), assist: () => this.save.settings.assist, lefty: () => this.save.settings.lefty,
+      look: (dx, dy) => { if (!this.land) this.world.look(dx, dy); }, hookset: () => this.hookset(), menu: () => this.openPause(),
+      landing: m => this.sim?.land(m), netKind: () => this.sim?.gear.net.kind || 'net', isCounter: () => !!this.sim?.gear.reel.counter,
+      coolerInfo: () => [this.trip?.stats.kg || 0, (COOLERS.find(c => c.id === this.save.equip.cooler) || COOLERS[0]).cap],
+    });
+    // 물보라 입자
+    const n = 160; const pos = new Float32Array(n * 3).fill(-999); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: '#e8f4f8', size: .07, transparent: true, opacity: .85, depthWrite: false }));
+    pts.frustumCulled = false; pts.renderOrder = 3; this.world.scene.add(pts);
+    this.splash = { pts, pos, vel: new Float32Array(n * 3), life: new Float32Array(n), n };
+    for (let i = 0; i < 4; i++) this.npc.push({ st: 0, t: 0, fish: null, seat: [6, 3, 2, 1][i], next: 20 + Math.random() * 40 });
+    this.applySettings();
+    // 타이틀 장면
+    this.world.setLocation(LOC.harbor, 3); this.world.setCam('title');
+    const d = new Date(); this.world.setTime(d, 17.6, { ...weatherFor(d, LOC.harbor), kind: 'clear', cloud: .25, fog: .05, rain: 0, wave: .5 } as any, lunarAge(d));
+    this.menus.show('title');
+    window.addEventListener('resize', () => this.world.resize());
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.inTrip && !this.paused) this.openPause(); sfx.ctx?.suspend(); } else sfx.ctx?.resume(); });
+    for (const ev of ['pointerdown', 'touchend', 'click']) window.addEventListener(ev, () => sfx.init(), { once: true });
+    (window as any).__game = this; (window as any).__species = SP;
+    const boot = document.getElementById('boot')!; (document.getElementById('bootBar') as HTMLElement).style.width = '100%';
+    setTimeout(() => { boot.style.opacity = '0'; setTimeout(() => boot.remove(), 650); }, 250);
+    requestAnimationFrame(() => this.loop());
+  }
+  qualityLevel() { const q = this.save.settings.quality; return q === 'low' ? 0 : q === 'mid' ? 1 : q === 'high' ? 2 : isMobile ? 1 : 2; }
+  applyPR() {
+    const q = this.save.settings.quality; const dpr = window.devicePixelRatio || 1;
+    this.prMax = q === 'low' ? Math.min(dpr, 1) : q === 'mid' ? Math.min(dpr, 1.5) : q === 'high' ? Math.min(dpr, 2) : Math.min(dpr, isMobile ? 1.6 : 1.75);
+    this.pr = q === 'auto' ? Math.min(this.prMax, isMobile ? 1.25 : 1.5) : this.prMax;
+    this.world.setPixelRatio(this.pr);
+  }
+  applySettings() {
+    const st = this.save.settings; sfx.setVolume(st.volume); this.world.shake = st.shake;
+    document.body.classList.toggle('lefty', st.lefty);
+    const q = this.qualityLevel(); if (q !== this.world.quality) { this.world.quality = q; this.world.buildOcean(); if (this.world.loc) this.world.setLocation(this.world.loc, 3); }
+    this.applyPR();
+  }
+  thumb(sp: Species, sil: boolean) {
+    const k = sp.id + (sil ? '_s' : ''); let v = this.thumbs.get(k);
+    if (!v) { v = renderThumb(this.world.renderer, sp, 150, sil); this.thumbs.set(k, v); }
+    return v;
+  }
+  tripEnv() { return this.trip ? this.trip.env : null; }
+  tripStats() { return this.trip?.stats || { count: 0, kg: 0, reward: 0 }; }
+  resetAll() { this.save = reset(); persist(this.save, true); this.menus.g = this; this.applySettings(); }
+
+  // ── 출조 ──
+  startTrip(locId: string, date: Date, depart: string) {
+    sfx.init();
+    const loc = LOC[locId]; const w = weatherFor(date, loc); const age = lunarAge(date);
+    const h0 = DEPART_HOUR[depart];
+    const env: Env = { date, hour: h0, loc, weather: w, tideStrength: mulTtae(age).strength, moonAge: age, lightBoost: 1 };
+    this.trip = {
+      loc, date, depart, hour: h0, endHour: h0 + loc.travel / 60 + 6, travel: loc.travel / 60, travelLeft: loc.travel / 60, env,
+      stats: { count: 0, kg: 0, reward: 0, bySp: {}, best: null, lost: 0, released: 0, xp: 0, locName: loc.name, dateStr: fmtDate(date) },
+      pendingMove: false, ending: false, revealed: false,
+    };
+    this.world.setLocation(loc, Math.floor(date.getTime() / 864e5) + locId.length);
+    this.world.scenery!.group.position.z = -260;
+    this.world.setCam('fp'); this.world.lookYaw = 0; this.world.lookPitch = -.12;
+    const sim = new FishingSim(); sim.assist = this.save.settings.assist;
+    const gear = resolveGear(this.save.equip); sim.setup(env, gear); sim.skill = this.level();
+    sim.phase = 'moving'; sim.moveT = 6; this.sim = sim; this.applyGearVisual(gear);
+    this.inTrip = true; this.paused = false; this.hud.show(true);
+    this.save.stats.trips++; persist(this.save);
+    this.hud.toast(`<b>${josa(loc.name, '으로/로')}</b> 출항! 이동 시간 약 ${loc.travel}분`, 'cap', 4200);
+    if (w.kind === 'fog') this.hud.toast('해무가 짙어요. 시야가 좁습니다.', 'warn');
+    if (!this.save.tutorial) this.hud.tutStep = 0;
+  }
+  level() { let lv = 1, need = 60, acc = 0; while (this.save.xp >= acc + need && lv < 30) { acc += need; lv++; need = Math.round(need * 1.35); } return lv; }
+  applyGearVisual(g: Gear) {
+    const t = this.world.tackle; t.setRod(g.rod.len, g.rod.color); t.buildReel(g.reel.kind); t.setLure(g.bait.cat, g.bait.color);
+  }
+  gearChanged() {
+    if (!this.sim) return; const g = resolveGear(this.save.equip); this.sim.setGear(g); this.applyGearVisual(g);
+    if (['fishing', 'dropping', 'biting', 'snag'].includes(this.sim.phase)) { this.sim.resetRig(); this.sim.reupT = 2; this.hud.toast('채비를 올려 새로 묶었습니다.'); }
+  }
+  openPause() { if (!this.inTrip) return; this.paused = true; this.hud.show(false); this.menus.show('pause'); }
+  resume() { this.paused = false; this.hud.show(true); }
+  endTrip() {
+    if (!this.trip) return;
+    const st = this.trip.stats; this.save.counters.maxTripKg = Math.max(this.save.counters.maxTripKg || 0, st.kg);
+    this.checkMissions(); persist(this.save, true);
+    this.clearFish(); this.land = null; this.inTrip = false; this.paused = false; this.sim = null; this.hud.show(false);
+    document.getElementById('sheet')!.className = '';
+    this.menus.show('summary', { stats: st }); this.trip = null;
+    this.world.setCam('title'); this.world.moving = 0;
+  }
+  hookset() {
+    const s = this.sim; if (!s) return; this.kick = .55; s.hookset();
+  }
+  clearFish() { for (const m of this.fishM) { this.world.scene.remove(m.group); m.dispose(); } this.fishM = []; }
+
+  // ── 이벤트 처리 ──
+  handle(e: { type: string; text?: string; kind?: string; data?: any }) {
+    const s = this.sim!; const hud = this.hud; const vib = this.save.settings.vibrate; const assist = this.save.settings.assist;
+    switch (e.type) {
+      case 'msg': hud.toast(e.text!, e.kind); break;
+      case 'drop': sfx.click(); break;
+      case 'clutch': sfx.burst(1800, 5, .05, .3); break;
+      case 'bottom': sfx.bottom(); vibrate(vib, 25); hud.toast(`바닥! 수심 ${s.rigDepth.toFixed(1)}m — 살짝 감아 띄우세요`, 'info', 2200); this.world.tackle.vib = .5; break;
+      case 'tap': { const str = e.data.str; sfx.tick(Math.min(1.2, str)); vibrate(vib, 15 + str * 15); this.world.tackle.vib = Math.max(this.world.tackle.vib, .4 + str * .6); if (assist) hud.cue('툭', '', 350); break; }
+      case 'pull': sfx.thump(1); vibrate(vib, 45); this.world.tackle.vib = 1.2; if (assist) hud.cue(e.data?.squid ? '멈칫! 챔질!' : e.data?.strike ? '쾅! 챔질!' : '끌고 간다! 챔질!', 'warn', 900); break;
+      case 'weight': vibrate(vib, 20); if (assist) hud.cue('묵직…', '', 900); break;
+      case 'bitestart': break;
+      case 'hookanim': this.kick = .55; sfx.hookset(); break;
+      case 'hookset': if (e.kind === 'miss') { hud.cue('헛챔질', 'bad'); hud.toast(e.text!, 'warn', 2000); } break;
+      case 'hooked': {
+        sfx.thump(1.3); vibrate(vib, [60, 40, 90]); hud.cue('히트!', 'good', 1100);
+        const w = e.data.w; hud.toast(w > 4 ? '엄청 무겁다! 대물 예감!' : w > 1.2 ? '묵직한 손맛! 드랙을 확인하세요' : '걸었다! 천천히 감아 올리세요', 'good');
+        this.clearFish(); const f = s.fish[0]; const m = makeFishModel(f.sp, f.len); m.setPose('fight'); this.world.scene.add(m.group); this.fishM.push(m);
+        this.trip!.revealed = false;
+        if (this.hud.tutStep >= 0) this.hud.tutStep = 1; break;
+      }
+      case 'multi': { hud.toast(e.text!, 'good'); const f = s.fish[s.fish.length - 1]; const m = makeFishModel(f.sp, f.len); m.setPose('fight'); this.world.scene.add(m.group); this.fishM.push(m); sfx.thump(.7); break; }
+      case 'run': break;
+      case 'shake': vibrate(vib, [20, 30, 20]); break;
+      case 'jump': hud.cue('점프!', 'warn'); hud.toast(e.text!, 'warn', 1800); sfx.splash(1.2); this.spawnSplash(s.fish[0].pos, 22, 3); break;
+      case 'charge': hud.toast(e.text!, 'warn', 1800); break;
+      case 'spin': if (Math.random() < .5) hud.toast('몸을 비틀며 버틴다!', 'warn', 1400); break;
+      case 'surface': {
+        const f = s.fish[0]; sfx.splash(1); this.spawnSplash(f.pos, 18, 2);
+        hud.cue(f.sp.name, 'good', 1200); hud.toast(`${josa(f.sp.name, '이/가')} 수면에 떴습니다! ${f.w > 2.5 ? '뜰채나 갸프로 안전하게!' : '들어뽕 해도 될 크기예요.'}`, 'good');
+        if (this.hud.tutStep >= 0) this.hud.tutStep = 2; break;
+      }
+      case 'break': {
+        sfx.snap(); vibrate(vib, 220); hud.cue('팅!', 'bad', 1100); hud.toast(e.text!, 'bad', 3600);
+        if (e.data?.sp) { this.save.stats.lost++; this.trip!.stats.lost++; }
+        if (e.data?.rigLost) this.rigCost(); this.clearFish(); break;
+      }
+      case 'escape': {
+        hud.cue('빠졌다…', 'bad', 1100); hud.toast(e.text!, 'bad', 3200); this.save.stats.lost++; this.trip!.stats.lost++;
+        if (e.data?.rigLost) this.rigCost();
+        for (const m of this.fishM) { m.setPose('swim'); } setTimeout(() => this.clearFish(), 900); break;
+      }
+      case 'snag': sfx.thump(.6); vibrate(vib, 40); hud.cue('밑걸림!', 'warn'); hud.toast(e.text!, 'warn', 3200); break;
+      case 'free': sfx.click(); break;
+      case 'tangle': hud.toast(e.text!, 'npc', 3600); break;
+      case 'baitgone': hud.toast('미끼가 따였어요. <b>회수</b>해서 새 미끼를 다세요.', 'warn', 3200); break;
+      case 'rebait': hud.toast('새 미끼를 끼웠습니다.', 'info', 1500); break;
+      case 'upready': if (this.trip?.pendingMove) this.startMove(); else if (this.trip?.ending) this.finishTrip(); break;
+      case 'cast': sfx.burst(1500, 1, .5, .25, 'bandpass'); sfx.setSpool(4); setTimeout(() => sfx.setSpool(0), 900); break;
+      case 'splash': sfx.splash(.4); this.spawnSplash(s.rigPos.clone().setY(0), 10, 1.2); break;
+      case 'captainmove': {
+        if (this.trip!.ending) break;
+        sfx.horn(2); hud.toast('포인트 이동합니다! 채비 올려 주세요~', 'cap', 3500); this.trip!.pendingMove = true;
+        if (['fishing', 'dropping', 'biting'].includes(s.phase)) s.reup(); else if (s.phase === 'ready') this.startMove();
+        break;
+      }
+      case 'arrived': {
+        sfx.horn(1); this.world.moving = 0;
+        const rec = s.recSinker();
+        hud.toast(`자, 내리세요! 수심 <b>${s.spotDepth.toFixed(0)}m</b>. ${this.trip!.travelLeft > 0 ? s.loc.captain : ''} (권장 봉돌 ${rec}호)`, 'cap', 5200);
+        this.trip!.travelLeft = 0;
+        if (s.gear.sinker < rec * .55 && !s.isCastRig()) hud.toast(`지금 봉돌(${s.gear.sinker}호)은 가벼워요. 메뉴 → 채비 변경에서 바꿔 보세요.`, 'warn', 4200);
+        break;
+      }
+      case 'landed': this.startLanding(e.data.fish, e.data.method); break;
+    }
+  }
+  rigCost() {
+    const s = this.sim!; const c = Math.round((s.gear.rig.price * .12 + s.gear.sinker * 60 + 800) / 100) * 100;
+    this.save.money = Math.max(0, this.save.money - c); persist(this.save); this.hud.toast(`채비 손실 −${won(c)}`, 'bad', 2400);
+  }
+  startMove() { const s = this.sim!; this.trip!.pendingMove = false; s.phase = 'moving'; s.moveT = 7; this.world.moving = 1; this.clearFish(); }
+  finishTrip() { this.hud.toast('입항합니다. 수고하셨습니다!', 'cap'); setTimeout(() => this.endTrip(), 1600); }
+
+  // ── 랜딩 연출 ──
+  startLanding(list: { sp: Species; len: number; w: number; trophy: boolean }[], method: string) {
+    const s = this.sim!; sfx.splash(1.1); if (method === 'net') sfx.net();
+    const from = s.fish.map(f => f.pos.clone());
+    const ceph = ['octopus', 'squid', 'cuttle'].includes(list[0].sp.body);
+    this.land = { t: 0, list, models: this.fishM.slice(), from, method, stage: 0, ink: ceph && list[0].sp.fight.ink && Math.random() < .6 };
+    this.fishM = [];
+    if (method === 'net') { this.world.tackle.net.visible = true; }
+    this.world.tackle.board.visible = true;
+    if (this.hud.tutStep >= 0) { this.hud.endTutorial(); this.save.tutorial = true; persist(this.save); }
+  }
+  updateLanding(dt: number) {
+    const L = this.land!; L.t += dt; const W = this.world; const board = W.tackle.board;
+    const bw = new THREE.Vector3(); board.getWorldPosition(bw); const bq = new THREE.Quaternion(); board.getWorldQuaternion(bq);
+    const bx = new THREE.Vector3(1, 0, 0).applyQuaternion(bq);
+    if (L.stage === 0) {
+      W.lookPitch += (-1.36 - W.lookPitch) * Math.min(1, dt * 4); W.lookYaw += (0 - W.lookYaw) * Math.min(1, dt * 4);
+      const k = Math.min(1, L.t / 1.15); const e = k * k * (3 - 2 * k);
+      L.models.forEach((m, i) => {
+        const L0 = L.list[i]?.len || 30; const target = bw.clone().addScaledVector(bx, -.63 + L0 / 200).add(new THREE.Vector3(0, .05 + i * .06, (i - (L.models.length - 1) / 2) * .12));
+        const p = L.from[i].clone().lerp(target, e); p.y += Math.sin(e * Math.PI) * 1.4; m.group.position.copy(p);
+        m.setPose('hold'); m.update(dt, W.t);
+        if (k >= 1) {
+          m.group.quaternion.copy(bq); m.group.rotateY(Math.PI);
+          const b = L.list[i].sp.body; if (!['flat', 'octopus', 'squid', 'cuttle', 'crab'].includes(b)) m.group.rotateX(-Math.PI / 2);
+          board.attach(m.group); m.U.uUnder.value = 0;
+        }
+      });
+      if (L.method === 'net') { W.tackle.net.position.copy(L.models[0]?.group.position || bw).add(new THREE.Vector3(-.2, -.2, 0)); W.tackle.net.rotation.set(0, 0, -.5); }
+      if (L.t > 1.15) {
+        L.stage = 1; W.tackle.net.visible = false; sfx.flop(); vibrate(this.save.settings.vibrate, 30);
+        if (L.ink) { document.getElementById('ink')!.className = 'on'; sfx.ink(); this.hud.cue('먹물 세례!', 'bad', 1200); setTimeout(() => { document.getElementById('ink')!.className = ''; }, 1300); }
+        if (L.list[0].sp.body === 'octopus' && Math.random() < .5) this.hud.toast('빨판이 손에 쩍쩍 달라붙는다!', 'info', 2000);
+        this.showResult();
+      }
+    } else if (L.stage === 1) {
+      L.models.forEach(m => { m.setPose('flop'); m.update(dt, W.t); });
+      if (Math.random() < dt * .8) sfx.flop();
+    } else if (L.stage === 2) {
+      const k = Math.min(1, (L.t) / .8);
+      L.models.forEach((m, i) => {
+        if (m.group.parent !== W.scene) W.scene.attach(m.group);
+        const p0 = m.group.userData.p0 as THREE.Vector3; const p = p0.clone().lerp(L.to!, k); p.y += Math.sin(k * Math.PI) * (L.kind === 'release' ? 1.5 : .4);
+        m.group.position.copy(p); if (L.kind === 'keep') m.group.scale.setScalar(1 - k * .7); m.update(dt, W.t);
+      });
+      if (k >= 1) {
+        if (L.kind === 'release') { sfx.splash(.9); this.spawnSplash(L.to!, 14, 1.4); } else sfx.thump(.5);
+        for (const m of L.models) { W.scene.remove(m.group); m.dispose(); }
+        this.land = null; W.tackle.board.visible = false; W.lookPitch = -.12;
+        this.sim!.resetRig(); this.checkMissions();
+      }
+    }
+  }
+  showResult() {
+    const L = this.land!; const s = this.save; const cooler = (COOLERS.find(c => c.id === s.equip.cooler) || COOLERS[0]).cap;
+    const items = L.list.map(f => {
+      const lim = legalLimit(f.sp); const legal = lim === undefined || legalMeasure(f.sp, f.len) > lim;
+      const d = s.dex[f.sp.id]; const isNew = !d; const isRec = !!d && f.w > d.bestW;
+      const reward = Math.round(f.sp.value * f.w * (f.trophy ? 1.5 : 1) / 100) * 100 + 500;
+      return { ...f, legal, isNew, isRec, reward };
+    });
+    const keepKg = items.filter(x => x.legal).reduce((a, x) => a + x.w, 0);
+    const full = this.trip!.stats.kg + keepKg > cooler;
+    this.hud.showCatch(items, full, () => this.resolveCatch(items, true), () => this.resolveCatch(items, false));
+  }
+  resolveCatch(items: any[], keep: boolean) {
+    const s = this.save; const tr = this.trip!.stats; const today = new Date();
+    const ds = `${today.getFullYear()}.${today.getMonth() + 1}.${today.getDate()}`;
+    for (const f of items) {
+      const kept = keep && f.legal; const d = s.dex[f.sp.id];
+      if (!d) s.dex[f.sp.id] = { count: 1, bestLen: f.len, bestW: f.w, bestDate: ds, bestLoc: this.trip!.loc.id, first: ds };
+      else { d.count++; if (f.w > d.bestW) { d.bestW = f.w; d.bestLen = f.len; d.bestDate = ds; d.bestLoc = this.trip!.loc.id; } }
+      let xp = Math.round(f.sp.xp * (1 + f.w * .25));
+      if (!f.legal) { xp = Math.round(xp * 1.5); s.counters.illegalRelease = (s.counters.illegalRelease || 0) + 1; }
+      else if (!kept) xp = Math.round(xp * 1.3);
+      s.xp += xp; tr.xp += xp; s.stats.fish++; tr.count++; tr.bySp[f.sp.id] = (tr.bySp[f.sp.id] || 0) + 1;
+      if (kept) { s.money += f.reward; tr.reward += f.reward; tr.kg += f.w; s.stats.kg += f.w; } else { s.stats.released++; tr.released++; }
+      if (!tr.best || f.w > tr.best.w) tr.best = { sp: f.sp.id, len: f.len, w: f.w };
+      s.catches.push({ sp: f.sp.id, len: f.len, w: Math.round(f.w * 1000) / 1000, loc: this.trip!.loc.id, date: ds, t: Date.now(), kept, legal: f.legal, reward: kept ? f.reward : 0 });
+      if (s.catches.length > 400) s.catches.splice(0, s.catches.length - 400);
+    }
+    s.counters.maxTripKg = Math.max(s.counters.maxTripKg || 0, tr.kg);
+    if (keep && items.some(x => x.legal)) { sfx.coin(); this.hud.toast(`쿨러에 담았습니다 +${won(items.filter(x => x.legal).reduce((a, x) => a + x.reward, 0))}`, 'good', 2200); }
+    else this.hud.toast('바다로 돌려보냈습니다. 잘 가~', 'info', 2000);
+    persist(this.save, true);
+    const L = this.land!; L.stage = 2; L.t = 0; L.kind = keep && items.some(x => x.legal) ? 'keep' : 'release';
+    const cw = new THREE.Vector3(); this.world.boat.seats.cooler.getWorldPosition(cw); cw.y += .4;
+    L.to = L.kind === 'keep' ? cw : this.world.tackle.tipWorld.clone().setY(0).add(new THREE.Vector3(-1.5, 0, 0));
+    for (const m of L.models) { this.world.scene.attach(m.group); m.group.userData.p0 = m.group.position.clone(); }
+  }
+  checkMissions() {
+    for (const m of MISSIONS) {
+      const [a, b] = this.menus.progress(m.id);
+      if (a >= b && !this.save.missions[m.id]) { this.save.missions[m.id] = 1; if (this.inTrip) { this.hud.toast(`미션 달성! <b>${m.name}</b> — 메뉴에서 보상 ${won(m.reward)}`, 'good', 4200); sfx.mission(); } }
+    }
+    persist(this.save);
+  }
+
+  spawnSplash(at: THREE.Vector3, n: number, spd: number) {
+    const S = this.splash;
+    for (let k = 0; k < n; k++) {
+      let i = 0; for (; i < S.n; i++) if (S.life[i] <= 0) break; if (i >= S.n) return;
+      S.pos.set([at.x + (Math.random() - .5) * .4, Math.max(at.y, 0) + .05, at.z + (Math.random() - .5) * .4], i * 3);
+      S.vel.set([(Math.random() - .5) * spd, 1 + Math.random() * spd * 1.3, (Math.random() - .5) * spd], i * 3); S.life[i] = .6 + Math.random() * .6;
+    }
+  }
+  updateSplash(dt: number) {
+    const S = this.splash;
+    for (let i = 0; i < S.n; i++) {
+      if (S.life[i] <= 0) continue; S.life[i] -= dt;
+      S.vel[i * 3 + 1] -= 9.8 * dt; S.pos[i * 3] += S.vel[i * 3] * dt; S.pos[i * 3 + 1] += S.vel[i * 3 + 1] * dt; S.pos[i * 3 + 2] += S.vel[i * 3 + 2] * dt;
+      if (S.life[i] <= 0 || S.pos[i * 3 + 1] < -.1) { S.life[i] = 0; S.pos[i * 3 + 1] = -999; }
+    }
+    (S.pts.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+  }
+
+  // ── 동승객 ──
+  updateNPC(dt: number) {
+    const W = this.world; const tr = this.trip!; const s = this.sim!;
+    const act = activeSpecies({ ...tr.env, lightBoost: 1.2 }).slice(0, 6); const sum = act.reduce((a, x) => a + x.a, 0);
+    W.boat.anglers.forEach((a, i) => {
+      const n = this.npc[i]; n.t += dt;
+      const segs: THREE.Object3D[] = []; a.rodPivot.traverse(o => { if (o !== a.rodPivot && o.type === 'Group') segs.push(o); });
+      let bend = 0;
+      if (n.st === 0) {
+        a.rodPivot.rotation.x = -1.05 + Math.max(0, Math.sin(n.t * .9 + i * 2)) * .25 * (s.phase === 'moving' ? 0 : 1);
+        n.next -= dt;
+        if (n.next < 0 && s.phase !== 'moving' && act.length) { n.next = 25 + Math.random() * 50 / Math.max(.2, sum); if (Math.random() < Math.min(.85, sum * .6)) { n.st = 1; n.t = 0; } }
+      } else if (n.st === 1) {
+        bend = .5 + Math.sin(n.t * 6) * .12; a.rodPivot.rotation.x = -.75 + Math.sin(n.t * 2.2) * .12;
+        if (n.t > 5 + Math.random() * 2) {
+          n.st = 2; n.t = 0; let x = Math.random() * sum; let sp = act[0].s; for (const q of act) { x -= q.a; if (x <= 0) { sp = q.s; break; } }
+          const len = Math.round(sp.len[2] * (.8 + Math.random() * .4));
+          n.fish = makeFishModel(sp, len); n.fish.setPose('hold'); W.scene.add(n.fish.group); sfx.splash(.5);
+          this.hud.toast(`${n.seat}번 자리 조사님 ${sp.name} ${len}cm!`, 'npc', 2600);
+        }
+      } else if (n.st === 2) {
+        a.rodPivot.rotation.x = -.35; bend = .3;
+        if (n.fish) { const p = new THREE.Vector3(); a.tip.getWorldPosition(p); n.fish.group.position.copy(p).add(new THREE.Vector3(0, -.15 - n.fish.len * .5, 0)); n.fish.group.rotation.set(0, 0, Math.PI / 2); n.fish.update(dt, W.t); }
+        if (n.t > 3) { n.st = 0; n.t = 0; if (n.fish) { W.scene.remove(n.fish.group); n.fish.dispose(); n.fish = null; } }
+      }
+      segs.forEach((g, k) => { g.rotation.x = bend * .14 * (k / segs.length + .3); });
+      a.g.position.y = 1.0; a.g.rotation.z = Math.sin(W.t * .8 + i) * .02;
+    });
+  }
+
+  // ── 메인 루프 ──
+  loop() {
+    requestAnimationFrame(() => this.loop());
+    const now = performance.now(); let dt = (now - this.lastT) / 1000; this.lastT = now; dt = Math.min(dt, .05);
+    // 적응형 해상도
+    this.frameT += dt; this.frames++;
+    if (this.frameT > 2.5) {
+      const fps = this.frames / this.frameT; this.frameT = 0; this.frames = 0;
+      if (this.save.settings.quality === 'auto') {
+        if (fps < 40 && this.pr > .7) { this.pr = Math.max(.7, this.pr - .15); this.world.setPixelRatio(this.pr); }
+        else if (fps > 57 && this.pr < this.prMax) { this.pr = Math.min(this.prMax, this.pr + .1); this.world.setPixelRatio(this.pr); }
+      }
+      (window as any).__fps = Math.round(fps);
+    }
+    const W = this.world; sfx.update(dt);
+    if (this.inTrip && this.trip && this.sim) this.updateTrip(dt);
+    else { W.moving = 0; sfx.setEnv(3, .5, 0, 0, 0); sfx.setReel(0); sfx.setDrag(0); sfx.setSpool(0); }
+    W.update(dt); this.updateSplash(dt);
+    W.render();
+  }
+  updateTrip(dt: number) {
+    const W = this.world, s = this.sim!, tr = this.trip!, T = W.tackle;
+    const run = !this.paused;
+    if (run) {
+      if (s.phase === 'moving' && tr.travelLeft > 0) tr.hour += tr.travel / 6 * dt; else tr.hour += dt * this.save.settings.timeSpeed / 3600;
+      tr.env.hour = tr.hour; W.moving = s.phase === 'moving' ? 1 : 0;
+    }
+    this.setT -= dt; if (this.setT <= 0) { this.setT = .25; W.setTime(tr.date, tr.hour, tr.env.weather, tr.env.moonAge); W.setLamps(W.night, s.gear.lightBoost > 1.2); }
+    // 입력 → 시뮬
+    const reelIn = run && !this.land ? this.hud.reelInput(dt) : 0;
+    const canReel = ['fishing', 'biting', 'fight', 'surface', 'snag'].includes(s.phase);
+    s.reel = canReel ? reelIn : 0;
+    // 로드 자세
+    this.kick *= Math.pow(.02, dt);
+    let pitch = .12 + s.rodLift * .95 + this.kick;
+    if (s.phase === 'charging') pitch = .95 + s.castPower * .22;
+    if (s.phase === 'flying') pitch = .15;
+    T.pitch += (pitch - T.pitch) * Math.min(1, dt * (s.phase === 'flying' ? 20 : 10));
+    const lead = s.fish[0];
+    const end = new THREE.Vector3();
+    const tip = T.tipWorld;
+    if (this.land) { const m = this.land.models[0]; end.copy(m ? m.group.position : tip).add(new THREE.Vector3(0, .02, 0)); }
+    else if ((s.phase === 'fight' || s.phase === 'surface') && lead) end.copy(lead.pos);
+    else if (['ready', 'charging', 'moving'].includes(s.phase)) end.copy(tip).add(new THREE.Vector3(0, -.55, 0));
+    else if (s.phase === 'flying') { const k = Math.min(1, s.rigH / Math.max(1, s.castDist)); end.set(tip.x + s.currentDir.x * s.rigH, tip.y * (1 - k) + Math.sin(k * Math.PI) * (3 + s.castDist * .12), tip.z + s.currentDir.z * s.rigH); }
+    else end.copy(s.rigPos);
+    const pull = end.clone().sub(tip); const pd = pull.length() > .01 ? pull.normalize() : null;
+    const load = (s.tension + s.weightCue * .4 + s.tapPulse * .35) / s.gear.rod.power;
+    T.update(dt, W.t, load, pd, s.gear.rod.soft, s.reel * s.gear.reel.speed);
+    if (run && !this.land) {
+      s.update(dt, T.tipWorld);
+      const evs = s.events.splice(0); for (const e of evs) this.handle(e);
+    }
+    // 원줄·채비
+    const slack = s.phase === 'fight' || s.phase === 'surface' ? Math.min(2, s.slack * .6) : ['ready', 'charging', 'moving'].includes(s.phase) ? 0 : Math.min(1.5, s.slackLen * .4 + (s.tension < .1 ? .25 : .04));
+    const vis = this.visibility();
+    T.setLine(T.tipWorld, end, slack, Math.max(s.lineOut, tip.distanceTo(end)), new THREE.Color(W.oceanU.uDeep.value), s.currentDir.clone().multiplyScalar(Math.min(1.5, s.lineAngle * 2)), vis);
+    T.rig.position.copy(end); T.rig.visible = !this.land && !(s.phase === 'fight' || s.phase === 'surface') && end.y > -2.5;
+    T.rig.rotation.set(0, 0, Math.sin(W.t * 3) * .2);
+    T.root.visible = T.line.visible = !this.land;
+    // 물고기 모델
+    s.fish.forEach((f, i) => {
+      const m = this.fishM[i]; if (!m || this.land) return;
+      m.group.position.copy(f.pos);
+      if ((s.phase === 'surface' || f.jumpT > 0) && i < 4) { const wh = W.wf.height(f.pos.x, f.pos.z) * .9; m.group.position.y = Math.max(f.pos.y, wh - .02) + (f.jumpT > 0 ? Math.max(0, f.pos.y) : 0); }
+      let dir = f.vel.clone(); if (f.behavior === 'tired' || s.phase === 'surface' || dir.length() < .25) dir = tip.clone().sub(f.pos).setY(0).normalize().multiplyScalar(-1).negate();
+      if (dir.lengthSq() < 1e-4) dir.set(1, 0, 0); dir.normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir);
+      m.group.quaternion.slerp(q, Math.min(1, dt * 5));
+      if (f.jumpT > 0) m.group.rotateZ(Math.sin(W.t * 18) * .4);
+      const depth = Math.max(0, -f.pos.y);
+      m.U.uUnder.value = Math.min(.93, depth / vis * .9); m.U.uWater.value.copy(W.oceanU.uDeep.value).lerp(W.oceanU.uShallow.value, .3);
+      m.group.visible = depth < vis * 1.5 || s.phase === 'surface';
+      m.setPose(s.phase === 'surface' ? 'fight' : f.behavior === 'tired' || f.behavior === 'rest' ? 'swim' : 'fight'); m.update(dt, W.t);
+      if (i === 0 && !tr.revealed && depth < vis * .7) { tr.revealed = true; this.hud.toast(`보인다… <b>${f.sp.name}</b>!`, 'good', 2000); }
+    });
+    if (s.phase === 'surface' && lead && Math.random() < dt * 4) { this.spawnSplash(lead.pos, 4, 1.3); if (Math.random() < .25) sfx.splash(.5); }
+    if (this.land) this.updateLanding(dt);
+    // 소리
+    const night = W.night;
+    sfx.setEnv(tr.env.weather.wind, tr.env.weather.wave, W.moving ? 1 : .12, night, tr.env.weather.rain);
+    sfx.setReel(s.reel > 0 ? (s.gear.reel.kind === 'electric' ? 0 : 10 + s.reel * 14) : 0);
+    if (s.gear.reel.kind === 'electric' && s.reel > 0 && Math.random() < dt * 8) sfx.tone(900, .1, .015, 'sawtooth');
+    sfx.setDrag(s.dragSlip > .05 ? Math.min(60, s.dragSlip * 25) : 0);
+    sfx.setSpool(s.phase === 'dropping' && s.spoolFree ? 2.5 : 0);
+    // 동승객 · 시간
+    if (run) this.updateNPC(dt);
+    if (run && !tr.ending && tr.hour >= tr.endHour && !['fight', 'surface', 'landed', 'biting'].includes(s.phase) && !this.land) {
+      tr.ending = true; sfx.horn(3); this.hud.toast('오늘 낚시는 여기까지! 철수합니다~ 채비 올려 주세요.', 'cap', 4500);
+      if (['fishing', 'dropping'].includes(s.phase)) s.reup(); else if (s.phase === 'ready' || s.phase === 'moving') this.finishTrip();
+    }
+    if (!this.paused) { this.hud.update(dt, s, tr.env); this.hud.drawSonar(dt, s, tr.env); }
+  }
+  visibility() { const W = this.world; const c = this.trip!.loc.clarity; const lamp = this.sim!.gear.lightBoost > 1.2 ? .55 : .2; return Math.max(1.5, c * (W.day * .85 + .15 + W.night * lamp)); }
+}
+
+new Game();

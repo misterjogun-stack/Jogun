@@ -1,0 +1,273 @@
+// 인게임 HUD — 조작 패드 · 장력계 · 어군탐지기 · 알림 · 어획 카드
+import { FishingSim } from '../sim/fishing';
+import { Env, fmtHour, periodOf, PERIOD_LABEL, tideAt, mulTtae, surfaceTemp, activeSpecies } from '../core/conditions';
+import { Species, galchiJi } from '../data/species';
+import { sfx } from '../core/audio';
+
+const $ = (id: string) => document.getElementById(id)!;
+export interface Ctl {
+  sim(): FishingSim | null; assist(): boolean; lefty(): boolean;
+  look(dx: number, dy: number): void; hookset(): void; menu(): void; landing(m: 'net' | 'lift' | 'gaff'): void;
+  netKind(): string; isCounter(): boolean; coolerInfo(): [number, number];
+}
+export class Hud {
+  el = $('hud'); ctl: Ctl;
+  bMain = $('bMain') as HTMLButtonElement; sub = $('sub'); toastEl = $('toast'); cueEl = $('cue');
+  tFill = $('tFill'); tDrag = $('tDrag'); tLbl = $('tLbl'); tBar = $('tBar'); dVal = $('dVal');
+  mLine = $('mLine'); mDepth = $('mDepth'); mBottom = $('mBottom'); cLoc = $('cLoc'); cRow = $('cRow');
+  sonar = $('sonar') as HTMLCanvasElement; sctx: CanvasRenderingContext2D;
+  reelRing = $('reelRing'); reelArm = $('reelArm'); rodKnob = $('rodKnob');
+  reelHeld = false; reelAng = 0; reelSpeed = 0; lastAng = 0; angVel = 0; reelVisual = 0;
+  rodT0 = 0; rodHeld = false; rodStartY = 0; rodStart = .35; rodLastY = 0; rodLastT = 0; rodVel = 0;
+  mainHeld = false; lastKey = ''; uiT = 0; sonarT = 0; cueT = 0; tutStep = -1; tutEl: HTMLDivElement | null = null;
+  constructor(ctl: Ctl) {
+    this.ctl = ctl; this.sctx = this.sonar.getContext('2d')!;
+    this.sctx.fillStyle = '#04122a'; this.sctx.fillRect(0, 0, 150, 190);
+    this.bindPads(); this.bindMain();
+    $('bMenu').addEventListener('click', () => { sfx.click(); ctl.menu(); });
+    $('dMinus').addEventListener('click', () => this.adjDrag(-.5));
+    $('dPlus').addEventListener('click', () => this.adjDrag(.5));
+    this.sub.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (b) this.subAct(b.dataset.a!); });
+    this.sub.addEventListener('pointerdown', e => { const b = (e.target as HTMLElement).closest('button'); if (b?.dataset.a === 'cast') { e.preventDefault(); this.ctl.sim()?.castStart(); } });
+    window.addEventListener('pointerup', () => { const s = this.ctl.sim(); if (s?.phase === 'charging') s.castRelease(); });
+    this.bindKeys();
+  }
+  show(on: boolean) { this.el.classList.toggle('off', !on); }
+  adjDrag(d: number) {
+    const s = this.ctl.sim(); if (!s) return; sfx.click();
+    s.drag = Math.max(.5, Math.min(s.gear.reel.drag, Math.round((s.drag + d) * 2) / 2));
+    this.toast(`드랙 ${s.drag.toFixed(1)}kg`, 'info', 1200);
+  }
+  bindPads() {
+    const rod = $('rodPad');
+    rod.addEventListener('pointerdown', e => { e.preventDefault(); rod.setPointerCapture(e.pointerId); const s = this.ctl.sim(); this.rodHeld = true; this.rodStartY = e.clientY; this.rodStart = s ? s.rodTarget : .35; this.rodLastY = e.clientY; this.rodLastT = performance.now(); this.rodT0 = this.rodLastT; this.rodVel = 0; });
+    rod.addEventListener('pointermove', e => {
+      if (!this.rodHeld) return; const s = this.ctl.sim(); if (!s) return;
+      const now = performance.now(); const dtm = Math.max(1, now - this.rodLastT);
+      const v = (this.rodLastY - e.clientY) / dtm * 1000; this.rodVel = this.rodVel * .5 + v * .5; this.rodLastY = e.clientY; this.rodLastT = now;
+      const nt = Math.max(0, Math.min(1, this.rodStart + (this.rodStartY - e.clientY) / 110));
+      if (nt - s.rodTarget > .12 && ['fishing', 'dropping'].includes(s.phase)) s.action();
+      s.rodTarget = nt;
+      const flick = (now - this.rodT0 < 240 && this.rodStartY - e.clientY > 55) || Math.max(this.rodVel, v) > 650;
+      if (flick && ['biting', 'fishing'].includes(s.phase)) { this.ctl.hookset(); this.rodVel = 0; this.rodHeld = false; setTimeout(() => { if (!['fight', 'surface'].includes(s.phase)) s.rodTarget = .35; }, 250); }
+    });
+    const up = () => {
+      if (!this.rodHeld) return; this.rodHeld = false; const s = this.ctl.sim(); if (!s) return;
+      if (!['fight', 'surface', 'snag'].includes(s.phase)) s.rodTarget = .35;
+    };
+    rod.addEventListener('pointerup', up); rod.addEventListener('pointercancel', up);
+    const reel = $('reelPad');
+    const ang = (e: PointerEvent) => { const r = this.reelRing.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); };
+    reel.addEventListener('pointerdown', e => { e.preventDefault(); reel.setPointerCapture(e.pointerId); this.reelHeld = true; this.lastAng = ang(e); this.angVel = 0; sfx.init(); });
+    reel.addEventListener('pointermove', e => {
+      if (!this.reelHeld) return; const a = ang(e); let d = a - this.lastAng; if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2;
+      this.lastAng = a; this.angVel = this.angVel * .7 + Math.abs(d) * 60 * .3; this.reelAng += Math.abs(d);
+    });
+    const rup = () => { this.reelHeld = false; this.angVel = 0; };
+    reel.addEventListener('pointerup', rup); reel.addEventListener('pointercancel', rup);
+    // 화면 드래그 = 시선, 빠르게 위로 쓸기 = 챔질
+    const gl = $('gl'); let lx = 0, ly = 0, sy = 0, sx = 0, st = 0, down = false, id = -1;
+    gl.addEventListener('pointerdown', e => { down = true; id = e.pointerId; lx = e.clientX; ly = e.clientY; sy = e.clientY; sx = e.clientX; st = performance.now(); gl.setPointerCapture(e.pointerId); sfx.init(); });
+    gl.addEventListener('pointermove', e => { if (!down || e.pointerId !== id) return; this.ctl.look(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY; });
+    const gup = (e: PointerEvent) => {
+      if (!down) return; down = false; const dt = performance.now() - st; const dy = sy - e.clientY;
+      if (dt < 260 && dy > 70 && dy / dt > .5) { const s = this.ctl.sim(); if (s && ['biting', 'fishing'].includes(s.phase)) { this.ctl.hookset(); this.ctl.look(-(e.clientX - sx), dy); } }
+    };
+    gl.addEventListener('pointerup', gup); gl.addEventListener('pointercancel', gup);
+  }
+  bindMain() {
+    this.bMain.addEventListener('pointerdown', e => {
+      const s = this.ctl.sim(); if (!s) return; sfx.init();
+      if (s.phase === 'ready' && s.isCastRig()) { e.preventDefault(); s.castStart(); this.mainHeld = true; }
+    });
+    this.bMain.addEventListener('click', () => {
+      const s = this.ctl.sim(); if (!s) return;
+      if (this.mainHeld) { this.mainHeld = false; return; }
+      sfx.click();
+      switch (s.phase) {
+        case 'ready': case 'dropping': s.actDrop(); break;
+        case 'fishing': case 'biting': this.ctl.hookset(); break;
+        case 'fight': s.rodTarget = s.rodTarget > .5 ? .2 : .78; break;
+        case 'surface': this.ctl.landing(this.ctl.netKind() === 'gaff' ? 'gaff' : 'net'); break;
+        case 'snag': s.rodTarget = 1; s.liftVel = 4; s.action(); setTimeout(() => { s.rodTarget = .35; }, 220); break;
+      }
+    });
+  }
+  subAct(a: string) {
+    const s = this.ctl.sim(); if (!s) return; sfx.click();
+    switch (a) {
+      case 'drop': s.actDrop(); break;
+      case 'reup': s.reup(); this.toast('채비를 회수합니다'); break;
+      case 'lift': this.ctl.landing('lift'); break;
+      case 'gaff': this.ctl.landing('gaff'); break;
+      case 'net': this.ctl.landing('net'); break;
+      case 'cut': s.cutLine(); break;
+      case 'act': s.action(); s.rodTarget = .8; setTimeout(() => { if (!['fight', 'surface'].includes(s.phase)) s.rodTarget = .35; }, 260); break;
+    }
+  }
+  bindKeys() {
+    const keys = new Set<string>();
+    window.addEventListener('keydown', e => {
+      const s = this.ctl.sim(); if (!s || this.el.classList.contains('off')) return; if (keys.has(e.code)) return; keys.add(e.code);
+      if (e.code === 'Space') { e.preventDefault(); if (s.phase === 'ready' && s.isCastRig()) s.castStart(); else this.bMain.click(); }
+      if (e.code === 'KeyF') this.ctl.hookset();
+      if (e.code === 'KeyR' || e.code === 'Enter') this.reelHeld = true;
+      if (e.code === 'ArrowUp') { s.rodTarget = Math.min(1, s.rodTarget + .3); s.action(); }
+      if (e.code === 'ArrowDown') s.rodTarget = Math.max(0, s.rodTarget - .3);
+      if (e.code === 'BracketLeft') this.adjDrag(-.5); if (e.code === 'BracketRight') this.adjDrag(.5);
+      if (e.code === 'Escape') this.ctl.menu();
+    });
+    window.addEventListener('keyup', e => {
+      keys.delete(e.code); const s = this.ctl.sim();
+      if (e.code === 'KeyR' || e.code === 'Enter') this.reelHeld = false;
+      if (e.code === 'Space' && s?.phase === 'charging') s.castRelease();
+      if (e.code === 'ArrowUp' && s && !['fight', 'surface'].includes(s.phase)) s.rodTarget = .35;
+    });
+  }
+  // 릴 입력 → 시뮬
+  reelInput(dt: number): number {
+    if (!this.reelHeld) { this.reelSpeed = 0; this.angVel *= .8; return 0; }
+    const turns = this.angVel / (Math.PI * 2);
+    this.reelSpeed = turns > .3 ? Math.min(2.2, 1 + (turns - .3) * .8) : 1;
+    this.angVel *= Math.pow(.15, dt);
+    return this.reelSpeed;
+  }
+  toast(text: string, kind = 'info', ms = 3200) {
+    const d = document.createElement('div'); d.className = 'tm ' + kind; d.innerHTML = text; this.toastEl.prepend(d);
+    while (this.toastEl.children.length > 3) this.toastEl.lastChild!.remove();
+    setTimeout(() => { d.style.transition = 'opacity .4s'; d.style.opacity = '0'; setTimeout(() => d.remove(), 450); }, ms);
+  }
+  cue(text: string, kind = '', ms = 900) { this.cueEl.textContent = text; this.cueEl.className = 'on ' + kind; this.cueT = ms / 1000; }
+
+  update(dt: number, sim: FishingSim, env: Env) {
+    this.cueT -= dt; if (this.cueT <= 0 && this.cueEl.classList.contains('on')) this.cueEl.className = '';
+    // 릴 비주얼
+    this.reelVisual += (this.reelHeld ? Math.max(this.angVel, 6 * (sim.reel > 0 ? 1 : 0)) : 0) * dt;
+    if (this.reelHeld && this.angVel < 1) this.reelAng += 6 * dt;
+    this.reelArm.style.transform = `rotate(${this.reelAng}rad)`;
+    this.reelRing.classList.toggle('on', this.reelHeld);
+    this.rodKnob.style.bottom = `${8 + sim.rodLift * 72}px`;
+    this.uiT -= dt; if (this.uiT > 0) return; this.uiT = 1 / 12;
+    const g = sim.gear; const lineStr = Math.min(g.line.str, g.leader.str);
+    const T = sim.tension + sim.weightCue * .35 + sim.tapPulse * .25;
+    const pct = Math.min(100, T / lineStr * 100);
+    this.tFill.style.width = pct + '%';
+    this.tDrag.style.left = Math.min(99, sim.drag / lineStr * 100) + '%';
+    this.tLbl.textContent = `장력 ${T.toFixed(1)}kg · 한계 ${lineStr.toFixed(1)}kg`;
+    this.tBar.classList.toggle('danger', pct > 86);
+    this.dVal.textContent = `드랙 ${sim.drag.toFixed(1)}kg`;
+    const cnt = this.ctl.isCounter();
+    const lo = sim.lineOut; const band = Math.floor(lo / 10) + 1;
+    this.mLine.textContent = cnt ? `원줄 ${lo.toFixed(1)}m` : `원줄 약 ${Math.round(lo)}m (${band}번째 색)`;
+    this.mDepth.textContent = sim.phase === 'fight' || sim.phase === 'surface' ? `고기 수심 ${(-sim.fish[0]?.pos.y || 0).toFixed(1)}m` : `채비 ${sim.rigDepth.toFixed(1)}m`;
+    this.mBottom.textContent = `바닥 ${sim.bottom.toFixed(1)}m`;
+    const [kg, cap] = this.ctl.coolerInfo();
+    // 상단 조건
+    const h = env.hour; const p = periodOf(h, env.date.getMonth()); const td = tideAt(env.date, h, env.tideStrength);
+    this.cLoc.textContent = env.loc.name;
+    this.cRow.innerHTML = `<span><b>${fmtHour(h)}</b> ${PERIOD_LABEL[p]}</span><span>${env.weather.label}</span><span>${env.weather.windLabel} <b>${env.weather.wind}</b>m/s</span><span>파고 ${env.weather.wave}m</span><span>수온 <b>${surfaceTemp(env.date, env.loc)}</b>℃</span><span>${mulTtae(env.moonAge).label} · ${td.stage}</span><span>쿨러 <b>${kg.toFixed(1)}</b>/${cap}kg</span>`;
+    this.updateButtons(sim);
+    this.tutorial(sim);
+  }
+  updateButtons(sim: FishingSim) {
+    const b = this.bMain; let label = '', cls = 'big', dis = false; let subs: [string, string, boolean?][] = [];
+    const cast = sim.isCastRig(), both = sim.gear.rig.tech === 'both';
+    switch (sim.phase) {
+      case 'ready': label = cast ? '캐스팅 (길게 눌렀다 떼기)' : '채비 내리기'; if (both) subs.push(['cast', '캐스팅 (길게)']); if (sim.reupT > 0) { dis = true; label = '채비 묶는 중…'; } break;
+      case 'charging': label = `힘 ${Math.round(sim.castPower * 100)}% — 손을 떼면 던져요`; cls += ' alt'; break;
+      case 'flying': label = '날아가는 중…'; dis = true; break;
+      case 'dropping': label = `멈춤 (클러치) · ${sim.rigDepth.toFixed(0)}m`; cls += ' alt'; subs.push(['reup', '회수']); break;
+      case 'fishing': label = '챔질'; subs = cast ? [['act', '트위치'], ['reup', '회수']] : [['drop', '더 내리기'], ['act', sim.gear.rig.act === 'jerk' ? '저킹' : '고패질'], ['reup', '회수']]; break;
+      case 'biting': label = '챔질!'; if (this.ctl.assist() && sim.bite?.open) cls += ' pulse'; subs = [['reup', '회수']]; break;
+      case 'fight': label = sim.rodTarget > .5 ? '로드 숙이기' : '로드 세우기'; cls += ' alt'; break;
+      case 'surface': {
+        const nk = this.ctl.netKind(); label = nk === 'gaff' ? '갸프로 찍기' : '뜰채 랜딩'; cls += ' pulse';
+        subs = [['lift', '들어뽕']]; break;
+      }
+      case 'snag': label = '털기 (툭툭)'; subs = [['cut', '줄 끊기']]; break;
+      case 'tangle': label = '엉킨 줄 푸는 중…'; dis = true; break;
+      case 'moving': label = '포인트 이동 중…'; dis = true; break;
+      case 'reup': label = `회수 중… ${sim.lineOut.toFixed(0)}m`; dis = true; break;
+      case 'landing': case 'landed': label = '랜딩!'; dis = true; break;
+    }
+    if (b.textContent !== label) b.textContent = label;
+    if (b.className !== cls) b.className = cls; b.disabled = dis;
+    const key = subs.map(s => s[0] + s[1]).join('|');
+    if (key !== this.lastKey) { this.lastKey = key; this.sub.innerHTML = subs.map(([a, l]) => `<button data-a="${a}" class="${a === 'cut' || a === 'lift' ? 'hot' : ''}">${l}</button>`).join(''); }
+  }
+  tutorial(sim: FishingSim) {
+    if (this.tutStep < 0) return;
+    const steps: Record<string, string> = {
+      ready: sim.isCastRig() ? '① 가운데 버튼을 <b>길게 눌렀다 떼면</b> 캐스팅! 오래 누를수록 멀리 날아가요.' : '① <b>채비 내리기</b>를 누르세요. 봉돌이 바닥에 닿으면 "툭" 하고 멈춰요.',
+      dropping: '줄이 풀리는 중… 중층 고기를 노린다면 원하는 수심에서 <b>멈춤</b>을 누르세요.',
+      fishing: '② 왼쪽 <b>로드 패드</b>를 위로 쓸어 고패질하며 입질을 기다리세요. 초릿대가 "툭툭" 떨리면 집중!',
+      biting: '입질! 끌고 들어가는 순간 로드 패드를 <b>빠르게 위로 툭</b> — 챔질!',
+      fight: '③ 오른쪽 <b>릴 패드</b>를 눌러 감으세요. 장력이 빨개지면 감기를 멈추고, 드랙 −/+ 로 조절!',
+      surface: '④ 수면에 떴어요! <b>뜰채</b>로 뜨거나 작은 고기는 <b>들어뽕</b>!',
+    };
+    const t = steps[sim.phase];
+    if (!this.tutEl) { this.tutEl = document.createElement('div'); this.tutEl.className = 'tut'; this.el.appendChild(this.tutEl); }
+    if (t) { this.tutEl.style.display = ''; if (this.tutEl.innerHTML !== t) this.tutEl.innerHTML = t; } else this.tutEl.style.display = 'none';
+  }
+  endTutorial() { this.tutStep = -1; this.tutEl?.remove(); this.tutEl = null; }
+
+  // 어군탐지기
+  drawSonar(dt: number, sim: FishingSim, env: Env) {
+    this.sonarT -= dt; if (this.sonarT > 0) return; this.sonarT = .09;
+    const c = this.sctx, W = 150, H = 190; const scroll = 2;
+    c.drawImage(this.sonar, scroll, 0, W - scroll, H, 0, 0, W - scroll, H);
+    const maxD = Math.max(12, sim.spotDepth * 1.2 + 4); const y = (d: number) => 14 + d / maxD * (H - 20);
+    const x0 = W - scroll;
+    const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#06244e'); gr.addColorStop(1, '#030c22');
+    c.fillStyle = gr; c.fillRect(x0, 0, scroll, H);
+    // 수면 잡음
+    c.fillStyle = 'rgba(120,180,255,.5)'; c.fillRect(x0, 14, scroll, 2 + Math.random() * 3);
+    // 어군
+    const acts = activeSpecies({ ...env, lightBoost: sim.gear.lightBoost }).slice(0, 6);
+    for (const { s, a } of acts) {
+      if (Math.random() > a * .35) continue;
+      let d: number;
+      if (s.zone === 'bottom') d = sim.bottom - .5 - Math.random() * 3;
+      else if (s.zone === 'surface') d = 1 + Math.random() * 6;
+      else d = (sim.schoolDepth[s.id] ?? sim.bottom * .5) + (Math.random() - .5) * 10;
+      const big = s.len[2] > 50 ? 1 : 0;
+      c.fillStyle = big ? 'rgba(255,70,50,.95)' : 'rgba(255,220,70,.9)';
+      c.fillRect(x0, y(Math.max(1, Math.min(sim.bottom - .3, d))) - 1, scroll, 2 + big);
+    }
+    // 바닥
+    const by = y(sim.bottom);
+    const bg = c.createLinearGradient(0, by, 0, by + 20); bg.addColorStop(0, '#ff4b2b'); bg.addColorStop(.25, '#ffcc33'); bg.addColorStop(1, env.loc.rocky > .6 ? '#6b2a12' : '#3a2410');
+    c.fillStyle = bg; c.fillRect(x0, by, scroll, H - by);
+    // 내 채비
+    if (sim.phase !== 'ready' && sim.phase !== 'moving') {
+      c.fillStyle = sim.phase === 'fight' || sim.phase === 'surface' ? '#ff5cf0' : '#7dff9a';
+      const d = sim.phase === 'fight' || sim.phase === 'surface' ? -(sim.fish[0]?.pos.y || 0) : sim.rigDepth;
+      c.fillRect(x0, y(d) - 1.5, scroll, 3);
+    }
+    // 눈금
+    c.fillStyle = 'rgba(4,12,30,.75)'; c.fillRect(0, 0, 56, 13);
+    c.fillStyle = '#cfe9ff'; c.font = 'bold 11px sans-serif'; c.fillText(`${sim.bottom.toFixed(1)}m`, 3, 10);
+    c.fillStyle = 'rgba(255,255,255,.35)'; c.font = '9px sans-serif';
+    for (let k = 1; k <= 3; k++) { const d = maxD * k / 4; c.fillText(`${Math.round(d)}`, 2, y(d) + 3); }
+  }
+
+  // 어획 카드
+  showCatch(list: { sp: Species; len: number; w: number; legal: boolean; isNew: boolean; isRec: boolean; trophy: boolean; reward: number }[], coolerFull: boolean, onKeep: () => void, onRelease: () => void) {
+    const sh = $('sheet'); const one = list.length === 1; const f = list[0];
+    const allIll = list.every(x => !x.legal); const anyKeep = list.some(x => x.legal);
+    const total = list.filter(x => x.legal).reduce((a, x) => a + x.reward, 0);
+    const lenTxt = (x: typeof f) => x.sp.id === 'galchi' ? `${x.len}<small>cm</small>` : `${x.len}`;
+    sh.innerHTML = `<div class="res">
+      <div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="nm">${f.sp.name}${one ? '' : ` ×${list.length}`}</div><div class="al">${f.sp.alias} · ${f.sp.sci}</div></div>
+      <div>${f.isNew ? '<span class="badge new">도감 신규!</span>' : ''}${list.some(x => x.isRec) ? '<span class="badge rec">개인 기록!</span>' : ''}${list.some(x => x.trophy) ? '<span class="badge tr">대물</span>' : ''}</div></div>
+      ${one ? `<div class="stats"><div><b>${f.len}</b><small>${f.sp.lenLabel} cm</small></div><div><b>${f.w < 1 ? Math.round(f.w * 1000) + '<small>g</small>' : f.w.toFixed(2)}</b><small>${f.w < 1 ? '무게' : '무게 kg'}</small></div><div><b>${f.sp.id === 'galchi' ? galchiJi(f.len).toFixed(1) + '지' : (f.legal ? (f.reward / 1000).toFixed(1) + 'k' : '-')}</b><small>${f.sp.id === 'galchi' ? '손가락 폭' : '보상(원)'}</small></div></div>`
+        : `<table class="rec" style="margin:10px 0">${list.map(x => `<tr><td>${x.sp.name}</td><td>${x.len}cm${x.sp.id === 'galchi' ? ` (${galchiJi(x.len).toFixed(1)}지)` : ''}</td><td>${x.w.toFixed(2)}kg</td><td>${x.legal ? '' : '<span class="badge ill">금지체장</span>'}</td></tr>`).join('')}</table>`}
+      ${allIll ? `<div class="warnbox w">포획금지체장(${f.sp.legalNote || f.sp.legal + 'cm 이하'})이에요. 어린 고기는 바다로 돌려보내야 해요.</div>` : list.some(x => !x.legal) ? '<div class="warnbox w">금지체장 고기는 자동으로 방생됩니다.</div>' : ''}
+      ${coolerFull && anyKeep ? '<div class="warnbox w">쿨러가 가득 찼어요! 큰 쿨러를 사거나 방생하세요.</div>' : ''}
+      <div class="row" style="margin-top:8px"><button class="btn" style="flex:1" id="rKeep" ${allIll || coolerFull ? 'disabled' : ''}>쿨러에 담기${total ? ` (+${total.toLocaleString('ko-KR')}원)` : ''}</button><button class="btn g" style="flex:1" id="rRel">방생하기</button></div>
+    </div>`;
+    sh.className = 'on';
+    $('rKeep').onclick = () => { sfx.click(); sh.className = ''; onKeep(); };
+    $('rRel').onclick = () => { sfx.click(); sh.className = ''; onRelease(); };
+  }
+}

@@ -1,0 +1,379 @@
+// 메뉴 화면 — 타이틀 · 포인트 · 채비 · 상점 · 도감 · 기록 · 미션 · 설정 · 결과
+import { SPECIES, SP, Species, isClosed, legalLimit } from '../data/species';
+import { LOCATIONS, LOC, RODS, REELS, LINES, LEADERS, RIGS, BAITS, HOOKS, NETS, COOLERS, LIGHTS, SINKERS, SINKER_PRICE, MISSIONS, ALL_ITEMS, CAT_LABEL, Location, Item } from '../data/world';
+import { SaveData, level, save as persist } from '../core/save';
+import { weatherFor, surfaceTemp, lunarAge, mulTtae, moonPhaseLabel, activeSpecies, DEPART_HOUR, DEPART_LABEL, fmtDate, closedList, recommendedSinker, tideAt, Env } from '../core/conditions';
+import { rigAccepts, resolveGear } from '../sim/fishing';
+import { sfx } from '../core/audio';
+import { josa } from '../core/josa';
+
+export interface GameAPI {
+  save: SaveData; inTrip: boolean;
+  startTrip(locId: string, date: Date, depart: string): void;
+  thumb(sp: Species, sil: boolean): string;
+  gearChanged(): void; resume(): void; endTrip(): void; applySettings(): void; resetAll(): void;
+  tripEnv(): Env | null; tripStats(): any;
+}
+const won = (n: number) => n.toLocaleString('ko-KR') + '원';
+const SLOT: { key: string; label: string; list: Item[] }[] = [
+  { key: 'rod', label: '로드', list: RODS }, { key: 'reel', label: '릴', list: REELS }, { key: 'line', label: '원줄', list: LINES }, { key: 'leader', label: '목줄·리더', list: LEADERS },
+  { key: 'rig', label: '채비', list: RIGS }, { key: 'bait', label: '미끼·루어', list: BAITS }, { key: 'hook', label: '바늘', list: HOOKS },
+  { key: 'net', label: '뜰채·갸프', list: NETS }, { key: 'cooler', label: '쿨러', list: COOLERS }, { key: 'light', label: '집어등', list: LIGHTS },
+];
+const SHOP_TABS = [['rod', '로드'], ['reel', '릴'], ['line', '원줄'], ['leader', '목줄'], ['rig', '채비'], ['bait', '미끼·루어'], ['hook', '바늘'], ['sinker', '봉돌'], ['net', '뜰채'], ['cooler', '쿨러'], ['light', '집어등']];
+
+export class Menus {
+  el = document.getElementById('screen')!; modal = document.getElementById('modal')!;
+  g: GameAPI; dateOff = 0; depart = 'dawn'; selLoc = ''; target = ''; slot = 'rig'; shopTab = 'rod'; dexSel = ''; cur = ''; back = 'title';
+  constructor(g: GameAPI) {
+    this.g = g;
+    this.el.addEventListener('click', e => this.onClick(e));
+    this.modal.addEventListener('click', e => { const t = (e.target as HTMLElement).closest('[data-m]') as HTMLElement; if (t) { sfx.click(); const f = (this.modal as any)._cb[t.dataset.m!]; this.closeModal(); f && f(); } });
+  }
+  get s() { return this.g.save; }
+  date(): Date { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + this.dateOff); return d; }
+  hide() { this.el.className = ''; this.el.innerHTML = ''; this.cur = ''; }
+  confirm(title: string, text: string, btns: [string, string, () => void][]) {
+    (this.modal as any)._cb = Object.fromEntries(btns.map(([k, , f]) => [k, f]));
+    this.modal.innerHTML = `<div class="box"><h3>${title}</h3><p>${text}</p><div class="row" style="justify-content:flex-end">${btns.map(([k, l], i) => `<button class="btn ${i < btns.length - 1 ? 'g' : ''}" data-m="${k}">${l}</button>`).join('')}</div></div>`;
+    this.modal.className = 'on';
+  }
+  closeModal() { this.modal.className = ''; this.modal.innerHTML = ''; }
+  show(name: string, opt: any = {}) {
+    this.cur = name; if (opt.back) this.back = opt.back;
+    const fn = (this as any)['r_' + name]; this.el.className = 'on' + (name === 'title' ? '' : ' dim');
+    this.el.innerHTML = fn.call(this, opt); this.el.scrollTop = 0;
+    if (name === 'dex') this.fillThumbs();
+  }
+  head(t: string, back = 'title') { return `<div class="hd"><button class="ib" data-go="${back}" aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>${t}</h2><div class="pbar" style="margin:0"><b>${won(this.s.money)}</b></div></div>`; }
+
+  // ── 타이틀 ──
+  r_title() {
+    const lv = level(this.s.xp); const dexN = Object.keys(this.s.dex).length;
+    return `<div class="wrap title">
+      <div><div class="logo">바다 손맛<small>한국 선상낚시 시뮬레이터</small></div></div>
+      <div>
+        <div class="pbar"><span>낚시 레벨 <b>Lv.${lv.lv}</b></span><span>보유 <b>${won(this.s.money)}</b></span><span>도감 <b>${dexN}/23</b></span></div>
+        <div class="tmenu">
+          <button class="big" data-go="map">낚시 시작</button>
+          <div class="tgrid">
+            <button class="tile" data-go="dex">어종 도감<small>${dexN}종 등록</small></button>
+            <button class="tile" data-go="shop">장비 상점<small>로드·릴·채비</small></button>
+            <button class="tile" data-go="missions">미션<small>${this.missionReady()}개 보상 대기</small></button>
+            <button class="tile" data-go="records">어획 기록<small>${this.s.stats.fish}마리</small></button>
+            <button class="tile" data-go="settings">설정<small>그래픽·소리</small></button>
+            <button class="tile" data-act="howto">조작법<small>처음이라면</small></button>
+          </div>
+        </div>
+      </div></div>`;
+  }
+  // ── 포인트 선택 ──
+  r_map() {
+    const d = this.date();
+    const age = lunarAge(d); const mt = mulTtae(age);
+    const cards = LOCATIONS.map(l => this.locCard(l, d)).join('');
+    const departs = ['dawn', 'morning', 'afternoon', 'night'];
+    return `<div class="wrap">${this.head('포인트 선택')}
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <button class="sb" data-act="dprev" aria-label="이전 날">‹</button>
+          <div style="text-align:center"><b style="font-size:17px">${fmtDate(d)}</b><div class="muted">${this.dateOff === 0 ? '오늘' : this.dateOff > 0 ? this.dateOff + '일 뒤' : -this.dateOff + '일 전'} · ${mt.label} · ${moonPhaseLabel(age)}</div></div>
+          <button class="sb" data-act="dnext" aria-label="다음 날">›</button>
+        </div>
+        <div class="seg" style="justify-content:center;margin-top:8px"><button data-act="dm-30">-1달</button><button data-act="dm0">오늘</button><button data-act="dm30">+1달</button></div>
+        <div class="seg" style="margin-top:10px;justify-content:center">${departs.map(k => `<button class="${this.depart === k ? 'on' : ''}" data-dep="${k}">${DEPART_LABEL[k]}</button>`).join('')}</div>
+      </div>${cards}</div>`;
+  }
+  envFor(l: Location, d: Date, depart: string): Env {
+    return { date: d, hour: DEPART_HOUR[depart] + l.travel / 60 + 1, loc: l, weather: weatherFor(d, l), tideStrength: mulTtae(lunarAge(d)).strength, moonAge: lunarAge(d), lightBoost: 1 };
+  }
+  locCard(l: Location, d: Date) {
+    const w = weatherFor(d, l); const temp = surfaceTemp(d, l); const env = this.envFor(l, d, this.depart);
+    const act = activeSpecies(env).slice(0, 6); const mx = Math.max(.01, ...act.map(a => a.a));
+    const closed = closedList(d, l.id).filter(s => l.species[s.id]);
+    const locked = !this.s.unlocked.includes(l.id);
+    const canDepart = l.departures.includes(this.depart as any);
+    const warn = w.warn && l.id !== 'harbor';
+    const td = tideAt(d, env.hour, env.tideStrength);
+    return `<div class="card loc">
+      <div class="cat">${l.cat} · 이동 ${l.travel}분</div>
+      <h3>${l.name}</h3>
+      <div class="desc">${l.desc}</div>
+      <div class="kv"><span>${w.label}</span><span>${w.windLabel} ${w.wind}m/s</span><span>파고 ${w.wave}m</span><span>수온 ${temp}℃</span><span>수심 ${l.depth[0]}~${l.depth[1]}m</span><span>조류 ${td.stage}</span></div>
+      <div class="muted" style="margin-top:6px">출현 예상 어종</div>
+      <div class="sp">${act.length ? act.map(a => `<div class="spb">${a.s.name}<i style="--w:${Math.round(a.a / mx * 100)}%"></i></div>`).join('') : '<span class="muted">이 시기엔 입질이 거의 없어요</span>'}</div>
+      ${closed.length ? `<div class="muted" style="margin-top:6px;color:#ffb3a0">금어기: ${closed.map(s => s.name).join(', ')}</div>` : ''}
+      <div class="row" style="margin-top:10px;justify-content:space-between"><span class="muted">추천: ${l.hint}</span>
+      ${warn ? `<button class="btn g" disabled>풍랑주의보 · 출항 통제</button>` : !canDepart ? `<button class="btn g" disabled>${l.departures.includes('night') && l.departures.length === 1 ? '야간 출항만 가능' : '이 시간 출항 없음'}</button>` : `<button class="btn" data-loc="${l.id}">채비 준비</button>`}</div>
+      ${locked ? `<div class="lock"><b style="font-size:17px">${l.name}</b><span class="muted">${l.cat}</span><button class="btn" data-unlock="${l.id}" ${this.s.money < l.unlock ? 'disabled' : ''}>${won(l.unlock)}에 해금</button></div>` : ''}
+    </div>`;
+  }
+  // ── 채비 ──
+  r_gear(opt: any) {
+    const inTrip = this.g.inTrip;
+    const l = LOC[this.selLoc]; const d = this.date();
+    const env = inTrip ? this.g.tripEnv()! : this.envFor(l, d, this.depart);
+    const act = activeSpecies(env).slice(0, 10);
+    if (!this.target || !act.find(a => a.s.id === this.target)) this.target = act[0]?.s.id || '';
+    const e = this.s.equip as any;
+    const slots = SLOT.map(sl => `<button class="slot ${this.slot === sl.key ? 'on' : ''}" data-slot="${sl.key}"><small>${sl.label}</small><b>${(ALL_ITEMS[e[sl.key]] || { name: '-' }).name}</b></button>`).join('')
+      + `<button class="slot ${this.slot === 'sinker' ? 'on' : ''}" data-slot="sinker"><small>봉돌</small><b>${e.sinker}호 (${Math.round(e.sinker * 3.75)}g)</b></button>`;
+    let list = '';
+    if (this.slot === 'sinker') list = this.s.sinkers.map(h => `<button class="item ${e.sinker === h ? 'on' : ''}" data-eq="sinker" data-id="${h}"><div><div class="nm">${h}호 봉돌</div><div class="ds">${Math.round(h * 3.75)}g · ${h < 15 ? '얕은 곳·약한 조류' : h < 40 ? '보통 수심' : h < 80 ? '깊은 수심·센 조류' : '심해·전동릴'}</div></div></button>`).join('');
+    else {
+      const sl = SLOT.find(x => x.key === this.slot)!;
+      let items = sl.list.filter(i => this.s.owned.includes(i.id));
+      if (this.slot === 'bait') items = items.filter(b => rigAccepts(RIGS.find(r => r.id === e.rig)!, b as any));
+      list = items.map(i => `<button class="item ${e[this.slot] === i.id ? 'on' : ''}" data-eq="${this.slot}" data-id="${i.id}">${(i as any).color && this.slot === 'bait' ? `<span class="sw" style="background:${(i as any).color}"></span>` : ''}<div><div class="nm">${i.name}</div><div class="ds">${this.itemSpec(this.slot, i)}${i.desc ? ' · ' + i.desc : ''}</div></div></button>`).join('')
+        || '<div class="muted">이 채비에 맞는 미끼가 없어요. 상점에서 구입하세요.</div>';
+    }
+    const warns = this.gearWarnings(env);
+    return `<div class="wrap">${this.head(inTrip ? '채비 변경' : '채비 준비', inTrip ? 'pause' : 'map')}
+      <div class="card"><div class="cat" style="color:var(--sea);font-weight:800;font-size:12px">${l.cat}</div><h3>${l.name}</h3>
+        <div class="muted">${inTrip ? '현재 조건 기준' : fmtDate(d) + ' · ' + DEPART_LABEL[this.depart]} · 권장 봉돌 약 ${recommendedSinker(l, (l.depth[0] + l.depth[1]) / 2, tideAt(env.date, env.hour, env.tideStrength).speed)}호</div>
+        <div class="muted" style="margin-top:10px">노릴 어종</div>
+        <div class="seg" style="margin-top:6px">${act.map(a => `<button class="${this.target === a.s.id ? 'on' : ''}" data-tg="${a.s.id}">${a.s.name}</button>`).join('') || '<span class="muted">출현 어종 없음</span>'}</div>
+        ${this.target ? `<div class="row" style="margin-top:10px"><button class="btn t" data-act="auto">${SP[this.target].name} 추천 채비 자동 선택</button></div><div class="muted" style="margin-top:8px;line-height:1.5">${SP[this.target].tip}</div>` : ''}
+      </div>
+      ${warns}
+      <div class="slots">${slots}</div>
+      <div class="card">${list}</div>
+      <div style="position:sticky;bottom:0;padding:10px 0 4px;background:linear-gradient(transparent,rgba(4,12,20,.95) 30%)"><button class="big" style="width:100%" data-act="${inTrip ? 'applyGear' : 'depart'}">${inTrip ? '적용하고 계속 낚시' : '출항하기'}</button></div>
+    </div>`;
+  }
+  itemSpec(slot: string, i: any): string {
+    switch (slot) {
+      case 'rod': return `권장 ${i.power}kg · 감도 ${Math.round(i.sens * 100)} · ${i.len}m${i.cast ? ' · 캐스팅' : ''}`;
+      case 'reel': return `드랙 ${i.drag}kg · 권사량 ${i.cap}m${i.counter ? ' · 카운터' : ''}${i.kind === 'electric' ? ' · 전동' : ''}`;
+      case 'line': return `강도 ${i.str}kg`;
+      case 'leader': return `강도 ${i.str}kg`;
+      case 'rig': return `${i.tech === 'cast' ? '캐스팅' : i.tech === 'both' ? '수직·캐스팅' : '수직 채비'} · 바늘 ${i.hooks}개 · ${CAT_LABEL[i.cat] || ''}`;
+      case 'bait': return CAT_LABEL[i.cat] || '';
+      case 'net': return `최대 ${i.max}cm`;
+      case 'cooler': return `${i.cap}kg`;
+      default: return '';
+    }
+  }
+  gearWarnings(env: Env): string {
+    const g = resolveGear(this.s.equip); const l = env.loc; const out: string[] = []; const ok: string[] = [];
+    const t = this.target ? SP[this.target] : null;
+    if (!rigAccepts(g.rig, g.bait)) out.push(`'${g.rig.name}'에 '${josa(g.bait.name, '은/는')}' 맞지 않아요. 미끼·루어를 바꿔 주세요.`);
+    if (t) {
+      const re = t.rigs[g.rig.id] || 0;
+      if (!re) out.push(`${josa(t.name, '은/는')} '${josa(g.rig.name, '으로/로')}'는 거의 잡히지 않아요.`);
+      else if (re >= .9) ok.push(`${t.name}에 딱 맞는 채비예요.`);
+      const be = t.baits[g.bait.id === 'worm2' ? 'worm' : g.bait.id];
+      if (re && be === undefined) out.push(`${josa(t.name, '이/가')} '${josa(g.bait.name, '은/는')}' 잘 안 먹어요.`);
+      const w = t.a * Math.pow(t.len[2], t.b) / 1000;
+      if (g.rod.power < w * .8) out.push(`로드가 ${t.name} 평균 크기(${w.toFixed(1)}kg)에 비해 약해요.`);
+      if (Math.min(g.line.str, g.leader.str) < w * 1.4 + 1) out.push(`원줄·목줄이 약해 큰 ${t.name}에 터질 수 있어요.`);
+      if (t.fight.teeth > .5 && !g.leader.wire && g.leader.str < 19) out.push(`${josa(t.name, '은/는')} 이빨이 날카로워 가는 목줄을 잘라요.`);
+      if (g.net.kind === 'net' && t.len[2] > g.net.max * .8) out.push(`뜰채가 작아요. ${t.name} 대물은 큰 뜰채·갸프가 필요해요.`);
+      if ((t.id === 'galchi' || t.id === 'ojing' || t.id === 'hanchi') && g.lightBoost < 1.2) out.push('밤낚시 대상어예요. 수중 집어등이 있으면 훨씬 잘 모여요.');
+    }
+    if (g.rig.tech !== 'cast') {
+      if (g.reel.cap < l.depth[1] * 1.3) out.push(`릴 권사량(${g.reel.cap}m)이 이 포인트 수심에 비해 부족할 수 있어요.`);
+      const rec = recommendedSinker(l, (l.depth[0] + l.depth[1]) / 2, tideAt(env.date, env.hour, env.tideStrength).speed);
+      const sk = this.s.equip.sinker;
+      if (sk < rec * .55) out.push(`봉돌(${sk}호)이 가벼워요. 조류에 밀려 옆 사람과 엉킬 수 있어요 (권장 ${rec}호 안팎).`);
+      else if (sk > rec * 2.2) out.push(`봉돌(${sk}호)이 너무 무거워 입질 감도가 떨어져요 (권장 ${rec}호 안팎).`);
+    } else if (!g.rod.cast) out.push('캐스팅 채비는 캐스팅이 되는 로드(볼락 로드·시바스 로드 등)를 쓰세요.');
+    return out.map(t => `<div class="warnbox w">${t}</div>`).join('') + (out.length ? '' : ok.map(t => `<div class="warnbox o">${t}</div>`).join('') || '<div class="warnbox o">채비 점검 완료!</div>');
+  }
+  autoGear() {
+    const t = SP[this.target]; if (!t) return; const e = this.s.equip as any; const own = (id: string) => this.s.owned.includes(id);
+    const l = LOC[this.selLoc];
+    const rigs = RIGS.filter(r => own(r.id) && t.rigs[r.id]).sort((a, b) => t.rigs[b.id] - t.rigs[a.id]);
+    const best = RIGS.filter(r => t.rigs[r.id]).sort((a, b) => t.rigs[b.id] - t.rigs[a.id])[0];
+    const missing: string[] = [];
+    if (rigs[0]) e.rig = rigs[0].id; if (best && !own(best.id)) missing.push(best.name);
+    const rig = RIGS.find(r => r.id === e.rig)!;
+    const baits = BAITS.filter(b => own(b.id) && rigAccepts(rig, b)).sort((a, b) => (t.baits[b.id === 'worm2' ? 'worm' : b.id] ?? 0) - (t.baits[a.id === 'worm2' ? 'worm' : a.id] ?? 0));
+    if (baits[0]) e.bait = baits[0].id;
+    const bestBait = BAITS.filter(b => rigAccepts(rig, b) && t.baits[b.id]).sort((a, b) => t.baits[b.id] - t.baits[a.id])[0];
+    if (bestBait && !own(bestBait.id) && (t.baits[bestBait.id] - (t.baits[e.bait] ?? 0)) > .15) missing.push(bestBait.name);
+    const w = t.a * Math.pow(t.len[2] * 1.2, t.b) / 1000;
+    const rods = RODS.filter(r => own(r.id) && (rig.tech !== 'cast' || r.cast)).map(r => ({ r, sc: -Math.abs(r.power - Math.max(1.5, w * 1.6)) + r.sens * 3 + (r.id === 'r_jjukku' && rig.id === 'jjukku' ? 3 : 0) + (r.id === 'r_tai' && rig.id === 'tairaba' ? 3 : 0) + (r.id === 'r_galchi' && rig.id === 'galchi' ? 3 : 0) + (r.id === 'r_egi' && rig.id === 'ikametal' ? 3 : 0) + (r.id === 'r_octo' && rig.id === 'octo' ? 3 : 0) })).sort((a, b) => b.sc - a.sc);
+    if (rods[0]) e.rod = rods[0].r.id;
+    const depthNeed = l.depth[1] * 1.3;
+    const reels = REELS.filter(r => own(r.id) && (rig.tech !== 'cast' || r.kind === 'spin')).map(r => ({ r, sc: (r.cap >= depthNeed ? 10 : 0) + (r.drag >= w * .8 ? 5 : 0) - Math.abs(r.drag - w * 1.2) * .2 + (r.counter ? 1 : 0) + (l.depth[1] > 60 && r.kind === 'electric' ? 3 : 0) })).sort((a, b) => b.sc - a.sc);
+    if (reels[0]) e.reel = reels[0].r.id;
+    const needStr = w * 1.6 + 2;
+    const lines = LINES.filter(x => own(x.id)).sort((a, b) => Math.abs(a.str - needStr * 1.2) - Math.abs(b.str - needStr * 1.2)); if (lines[0]) e.line = lines[0].id;
+    let leaders = LEADERS.filter(x => own(x.id)).sort((a, b) => Math.abs(a.str - needStr) - Math.abs(b.str - needStr));
+    if (t.fight.teeth > .5) { const wl = leaders.find(x => x.id === 'wire' || x.str >= 19); if (wl) leaders = [wl]; }
+    if (leaders[0]) e.leader = leaders[0].id;
+    const cls = t.len[2] < 28 ? 1 : t.len[2] < 45 ? 2 : t.len[2] < 75 ? 3 : 4;
+    const hooks = HOOKS.filter(x => own(x.id)).sort((a, b) => Math.abs(a.size - cls) - Math.abs(b.size - cls)); if (hooks[0]) e.hook = hooks[0].id;
+    const env = this.g.inTrip ? this.g.tripEnv()! : this.envFor(l, this.date(), this.depart);
+    const rec = rig.tech === 'cast' ? 8 : recommendedSinker(l, (l.depth[0] + l.depth[1]) / 2, tideAt(env.date, env.hour, env.tideStrength).speed);
+    const target = Math.max(rig.sink[0], Math.min(rig.sink[1], rec));
+    const sk = [...this.s.sinkers].sort((a, b) => Math.abs(a - target) - Math.abs(b - target)); if (sk[0]) e.sinker = sk[0];
+    const big = t.len[2] > 70 || ['daegu', 'agwi', 'bangeo', 'busiri'].includes(t.id); const nets = NETS.filter(x => own(x.id)).sort((a, b) => big ? (b.kind === 'gaff' ? 1 : 0) - (a.kind === 'gaff' ? 1 : 0) || b.max - a.max : (b.kind === 'net' ? 1 : 0) - (a.kind === 'net' ? 1 : 0) || b.max - a.max); if (nets[0]) e.net = nets[0].id;
+    const cool = COOLERS.filter(x => own(x.id)).sort((a, b) => b.cap - a.cap); if (cool[0]) e.cooler = cool[0].id;
+    const li = LIGHTS.filter(x => own(x.id)).sort((a, b) => b.boost - a.boost); if (li[0]) e.light = li[0].id;
+    persist(this.s);
+    if (missing.length) this.confirm('추천 장비 안내', `${t.name}에는 <b>${josa(missing.join(', '), '이/가')}</b> 가장 좋아요. 지금 가진 장비 중 가장 맞는 것으로 골랐습니다. 상점에서 구입할 수 있어요.`, [['ok', '확인', () => { }]]);
+  }
+  // ── 상점 ──
+  r_shop() {
+    const tab = this.shopTab;
+    let list = '';
+    if (tab === 'sinker') list = SINKERS.map(h => { const own = this.s.sinkers.includes(h); return `<div class="item"><div><div class="nm">${h}호 봉돌 세트</div><div class="ds">${Math.round(h * 3.75)}g</div></div><span class="pr">${own ? '보유' : won(SINKER_PRICE[h])}</span>${own ? '' : `<button class="btn" data-buys="${h}" ${this.s.money < SINKER_PRICE[h] ? 'disabled' : ''}>구입</button>`}</div>`; }).join('');
+    else {
+      const sl = SLOT.find(x => x.key === tab)!;
+      list = sl.list.filter(i => i.id !== 'none').map(i => { const own = this.s.owned.includes(i.id); return `<div class="item">${(i as any).color && tab === 'bait' ? `<span class="sw" style="background:${(i as any).color}"></span>` : ''}<div><div class="nm">${i.name}</div><div class="ds">${this.itemSpec(tab, i)}${i.desc ? ' · ' + i.desc : ''}</div></div><span class="pr">${own ? '보유' : won(i.price)}</span>${own ? '' : `<button class="btn" data-buy="${i.id}" ${this.s.money < i.price ? 'disabled' : ''}>구입</button>`}</div>`; }).join('');
+    }
+    return `<div class="wrap">${this.head('장비 상점', this.g.inTrip ? 'pause' : this.back === 'gear' ? 'gear' : 'title')}
+      <div class="tabs">${SHOP_TABS.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-shop="${k}">${l}</button>`).join('')}</div>
+      <div class="card">${list}</div><p class="muted">장비는 한 번 사면 계속 쓸 수 있어요. 밑걸림이나 줄 터짐으로 채비를 잃으면 소모품 값이 조금 듭니다.</p></div>`;
+  }
+  // ── 도감 ──
+  r_dex() {
+    const n = Object.keys(this.s.dex).length;
+    if (this.dexSel) return this.dexDetail(SP[this.dexSel]);
+    return `<div class="wrap">${this.head(`어종 도감 ${n}/23`, this.g.inTrip ? 'pause' : 'title')}
+      <div class="dex">${SPECIES.map(s => { const d = this.s.dex[s.id]; return `<button class="dx ${d ? '' : 'no'}" data-dex="${s.id}"><img data-th="${s.id}" alt="${d ? s.name : '미발견'}"><b>${d ? s.name : '???'}</b><small>${d ? `최대 ${d.bestLen}cm · ${d.count}마리` : '아직 못 잡았어요'}</small></button>`; }).join('')}</div></div>`;
+  }
+  dexDetail(s: Species) {
+    const d = this.s.dex[s.id]; const mx = Math.max(...s.months);
+    const nowM = this.date().getMonth() + 1;
+    const lim = legalLimit(s);
+    const months = s.months.map((v, i) => `<i class="${isClosed(s, i + 1, 15) ? 'x' : ''}" style="height:${Math.max(4, v / mx * 100)}%"></i>`).join('');
+    const where = LOCATIONS.filter(l => l.species[s.id]).map(l => l.name).join(', ');
+    const closed = s.closed ? s.closed.map(([a, b, c, e]) => `${a}/${b}~${c}/${e}`).join(', ') : '';
+    return `<div class="wrap"><div class="hd"><button class="ib" data-act="dexback" aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>${d ? s.name : '???'}</h2></div>
+      <div class="card" style="text-align:center"><img data-th="${s.id}" style="width:100%;max-width:420px;aspect-ratio:1.6;object-fit:contain"></div>
+      <div class="card"><div class="muted">${s.alias} · <i>${s.sci}</i></div><p style="line-height:1.6;margin:8px 0">${d ? s.desc : '아직 잡지 못한 어종이에요. 아래 정보를 참고해 도전해 보세요.'}</p>
+        <div class="kv"><span>서식 수심 ${s.depth[0]}~${s.depth[1]}m</span><span>${{ bottom: '바닥층', mid: '중층', surface: '표층' }[s.zone]}</span><span>적정 수온 ${s.temp[2]}℃</span><span>크기 ${s.len[0]}~${s.len[1]}cm</span></div>
+        <div class="muted" style="margin-top:8px">계절별 출현 (빗금 = 금어기) · 이번 달 ${nowM}월</div><div class="months">${months}</div><div class="mlab">${Array.from({ length: 12 }, (_, i) => `<span>${i + 1}</span>`).join('')}</div>
+        ${lim ? `<div class="warnbox w" style="margin-top:10px">포획금지체장: ${s.legalNote || lim + 'cm 이하'} — 이보다 작으면 반드시 방생${closed ? `<br>금어기: ${closed}` : ''}<br><small>2024년 수산자원관리법 시행령 기준. 실제 출조 전에는 최신 규정을 확인하세요.</small></div>` : closed ? `<div class="warnbox w" style="margin-top:10px">금어기: ${closed}</div>` : ''}
+        <div class="muted" style="margin-top:8px">잡히는 곳: ${where}</div>
+      </div>
+      <div class="card"><h3 style="font-size:15px">공략법</h3><p style="line-height:1.6;margin:6px 0 0;font-size:14px">${s.tip}</p></div>
+      ${d ? `<div class="card"><h3 style="font-size:15px">나의 기록</h3><div class="big3"><div><b>${d.count}</b><small>마리</small></div><div><b>${d.bestLen}</b><small>최대 cm</small></div><div><b>${d.bestW.toFixed(2)}</b><small>최대 kg</small></div></div><div class="muted">최고 기록: ${d.bestDate} · ${LOC[d.bestLoc]?.name || ''}</div></div>` : ''}
+    </div>`;
+  }
+  fillThumbs() {
+    const imgs = Array.from(this.el.querySelectorAll('img[data-th]')) as HTMLImageElement[];
+    let i = 0; const step = () => {
+      const t0 = performance.now();
+      while (i < imgs.length && performance.now() - t0 < 24) { const im = imgs[i++]; const sp = SP[im.dataset.th!]; im.src = this.g.thumb(sp, !this.s.dex[sp.id]); }
+      if (i < imgs.length) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  // ── 기록 ──
+  r_records() {
+    const st = this.s.stats; const rows = this.s.catches.slice(-60).reverse();
+    const bests = Object.entries(this.s.dex).sort((a, b) => b[1].bestW - a[1].bestW).slice(0, 10);
+    return `<div class="wrap">${this.head('어획 기록', this.g.inTrip ? 'pause' : 'title')}
+      <div class="card"><div class="big3"><div><b>${st.trips}</b><small>출조</small></div><div><b>${st.fish}</b><small>마리</small></div><div><b>${st.kg.toFixed(1)}</b><small>kg</small></div></div>
+      <div class="big3"><div><b>${st.released}</b><small>방생</small></div><div><b>${st.lost}</b><small>놓친 고기</small></div><div><b>Lv.${level(this.s.xp).lv}</b><small>낚시 레벨</small></div></div></div>
+      ${bests.length ? `<div class="card"><h3 style="font-size:15px">어종별 최고 기록</h3><table class="rec"><tr><th>어종</th><th>길이</th><th>무게</th><th>날짜</th></tr>${bests.map(([id, d]) => `<tr><td>${SP[id].name}</td><td>${d.bestLen}cm</td><td>${d.bestW.toFixed(2)}kg</td><td>${d.bestDate}</td></tr>`).join('')}</table></div>` : ''}
+      <div class="card"><h3 style="font-size:15px">최근 어획</h3>${rows.length ? `<table class="rec"><tr><th>어종</th><th>길이</th><th>무게</th><th>처리</th></tr>${rows.map(r => `<tr><td>${SP[r.sp]?.name}</td><td>${r.len}cm</td><td>${r.w.toFixed(2)}kg</td><td>${r.kept ? '보관' : r.legal ? '방생' : '방생(금지체장)'}</td></tr>`).join('')}</table>` : '<p class="muted">아직 기록이 없어요. 바다로 나가 볼까요?</p>'}</div></div>`;
+  }
+  // ── 미션 ──
+  progress(id: string): [number, number] {
+    const d = this.s.dex, c = this.s.counters; const cnt = (k: string) => d[k]?.count || 0; const bl = (k: string) => d[k]?.bestLen || 0;
+    const n = Object.keys(d).length;
+    switch (id) {
+      case 'm_first': return [this.s.stats.fish, 1]; case 'm_ureok3': return [cnt('ureok'), 3]; case 'm_jjuk10': return [cnt('jjukkumi'), 10];
+      case 'm_species5': return [n, 5]; case 'm_release3': return [c.illegalRelease || 0, 3]; case 'm_galchi4': return [bl('galchi') >= 105 ? 1 : 0, 1];
+      case 'm_chamdom50': return [bl('chamdom') >= 50 ? 1 : 0, 1]; case 'm_squid10': return [cnt('ojing') + cnt('hanchi'), 10]; case 'm_cooler20': return [Math.floor(c.maxTripKg || 0), 20];
+      case 'm_gamseong40': return [bl('gamseong') >= 40 ? 1 : 0, 1]; case 'm_daegu70': return [bl('daegu') >= 70 ? 1 : 0, 1]; case 'm_muneo3': return [(d.muneo?.bestW || 0) >= 3 ? 1 : 0, 1];
+      case 'm_blue80': return [Math.max(bl('bangeo'), bl('busiri')) >= 80 ? 1 : 0, 1]; case 'm_species15': return [n, 15]; case 'm_species23': return [n, 23];
+    }
+    return [0, 1];
+  }
+  missionReady() { return MISSIONS.filter(m => { const [a, b] = this.progress(m.id); return a >= b && this.s.missions[m.id] !== 2; }).length; }
+  r_missions() {
+    return `<div class="wrap">${this.head('미션', this.g.inTrip ? 'pause' : 'title')}${MISSIONS.map(m => {
+      const [a, b] = this.progress(m.id); const done = a >= b; const claimed = this.s.missions[m.id] === 2;
+      return `<div class="card"><div class="row" style="justify-content:space-between"><div><h3 style="font-size:16px">${m.name}</h3><div class="muted">${m.desc}</div></div><div style="text-align:right"><div class="pr" style="color:var(--gold);font-weight:800">${won(m.reward)}</div>${claimed ? '<span class="badge ok">완료</span>' : done ? `<button class="btn" data-claim="${m.id}">보상 받기</button>` : ''}</div></div><div class="prog"><i style="width:${Math.min(100, a / b * 100)}%"></i></div><div class="muted" style="margin-top:4px">${Math.min(a, b)} / ${b}</div></div>`;
+    }).join('')}</div>`;
+  }
+  // ── 설정 ──
+  r_settings() {
+    const st = this.s.settings;
+    const seg = (k: string, opts: [any, string][]) => `<div class="seg">${opts.map(([v, l]) => `<button class="${(st as any)[k] === v ? 'on' : ''}" data-set="${k}" data-v="${v}">${l}</button>`).join('')}</div>`;
+    return `<div class="wrap">${this.head('설정', this.g.inTrip ? 'pause' : 'title')}
+      <div class="card"><h3 style="font-size:15px">그래픽 품질</h3>${seg('quality', [['auto', '자동'], ['low', '낮음'], ['mid', '보통'], ['high', '높음']])}<p class="muted">자동은 기기 성능에 맞춰 해상도를 조절해 프레임을 지켜요.</p></div>
+      <div class="card"><h3 style="font-size:15px">화면 흔들림 (배 멀미 방지)</h3>${seg('shake', [[0.3, '약하게'], [0.65, '조금'], [1, '보통']])}</div>
+      <div class="card"><h3 style="font-size:15px">소리</h3>${seg('volume', [[0, '끄기'], [0.4, '작게'], [0.8, '보통'], [1, '크게']])}</div>
+      <div class="card"><h3 style="font-size:15px">진동</h3>${seg('vibrate', [[true, '켜기'], [false, '끄기']])}<p class="muted">입질·챔질·줄 터짐을 진동으로 알려요 (안드로이드).</p></div>
+      <div class="card"><h3 style="font-size:15px">시간 흐름</h3>${seg('timeSpeed', [[15, '느리게'], [30, '보통'], [60, '빠르게']])}<p class="muted">보통: 실제 2분 = 게임 1시간</p></div>
+      <div class="card"><h3 style="font-size:15px">입질 도우미</h3>${seg('assist', [[true, '켜기'], [false, '끄기 (실전)']])}<p class="muted">켜면 입질·챔질 타이밍을 글자로도 알려 줘요. 끄면 초릿대·소리·장력만으로 읽어야 해요.</p></div>
+      <div class="card"><h3 style="font-size:15px">조작 위치</h3>${seg('lefty', [[false, '오른손 릴'], [true, '왼손 릴']])}</div>
+      <div class="card"><button class="btn g" data-act="reset">모든 기록 초기화</button></div></div>`;
+  }
+  // ── 일시정지 ──
+  r_pause() {
+    const st = this.g.tripStats();
+    return `<div class="wrap" style="max-width:460px;padding-top:6vh"><div class="hd"><h2>일시정지</h2></div>
+      <div class="card"><div class="big3"><div><b>${st.count}</b><small>마리</small></div><div><b>${st.kg.toFixed(1)}</b><small>쿨러 kg</small></div><div><b>${won(st.reward)}</b><small>보상</small></div></div></div>
+      <div class="tmenu" style="max-width:none"><button class="big" data-act="resume">계속 낚시</button>
+      <div class="tgrid"><button class="tile" data-act="gearTrip">채비 변경</button><button class="tile" data-go="dex">도감</button><button class="tile" data-go="missions">미션</button>
+      <button class="tile" data-go="shop">상점</button><button class="tile" data-go="settings">설정</button><button class="tile" data-act="howto">조작법</button></div>
+      <button class="big alt" data-act="endTrip">입항하기 (낚시 종료)</button></div></div>`;
+  }
+  r_summary(o: any) {
+    const st = o.stats; const by = Object.entries(st.bySp as Record<string, number>).sort((a, b) => b[1] - a[1]);
+    return `<div class="wrap" style="max-width:520px;padding-top:5vh"><div class="hd"><h2>낚시 결과</h2></div>
+      <div class="card"><div class="muted">${st.locName} · ${st.dateStr}</div>
+      <div class="big3"><div><b>${st.count}</b><small>마리</small></div><div><b>${st.kg.toFixed(1)}</b><small>kg</small></div><div><b>${won(st.reward)}</b><small>보상</small></div></div>
+      ${by.length ? `<table class="rec">${by.map(([id, n]) => `<tr><td>${SP[id].name}</td><td>${n}마리</td></tr>`).join('')}</table>` : '<p class="muted">오늘은 꽝… 그래도 바다는 좋았어요. 다음엔 채비와 물때를 바꿔 보세요!</p>'}
+      ${st.best ? `<p style="margin:10px 0 0">오늘의 대물: <b>${SP[st.best.sp].name} ${st.best.len}cm (${st.best.w.toFixed(2)}kg)</b></p>` : ''}
+      <p class="muted">놓친 고기 ${st.lost}마리 · 방생 ${st.released}마리 · 경험치 +${st.xp}</p></div>
+      <div class="tmenu" style="max-width:none"><button class="big" data-go="map">다시 출항</button><button class="big alt" data-go="title">메인으로</button></div></div>`;
+  }
+  howto() {
+    this.confirm('조작법', `<b>① 채비 내리기</b> — 봉돌이 바닥에 닿으면 "툭" 소리와 함께 멈춰요. 중층 고기는 원하는 수심에서 <b>멈춤</b>.<br><b>② 로드 패드</b>(왼쪽) — 위로 쓸어 올리면 고패질·저킹. 입질 때 <b>빠르게 툭 올리면 챔질!</b> (화면을 위로 빠르게 쓸어도 챔질)<br><b>③ 릴 패드</b>(오른쪽) — 누르면 감기, 원을 그리며 돌리면 더 빠르게.<br><b>④ 파이팅</b> — 장력 막대가 빨갛게 되면 줄이 터져요. 드랙(−/+)으로 풀려 나갈 힘을 조절하고, 고기가 차고 나갈 땐 감기를 멈추세요. 줄이 늘어지면 바늘이 빠져요.<br><b>⑤ 랜딩</b> — 수면에 뜨면 뜰채·들어뽕·갸프 중 알맞은 방법으로!`, [['ok', '알겠어요', () => { }]]);
+  }
+
+  onClick(e: Event) {
+    const t = (e.target as HTMLElement).closest('button') as HTMLButtonElement; if (!t || t.disabled) return; sfx.click();
+    const d = t.dataset; const s = this.s;
+    if (d.go) {
+      if (d.go === 'pause' && this.g.inTrip) return this.show('pause');
+      if (d.go === 'shop' && this.cur === 'gear') this.back = 'gear'; else if (d.go === 'shop') this.back = 'title';
+      if (d.go === 'dex') this.dexSel = '';
+      return this.show(d.go);
+    }
+    if (d.dep) { this.depart = d.dep; return this.show('map'); }
+    if (d.loc) { this.selLoc = d.loc; this.target = ''; return this.show('gear'); }
+    if (d.unlock) { const l = LOC[d.unlock]; if (s.money >= l.unlock) { s.money -= l.unlock; s.unlocked.push(l.id); persist(s, true); sfx.coin(); } return this.show('map'); }
+    if (d.tg) { this.target = d.tg; return this.show('gear'); }
+    if (d.slot) { this.slot = d.slot; return this.show('gear'); }
+    if (d.eq) {
+      const e = s.equip as any; e[d.eq] = d.eq === 'sinker' ? Number(d.id) : d.id;
+      if (d.eq === 'rig') { const rig = RIGS.find(r => r.id === d.id)!; const bait = BAITS.find(b => b.id === e.bait)!; if (!rigAccepts(rig, bait)) { const nb = BAITS.find(b => s.owned.includes(b.id) && rigAccepts(rig, b)); if (nb) e.bait = nb.id; } }
+      persist(s); return this.show('gear');
+    }
+    if (d.shop) { this.shopTab = d.shop; return this.show('shop'); }
+    if (d.buy) { const it = ALL_ITEMS[d.buy]; if (it && s.money >= it.price) { s.money -= it.price; s.owned.push(it.id); persist(s, true); sfx.coin(); } return this.show('shop'); }
+    if (d.buys) { const h = Number(d.buys); if (s.money >= SINKER_PRICE[h]) { s.money -= SINKER_PRICE[h]; s.sinkers.push(h); s.sinkers.sort((a, b) => a - b); persist(s, true); sfx.coin(); } return this.show('shop'); }
+    if (d.dex) { this.dexSel = d.dex; return this.show('dex'); }
+    if (d.claim) { const m = MISSIONS.find(x => x.id === d.claim)!; if (s.missions[m.id] !== 2) { s.missions[m.id] = 2; s.money += m.reward; persist(s, true); sfx.mission(); } return this.show('missions'); }
+    if (d.set) {
+      const v = d.v === 'true' ? true : d.v === 'false' ? false : isNaN(Number(d.v)) ? d.v : Number(d.v);
+      (s.settings as any)[d.set] = v; persist(s, true); this.g.applySettings(); return this.show('settings');
+    }
+    switch (d.act) {
+      case 'dprev': this.dateOff--; return this.show('map');
+      case 'dnext': this.dateOff++; return this.show('map');
+      case 'dm-30': this.dateOff -= 30; return this.show('map');
+      case 'dm30': this.dateOff += 30; return this.show('map');
+      case 'dm0': this.dateOff = 0; return this.show('map');
+      case 'auto': this.autoGear(); return this.show('gear');
+      case 'depart': { const l = LOC[this.selLoc]; this.hide(); this.g.startTrip(l.id, this.date(), this.depart); return; }
+      case 'applyGear': this.hide(); this.g.gearChanged(); this.g.resume(); return;
+      case 'resume': this.hide(); this.g.resume(); return;
+      case 'gearTrip': this.selLoc = this.g.tripEnv()!.loc.id; return this.show('gear');
+      case 'endTrip': return this.confirm('입항할까요?', '오늘 낚시를 마치고 항구로 돌아갑니다. 쿨러에 담은 고기는 모두 기록돼요.', [['no', '더 낚을래요', () => { }], ['yes', '입항하기', () => this.g.endTrip()]]);
+      case 'dexback': this.dexSel = ''; return this.show('dex');
+      case 'howto': return this.howto();
+      case 'reset': return this.confirm('정말 초기화할까요?', '보유 금액, 장비, 도감, 기록이 모두 지워지고 되돌릴 수 없어요.', [['no', '취소', () => { }], ['yes', '초기화', () => { this.g.resetAll(); this.show('title'); }]]);
+    }
+  }
+}

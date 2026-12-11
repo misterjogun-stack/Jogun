@@ -1,0 +1,220 @@
+// 섬·해안선·항구·주변 어선·갈매기·비
+import * as THREE from 'three';
+import { glowSprite } from './sea';
+import { seeded } from '../core/conditions';
+
+function noise2(x: number, y: number, s: number) {
+  return Math.sin(x * 1.7 + s) * Math.cos(y * 1.3 - s * .7) * .5 + Math.sin(x * 3.1 - y * 2.3 + s * 2.1) * .25 + Math.sin(x * 6.7 + y * 5.9 + s) * .12;
+}
+type IslandStyle = 'green' | 'west' | 'rock' | 'volcano' | 'ridge';
+export function makeIsland(radius: number, height: number, seed: number, style: IslandStyle, stretch = 1): THREE.Mesh {
+  const rings = 16, segs = 56; const pos: number[] = [], col: number[] = [], idx: number[] = [];
+  const pal = {
+    green: ['#4b4740', '#2f4a2c', '#3b5a34', '#25381f'], west: ['#6b6250', '#4d5a3a', '#5e6b45', '#3f4a2e'],
+    rock: ['#26282a', '#3a3c3e', '#2e3032', '#1d1f20'], volcano: ['#3e3d3a', '#3d5236', '#4e6340', '#2c3b26'], ridge: ['#3a4a55', '#2f4048', '#3a505a', '#2a3a44'],
+  }[style].map(c => new THREE.Color(c));
+  const shape = (a: number) => 1 + noise2(Math.cos(a) * 2, Math.sin(a) * 2, seed) * .35;
+  pos.push(0, height, 0); col.push(...pal[3].toArray());
+  for (let r = 1; r <= rings; r++) {
+    const t = r / rings;
+    for (let s = 0; s < segs; s++) {
+      const a = s / segs * Math.PI * 2; const sh = shape(a);
+      const rr = radius * t * sh * (r === rings ? 1.12 : 1);
+      const x = Math.cos(a) * rr * stretch, z = Math.sin(a) * rr;
+      let prof: number;
+      if (style === 'volcano') prof = Math.pow(1 - t, 1.6);
+      else if (style === 'rock') prof = Math.pow(1 - t * t, .8);
+      else prof = Math.pow(Math.cos(t * Math.PI / 2), 1.25);
+      let y = height * prof * (1 + noise2(x / radius * 3, z / radius * 3, seed) * .28);
+      if (r === rings) y = -3;
+      else if (t > .82 && style !== 'ridge') y = Math.max(y, height * .05 * (1 - t) * 4) * (style === 'rock' ? 1 : .9);
+      pos.push(x, y, z);
+      const shore = y < 4 + height * .05 || t > .86;
+      const c = (shore ? pal[0] : (noise2(x * .05, z * .05, seed + 3) > 0 ? pal[1] : pal[2])).clone();
+      c.multiplyScalar(.85 + Math.random() * .25);
+      col.push(c.r, c.g, c.b);
+    }
+  }
+  for (let s = 0; s < segs; s++) idx.push(0, 1 + (s + 1) % segs, 1 + s);
+  for (let r = 1; r < rings; r++) for (let s = 0; s < segs; s++) {
+    const a = 1 + (r - 1) * segs + s, b = 1 + (r - 1) * segs + (s + 1) % segs, c = 1 + r * segs + s, d = 1 + r * segs + (s + 1) % segs;
+    idx.push(a, b, c, b, d, c);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  g.computeVertexNormals();
+  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+}
+
+function box(w: number, h: number, d: number, color: string, x: number, y: number, z: number, emissive?: string) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color, emissive: emissive || '#000000' }));
+  m.position.set(x, y, z); return m;
+}
+
+export interface Scenery { group: THREE.Group; lights: THREE.Object3D[]; update(t: number, night: number, wave: (x: number, z: number) => number): void; boats: THREE.Group[]; beams: THREE.Object3D[]; }
+
+// 주변 어선 (원경용)
+export function makeFarBoat(color = '#e8eef2', lamps = 0, lampColor = '#e8fff0'): THREE.Group {
+  const g = new THREE.Group();
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.4, 12), new THREE.MeshLambertMaterial({ color }));
+  hull.position.y = .4; g.add(hull);
+  const stripe = box(3.25, .3, 12.05, '#2a5fa8', 0, -.05, 0); g.add(stripe);
+  g.add(box(2.4, 2.2, 3.5, '#f4f4f2', 0, 2.2, -2.5));
+  g.add(box(2.45, .7, 3.55, '#20303a', 0, 2.7, -2.5, '#000000'));
+  const mast = box(.15, 5, .15, '#9aa', 0, 4.5, -3); g.add(mast);
+  g.userData.lamps = [];
+  if (lamps) {
+    for (let i = 0; i < lamps; i++) {
+      const s = glowSprite(lampColor, 16, 0); s.position.set((i % 2 ? 1 : -1) * 1.2, 4.2, -4.5 + (i >> 1) * (9 / Math.max(1, lamps / 2)));
+      g.add(s); g.userData.lamps.push(s);
+    }
+    const halo = glowSprite(lampColor, 150, 0); halo.position.set(0, 3, 0); g.add(halo); g.userData.lamps.push(halo);
+    const refl = glowSprite(lampColor, 1, 0); refl.scale.set(18, 90, 1); refl.position.set(0, -30, 0); g.add(refl); g.userData.lamps.push(refl); refl.userData.refl = true;
+  }
+  return g;
+}
+
+export function makeScenery(kind: string, seed: number): Scenery {
+  const group = new THREE.Group(); const lights: THREE.Object3D[] = []; const beams: THREE.Object3D[] = [];
+  const rnd = seeded(seed * 9973 + 17);
+  const boats: THREE.Group[] = [];
+  const add = (m: THREE.Object3D) => { group.add(m); return m; };
+  const islands = (n: number, minD: number, maxD: number, minR: number, maxR: number, style: IslandStyle, hMul = .35, arc: [number, number] = [0, Math.PI * 2]) => {
+    for (let i = 0; i < n; i++) {
+      const a = arc[0] + rnd() * (arc[1] - arc[0]); const d = minD + rnd() * (maxD - minD); const r = minR + rnd() * (maxR - minR);
+      const m = makeIsland(r, r * hMul * (.7 + rnd() * .6), rnd() * 100, style, .8 + rnd() * .8);
+      m.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); m.rotation.y = rnd() * 6; add(m);
+    }
+  };
+  const ridge = (d: number, a0: number, a1: number, h: number, style: IslandStyle = 'ridge') => {
+    const n = 7; for (let i = 0; i < n; i++) {
+      const a = a0 + (a1 - a0) * (i / (n - 1)); const r = d * .22;
+      const m = makeIsland(r, h * (.7 + rnd() * .6), rnd() * 50, style, 1.6);
+      m.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); m.rotation.y = -a; add(m);
+    }
+  };
+  const townLights = (cx: number, cz: number, spread: number, n: number, color = '#ffd9a0') => {
+    const geo = new THREE.BufferGeometry(); const p: number[] = [];
+    for (let i = 0; i < n; i++) p.push(cx + (rnd() - .5) * spread, 2 + rnd() * 25, cz + (rnd() - .5) * spread * .3);
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: true }));
+    add(pts); lights.push(pts);
+  };
+
+  if (kind === 'harbor') {
+    // 산과 마을
+    ridge(1400, Math.PI * .65, Math.PI * 1.35, 260, 'green');
+    islands(4, 900, 2600, 120, 320, 'green', .45, [-1, 1]);
+    // 방파제 + 등대
+    const bwMat = new THREE.MeshLambertMaterial({ color: '#a7a9a6' });
+    const bw1 = new THREE.Mesh(new THREE.BoxGeometry(14, 5, 260), bwMat); bw1.position.set(-170, 1, -80); bw1.rotation.y = .35; add(bw1);
+    const bw2 = new THREE.Mesh(new THREE.BoxGeometry(14, 5, 200), bwMat); bw2.position.set(-150, 1, 160); bw2.rotation.y = -.5; add(bw2);
+    // 테트라포드 느낌 블록
+    for (let i = 0; i < 70; i++) { const b = box(4, 3, 4, '#8c8f8c', 0, 0, 0); const t = rnd(); b.position.set(-160 + (t - .5) * 90 + 6, .2, -80 + (t - .5) * 245); b.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); add(b); }
+    const lh = (x: number, z: number, red: boolean) => {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.8, 14, 16), new THREE.MeshLambertMaterial({ color: red ? '#d6332b' : '#f3f3f0' }));
+      body.position.y = 9; g.add(body);
+      g.add(box(5.4, .6, 5.4, '#555', 0, 16.3, 0));
+      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 2.4, 12), new THREE.MeshLambertMaterial({ color: '#fff7c0', emissive: '#000' }));
+      lamp.position.y = 17.8; g.add(lamp);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(2, 2, 12), new THREE.MeshLambertMaterial({ color: red ? '#b72a24' : '#2a7a3a' })); cap.position.y = 20; g.add(cap);
+      const gl = glowSprite(red ? '#ff5040' : '#60ff80', 40, 0); gl.position.y = 17.8; g.add(gl); lights.push(gl);
+      g.userData.blink = gl; g.position.set(x, 0, z); add(g); beams.push(g); return g;
+    };
+    lh(-215, -205, true); lh(-235, 250, false);
+    // 마을 건물
+    for (let i = 0; i < 60; i++) {
+      const a = Math.PI * .8 + rnd() * .5; const d = 520 + rnd() * 160;
+      const h = 6 + rnd() * 20; const c = ['#e8e2d8', '#d7d0c4', '#b8c4cc', '#e6d2b8', '#c9d6c8'][Math.floor(rnd() * 5)];
+      const b = box(10 + rnd() * 16, h, 10 + rnd() * 12, c, Math.cos(a) * d, h / 2 - 1, Math.sin(a) * d); b.rotation.y = rnd(); add(b);
+    }
+    townLights(-560, 0, 600, 110);
+    for (let i = 0; i < 6; i++) { const b = makeFarBoat(); b.position.set(-200 + rnd() * 80, 0, -40 + rnd() * 200); b.rotation.y = rnd() * 6; b.scale.setScalar(.9); add(b); boats.push(b); }
+  } else if (kind === 'west' || kind === 'flat') {
+    islands(kind === 'flat' ? 3 : 6, 900, 3800, 160, 520, 'west', .22);
+    ridge(4200, Math.PI * .7, Math.PI * 1.3, 160, 'west');
+    townLights(-4000, 300, 1600, 140, '#ffe2b0');
+    for (let i = 0; i < (kind === 'flat' ? 14 : 6); i++) { const b = makeFarBoat(rnd() < .5 ? '#f0f0ee' : '#e8e0c8'); const a = rnd() * 6.28, d = 150 + rnd() * 900; b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = rnd() * 6; add(b); boats.push(b); }
+  } else if (kind === 'south') {
+    islands(12, 700, 4200, 180, 700, 'green', .5);
+    for (let i = 0; i < 8; i++) { const b = makeFarBoat('#f2f2f0', 6, '#fff2d0'); const a = rnd() * 6.28, d = 300 + rnd() * 1500; b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = rnd() * 6; add(b); boats.push(b); }
+  } else if (kind === 'reef') {
+    // 가까운 검은 바위섬
+    for (let i = 0; i < 7; i++) {
+      const a = -1.2 + rnd() * 2.4; const d = 60 + rnd() * 160; const r = 8 + rnd() * 26;
+      const m = makeIsland(r, r * (.5 + rnd() * .7), rnd() * 50, 'rock', .7 + rnd() * .8); m.position.set(-Math.cos(a) * d, 0, Math.sin(a) * d); add(m);
+    }
+    islands(7, 1100, 3800, 200, 600, 'green', .5);
+    for (let i = 0; i < 4; i++) { const b = makeFarBoat('#f2f2f0', 4, '#fff2d0'); const a = rnd() * 6.28, d = 300 + rnd() * 900; b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = rnd() * 6; add(b); boats.push(b); }
+  } else if (kind === 'fleet') {
+    islands(2, 6000, 7000, 500, 900, 'green', .35);
+    for (let i = 0; i < 26; i++) { const b = makeFarBoat('#eef2f4', 10, '#dfffe8'); const a = rnd() * 6.28, d = 220 + rnd() * 2600; b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = rnd() * 6; add(b); boats.push(b); }
+  } else if (kind === 'east') {
+    ridge(5200, -Math.PI * .25, Math.PI * .25, 900, 'ridge'); // 등 뒤(서쪽)로 태백산맥 능선
+    townLights(5000, 0, 3000, 200, '#ffe6c0');
+    for (let i = 0; i < 14; i++) { const b = makeFarBoat('#eef2f4', 12, '#e8ffd8'); const a = rnd() * 6.28, d = 600 + rnd() * 3000; b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = rnd() * 6; add(b); boats.push(b); }
+  } else {
+    const v = makeIsland(2600, 1300, 7, 'volcano', 1.3); v.position.set(-5200, 0, 3400); add(v);
+    islands(2, 3000, 5000, 200, 400, 'green', .4);
+    for (let i = 0; i < 4; i++) { const b = makeFarBoat(); const a = rnd() * 6.28, d = 400 + rnd() * 1500; b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = rnd() * 6; add(b); boats.push(b); }
+  }
+  // 수평선 너머 먼 육지 실루엣(대기 원근)
+  const sc = { update(t: number, night: number, wave: (x: number, z: number) => number) {
+    for (const l of lights) {
+      const m = (l as any).material; if (!m) continue;
+      if (l === (l.parent?.userData.blink)) m.opacity = night * (Math.sin(t * 2.4 + l.parent!.position.x) > .55 ? 1 : 0.0);
+      else m.opacity = night * (l.type === 'Points' ? .75 : 1);
+    }
+    for (const b of boats) {
+      b.position.y = wave(b.position.x, b.position.z) * .7 - .2;
+      b.rotation.z = Math.sin(t * .8 + b.position.x) * .04; b.rotation.x = Math.sin(t * .6 + b.position.z) * .03;
+      for (const s of b.userData.lamps) (s as THREE.Sprite).material.opacity = night * (s.userData.refl ? .3 : s.scale.x > 30 ? .28 : .95);
+    }
+  }, group, lights, boats, beams } as Scenery;
+  return sc;
+}
+
+// 갈매기
+export function makeGulls(n = 4) {
+  const g = new THREE.Group(); const birds: { m: THREE.Group; r: number; h: number; s: number; p: number; wl: THREE.Mesh; wr: THREE.Mesh }[] = [];
+  const mat = new THREE.MeshLambertMaterial({ color: '#f4f4f2', side: THREE.DoubleSide });
+  const tip = new THREE.MeshLambertMaterial({ color: '#3a3f45', side: THREE.DoubleSide });
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(.09, .4, 3, 6), mat); body.rotation.z = Math.PI / 2; m.add(body);
+    const wingG = new THREE.BufferGeometry(); wingG.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.12, 0, 0, .14, .75, .02, .02], 3)); wingG.computeVertexNormals();
+    const wl = new THREE.Mesh(wingG, mat); const wr = new THREE.Mesh(wingG, mat); wr.scale.x = -1;
+    const tipG = new THREE.BufferGeometry(); tipG.setAttribute('position', new THREE.Float32BufferAttribute([.6, .015, -.03, .6, .015, .07, .8, .02, .02], 3));
+    wl.add(new THREE.Mesh(tipG, tip)); wr.add(new THREE.Mesh(tipG, tip));
+    const holder = new THREE.Group(); holder.rotation.y = Math.PI / 2; holder.add(wl, wr); m.add(holder);
+    m.scale.setScalar(1.6); g.add(m);
+    birds.push({ m, r: 18 + Math.random() * 30, h: 12 + Math.random() * 14, s: .25 + Math.random() * .2, p: Math.random() * 6, wl, wr });
+  }
+  return {
+    group: g, update(t: number, vis: number) {
+      g.visible = vis > .05;
+      for (const b of birds) {
+        const a = t * b.s + b.p;
+        b.m.position.set(Math.cos(a) * b.r - 8, b.h + Math.sin(t * .7 + b.p) * 2, Math.sin(a) * b.r);
+        b.m.rotation.y = -a; b.m.rotation.z = -.3;
+        const f = Math.sin(t * 7 + b.p) * .6 * (Math.sin(t * .5 + b.p) > -.2 ? 1 : .1);
+        b.wl.rotation.z = f; b.wr.rotation.z = -f;
+      }
+    }
+  };
+}
+
+// 비
+export function makeRain(count = 1400) {
+  const p = new Float32Array(count * 6);
+  for (let i = 0; i < count; i++) { const x = (Math.random() - .5) * 40, y = Math.random() * 22, z = (Math.random() - .5) * 40; p.set([x, y, z, x + .04, y - .45, z], i * 6); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  const U = { uT: { value: 0 }, uOp: { value: 0 } };
+  const m = new THREE.ShaderMaterial({
+    uniforms: U, transparent: true, depthWrite: false,
+    vertexShader: `uniform float uT; void main(){ vec3 p = position; p.y = mod(p.y - uT * 18.0, 22.0) - 4.0; p.x += p.y * 0.08; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
+    fragmentShader: `uniform float uOp; void main(){ gl_FragColor = vec4(0.75, 0.8, 0.86, 0.2 * uOp); }`,
+  });
+  const l = new THREE.LineSegments(g, m); l.frustumCulled = false; l.renderOrder = 4;
+  return { mesh: l, U };
+}
