@@ -1131,7 +1131,8 @@ const ACC_ICON = {
 function buildAccRow() {
   const row = $('accRow'), have = totalStars();
   row.innerHTML = '';
-  if (ACC.find((a) => a.id === accId)?.need > have) accId = 'none';
+  const cur = ACC.find((a) => a.id === accId);
+  if (!cur || cur.need > have) accId = 'none';
   setAcc(accId);
   for (const a of ACC) {
     const el = document.createElement('button'), locked = a.need > have;
@@ -2246,6 +2247,7 @@ let stars = {}, dayScore0 = 0;
 // progress survives closing the app: the next day to play and the score carried into it
 let save = null;
 try { save = JSON.parse(localStorage.getItem('sheep-fence-save') || 'null'); } catch (e) { save = null; }
+if (!save || !Number.isInteger(save.day) || save.day < 1 || !Number.isFinite(save.score)) save = null;
 function writeSave(d, sc) {
   if (save && d < save.day) return; // replaying an old day never wipes the real progress
   save = { day: d, score: sc };
@@ -2440,7 +2442,7 @@ function endDay(reason) {
     store('sheep-fence-accseen', JSON.stringify(seen.concat(fresh.map((a) => a.id))));
   }
   makeShareCard({ day, score, stars: got, weather, wname: WX.name, place: layoutFor(day).name, dogName: breed.name,
-    accName: accId !== 'none' ? ACC.find((a) => a.id === accId).name : '', line: `집에 온 양 ${home} / ${total}마리${stats.rescued ? ` · 구출 ${stats.rescued}번` : ''}` });
+    accName: accId !== 'none' ? ACC.find((a) => a.id === accId)?.name || '' : '', line: `집에 온 양 ${home} / ${total}마리${stats.rescued ? ` · 구출 ${stats.rescued}번` : ''}` });
   if (ok) writeSave(day + 1, score);
   $('again').textContent = ok ? '다음 날' : '처음부터';
   nextAction = ok ? () => { day++; beginDay(false); } : () => beginDay(true);
@@ -2689,7 +2691,10 @@ function setQuality(l) {
   bloom.enabled = !!q.bloom;
   setFurLayers(q.fur);
   carpet.geometry.instanceCount = Math.round(CARPET_N * q.grass);
-  if (sun.shadow.mapSize.x !== q.sh) { sun.shadow.mapSize.set(q.sh, q.sh); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+  if (sun.shadow.mapSize.x !== q.sh) { // the grass stops reading the old map until the new one exists
+    sun.shadow.mapSize.set(q.sh, q.sh); sun.shadow.map?.dispose(); sun.shadow.map = null;
+    carpet.material.uniforms.uShadowMap.value = null; carpet.material.uniforms.uHasShadow.value = 0;
+  }
   if (Math.abs(PR - q.pr) > 0.01) { PR = q.pr; renderer.setPixelRatio(PR); resize(); }
   store('sheep-fence-q', qLevel);
 }
@@ -2814,7 +2819,7 @@ function dogShot(S) { // the player's own dog (breed + what it wears) with its p
     }
     R.acc = accId;
   }
-  const cv = renderer.domElement, exp = renderer.toneMappingExposure, fc = FUR_CNT.value;
+  const cv = renderer.domElement, exp = renderer.toneMappingExposure, fc = FUR_CNT.value, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
   S = Math.min(S, cv.width, cv.height);
   setFurLayers(FUR_N); renderer.toneMappingExposure = 1;
   renderer.setClearColor(0x000000, 0);
@@ -2826,7 +2831,7 @@ function dogShot(S) { // the player's own dog (breed + what it wears) with its p
   out.getContext('2d').drawImage(cv, 0, cv.height - S, S, S, 0, 0, S, S);
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, W, H);
-  renderer.toneMappingExposure = exp; setFurLayers(fc);
+  renderer.toneMappingExposure = exp; setFurLayers(fc); renderer.setClearColor(cc, ca);
   return out;
 }
 let shareBlob = null, shareUrl = '', shareJob = 0;
