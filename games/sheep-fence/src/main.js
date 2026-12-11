@@ -915,7 +915,7 @@ function setBreed(b) {
 }
 
 /* ------------------------------------------------------------ puppies: little ones of the same breed trot after the dog */
-const PUP_N = 3, PUPS = [];
+const PUP_N = 1, PUPS = [];
 function paintPup(p, b) {
   paintDog(p.o, b);
   p.o.traverse((m) => { if (m.isMesh && m.userData.matName === 'bandana') m.visible = false; });
@@ -949,9 +949,9 @@ function updPups(dt, ds) {
     let tx, tz;
     if (play) {
       p.wa += dt * (0.5 + p.i * 0.15) * (p.i % 2 ? -1 : 1);
-      const r = 0.9 + p.i * 0.28;
+      const r = 1.35 + p.i * 0.28;
       tx = P.x + Math.cos(p.wa) * r; tz = P.z + Math.sin(p.wa) * r;
-    } else [tx, tz] = alongPath(1.05 + p.i * 0.74); // in a little line, stepping where the dog stepped
+    } else [tx, tz] = alongPath(1.75 + p.i * 0.8); // in a little line, stepping where the dog stepped
     const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz) || 1;
     const want = d < 0.1 ? 0 : Math.min(8.5, d * (play ? 1.6 : 7));
     const k = Math.min(1, dt * 9);
@@ -959,7 +959,7 @@ function updPups(dt, ds) {
     p.x += p.vx * dt; p.z += p.vz * dt;
     // keep clear of the dog, each other and the sheep
     const near = (o, m) => { const ex = p.x - o.x, ez = p.z - o.z, e = Math.hypot(ex, ez); if (e < m && e > 1e-4) { p.x = o.x + ex / e * m; p.z = o.z + ez / e * m; } };
-    near(P, 0.62);
+    near(P, 0.85);
     for (const q of PUPS) if (q !== p) near(q, 0.42);
     for (const q of sheep) if (!q.home && !q.lost && Math.abs(q.x - p.x) < 0.6 && Math.abs(q.z - p.z) < 0.6) near(q, 0.5);
     pushOut(p, 0.16, WORLD_R - 0.2);
@@ -2230,7 +2230,12 @@ let ctxLost = false;
 renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ctxLost = true; }, false);
 renderer.domElement.addEventListener('webglcontextrestored', () => location.reload(), false);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ctxLost) setTimeout(() => { if (ctxLost) location.reload(); }, 1200); });
-$('loading').hidden = true;
+// the title splash stays up at least two seconds, then fades into the start card
+{
+  const sp = $('splash'), wait = Math.max(0, 2000 - (performance.now() - (window.SPLASH_T || 0)));
+  $('splashMsg').textContent = '';
+  setTimeout(() => { sp.classList.add('out'); setTimeout(() => { sp.hidden = true; }, 600); }, wait);
+}
 /* ------------------------------------------------------------ dog picker: real 3D portraits of each breed */
 function dogPortraits() {
   const ps = new THREE.Scene();

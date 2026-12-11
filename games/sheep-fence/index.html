@@ -94,8 +94,17 @@ button{touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
 .cta:active{transform:translateY(3px);box-shadow:0 2px 0 #4f9a2c}
 .small{font-size:13px;color:var(--dim);margin:14px 0 0}
-#loading{position:absolute;inset:0;display:grid;place-items:center;font:400 22px Jua,sans-serif;color:var(--ink)}
-#loading[hidden]{display:none}
+#splash{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(#5cadf2 0%,#cdeafc 58%,#8fd45a 58.2%,#62b43e 100%);transition:opacity .55s ease}
+#splash.out{opacity:0;pointer-events:none}
+#splash[hidden]{display:none}
+#splash .sp-in{display:flex;flex-direction:column;align-items:center;animation:spIn .7s cubic-bezier(.2,1.4,.4,1) both}
+#splash img{width:148px;height:148px;border-radius:34px;box-shadow:0 0 0 5px var(--cream),0 8px 0 5px #c98b4f,0 16px 34px rgba(30,60,20,.35)}
+#splash h1{margin:26px 0 0;font:400 44px/1.1 Jua,sans-serif;color:#fff;-webkit-text-stroke:8px var(--ink);paint-order:stroke fill;letter-spacing:1px}
+#splash h1 em{font-style:normal;color:#ffe27a}
+#splash #splashMsg{margin:14px 0 0;min-height:1.4em;font:400 17px Jua,sans-serif;color:var(--ink)}
+#splash .sp-by{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 34px);margin:0;text-align:center;font:400 16px/1 Jua,sans-serif;color:#f4ffe8;letter-spacing:2px;text-shadow:0 2px 0 rgba(30,70,20,.45)}
+#splash .sp-by b{font-weight:400;font-size:22px;letter-spacing:4px;color:#fff}
+@keyframes spIn{from{opacity:0;transform:scale(.6) translateY(20px)}to{opacity:1;transform:none}}
 #edge{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .em{position:absolute;left:0;top:0;width:32px;height:32px;margin:-16px 0 0 -16px}
 .em[hidden]{display:none}
@@ -136,8 +145,13 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
 </style>
 </head>
 <body>
+<div id="splash"><div class="sp-in">
+  <img src="icons/icon-v2-512.png" alt="" width="148" height="148">
+  <h1>양몰이 <em>울타리</em></h1>
+  <p id="splashMsg">목장을 준비하는 중…</p>
+</div><p class="sp-by">만든사람 <b>JOGUN</b></p></div>
+<script>window.SPLASH_T = performance.now();</script>
 <div id="stage">
-  <div id="loading">목장을 준비하는 중…</div>
   <div id="pops"></div>
   <div id="edge"></div>
   <div id="joy" class="idle" hidden><div id="knob"></div></div>
@@ -163,7 +177,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
         <dt>양몰이</dt><dd>양 뒤로 돌아가서 화살표가 있는 집 문 쪽으로 밀어요</dd>
         <dt>살금살금</dt><dd>조이스틱을 살짝 밀면 양이 무리째 걸어가요. 세게 달려들면 흩어져요</dd>
         <dt>울타리·멍!</dt><dd>달린 자리 울타리는 잠깐 벽이 되고, 멍!은 가까운 양을 밀어내요</dd>
-        <dt class="w">늑대</dt><dd>2일차부터 양을 물어 가요. 부딪히거나 멍! 하면 놓쳐요</dd>
+        <dt class="w">늑대</dt><dd>2일차부터 나와요. 돌진 버튼으로 들이받으면 쫓겨나고, 멍!은 잠깐 겁만 줘요</dd>
         <dt>별</dt><dd>성공 1개, 모두 들이면 2개, 양을 잃지 않고 20초 남기면 3개</dd>
       </dl>
       <p class="small dl">함께할 강아지</p><div class="dogrow" id="dogRow"></div>
