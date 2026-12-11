@@ -134,6 +134,17 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
 .dogb{flex:none;width:76px;border:0;border-radius:16px;background:#efe6c4;padding:5px 3px 6px;box-shadow:0 3px 0 #c9b98a;font:400 12px/1.15 Jua,sans-serif;color:var(--ink);cursor:pointer;touch-action:manipulation;scroll-snap-align:center;word-break:keep-all}
 .dogb img{width:62px;height:62px;display:block;margin:0 auto 4px;border-radius:12px}
 .dogb.on{background:#ffd95e;box-shadow:0 3px 0 #d1a51f,inset 0 0 0 2px #fff8dc}
+.accb{flex:none;width:62px;border:0;border-radius:14px;background:#efe6c4;padding:5px 3px 6px;box-shadow:0 3px 0 #c9b98a;font:400 12px/1.15 Jua,sans-serif;color:var(--ink);cursor:pointer;touch-action:manipulation;scroll-snap-align:center}
+.accb svg{width:38px;height:38px;display:block;margin:0 auto 2px}
+.accb.on{background:#ffd95e;box-shadow:0 3px 0 #d1a51f,inset 0 0 0 2px #fff8dc}
+.accb.locked{opacity:.55;filter:grayscale(.8)}
+.accb.locked span{color:#a07a20}
+.accsub{font-size:12px;opacity:.75}
+#accNote{min-height:1.2em;margin:4px 0 0;font-size:13px;color:#a0562a}
+.sub{display:block;margin:10px auto 0;padding:8px 16px;border:0;border-radius:14px;background:#efe6c4;box-shadow:0 3px 0 #c9b98a;font:400 15px/1 Jua,sans-serif;color:var(--ink);cursor:pointer;touch-action:manipulation}
+.em.pup i{background:#ffd95e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%233b2a20'%3E%3Cellipse cx='12' cy='16' rx='5' ry='4.2'/%3E%3Ccircle cx='6' cy='10' r='2.2'/%3E%3Ccircle cx='10' cy='6.5' r='2.2'/%3E%3Ccircle cx='14' cy='6.5' r='2.2'/%3E%3Ccircle cx='18' cy='10' r='2.2'/%3E%3C/g%3E%3C/svg%3E") center/20px no-repeat;box-shadow:0 0 0 2.5px #d1a51f,0 4px 10px rgba(40,70,20,.3);animation:pupBob .9s ease-in-out infinite}
+@keyframes pupBob{50%{transform:scale(1.18)}}
+.em.pup b{border-left-color:#d1a51f}
 .dayrow{display:flex;gap:8px;overflow-x:auto;padding:4px 4px 8px;scrollbar-width:thin}
 .dayb{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:66px;min-height:54px;padding:4px 8px;border:0;border-radius:14px;background:#efe6c4;color:var(--ink);font:400 15px/1.1 Jua,sans-serif;box-shadow:0 3px 0 #c9b98a;cursor:pointer;touch-action:manipulation}
 .dayb small{font-size:13px;color:#e0a50d;letter-spacing:1px}
@@ -178,9 +189,12 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
         <dt>살금살금</dt><dd>조이스틱을 살짝 밀면 양이 무리째 걸어가요. 세게 달려들면 흩어져요</dd>
         <dt>울타리·멍!</dt><dd>달린 자리 울타리는 잠깐 벽이 되고, 멍!은 가까운 양을 밀어내요</dd>
         <dt class="w">늑대</dt><dd>2일차부터 나와요. 돌진 버튼으로 들이받으면 쫓겨나고, 멍!은 잠깐 겁만 줘요</dd>
+        <dt>아이템</dt><dd>뼈다귀는 빨라지고, 종은 양을 불러 모으고, 허수아비는 늑대를 막아요</dd>
+        <dt>새끼</dt><dd>나비를 쫓아 사라지면 발자국 표시를 따라 데리러 가요</dd>
         <dt>별</dt><dd>성공 1개, 모두 들이면 2개, 양을 잃지 않고 20초 남기면 3개</dd>
       </dl>
       <p class="small dl">함께할 강아지</p><div class="dogrow" id="dogRow"></div>
+      <p class="small dl">꾸미기 <span class="accsub">별을 모으면 하나씩 열려요</span></p><div class="dogrow accrow" id="accRow"></div><p class="small" id="accNote"></p>
       <div id="days" hidden><p class="small dl">지난 날 다시 하기</p><div class="dayrow" id="dayRow"></div></div>
       <button class="cta" id="go">시작</button>
       <p class="small">화면을 누르면 그 자리에 조이스틱이 생겨요 · 오른쪽 아래 멍! 버튼<br>키보드는 WASD나 방향키, 스페이스로 짖기, V로 시점 바꾸기</p>
@@ -197,6 +211,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
       <p><span class="big" id="fs">0</span><span id="overLine"></span></p>
       <p id="fb"></p>
       <button class="cta" id="again">한 번 더</button>
+      <button class="sub" id="toTitle">강아지·꾸미기 바꾸기</button>
       <p class="small" id="tip"></p>
     </div>
   </div>

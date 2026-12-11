@@ -66,7 +66,7 @@ sun.shadow.normalBias = 0.025;
 scene.add(sun, sun.target);
 
 /* ------------------------------------------------------------ shaders shared */
-const U = { uTime: { value: 0 } };
+const U = { uTime: { value: 0 }, uNight: { value: 0 }, uRain: { value: 0 } };
 const NOISE_GLSL = /* glsl */`
 uniform float uTime;
 float hash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -240,22 +240,27 @@ scene.add(ground);
 /* ------------------------------------------------------------ sky dome */
 const SKY_GLSL = /* glsl */`
 uniform vec3 uSun, uTop, uHor;
+uniform float uNight, uRain;
 vec3 skyCol(vec3 d){
   float h=d.y;
   vec3 c=mix(uHor,uTop,pow(smoothstep(-.02,.75,h),.62));
   c=mix(c,uHor*vec3(.93,.97,1.),smoothstep(.02,-.12,h));
   float s=max(dot(d,uSun),0.);
-  c+=vec3(1.,.86,.64)*(pow(s,10.)*.22+pow(s,90.)*.5)+vec3(1.,.96,.88)*smoothstep(.9994,.9998,s)*6.;
+  float dayK=1.-max(uNight,uRain*.85);
+  c+=vec3(1.,.86,.64)*(pow(s,10.)*.22+pow(s,90.)*.5)*dayK+mix(vec3(1.,.96,.88)*6.,vec3(.85,.9,1.)*1.6,uNight)*smoothstep(.9994,.9998,s)*(1.-uRain);
   vec2 q=d.xz/(h+.16);
   float cl=fbm(q*1.15+vec2(uTime*.006,uTime*.003))*.75+fbm(q*3.3-uTime*.004)*.25;
-  float k=smoothstep(.47,.74,cl)*smoothstep(.0,.2,h);
+  float k=smoothstep(.47-uRain*.4,.74-uRain*.3,cl)*smoothstep(.0,.2,h);
   vec3 cc=mix(vec3(.82,.86,.92),vec3(1.06,1.03,.98),smoothstep(.5,.9,cl)+pow(s,4.)*.3);
+  cc*=mix(1.,.62,uRain)*mix(1.,.2,uNight);
+  float hs=fract(sin(dot(floor(d*240.),vec3(12.9898,78.233,37.719)))*43758.5453);
+  c+=vec3(.9,.95,1.)*step(.9972,hs)*uNight*smoothstep(.04,.3,h)*(.6+.4*sin(uTime*3.+hs*90.));
   return mix(c,cc,k*.92);
 }`;
 function skyMaterial() {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uTime: U.uTime, uSun: { value: SUN_DIR }, uTop: { value: SKY_TOP }, uHor: { value: FOG } },
+    uniforms: { uTime: U.uTime, uNight: U.uNight, uRain: U.uRain, uSun: { value: SUN_DIR }, uTop: { value: SKY_TOP }, uHor: { value: FOG } },
     vertexShader: `varying vec3 vDir; void main(){vDir=normalize(position);vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=p.xyww;}`,
     fragmentShader: NOISE_GLSL + SKY_GLSL + `varying vec3 vDir; void main(){gl_FragColor=vec4(skyCol(normalize(vDir)),1.);}`,
   });
@@ -280,7 +285,7 @@ scene.add(sky);
 function waterMaterial(pond = null) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { uTime: U.uTime, uSun: { value: SUN_DIR }, uTop: { value: SKY_TOP }, uHor: { value: FOG },
+    uniforms: { uTime: U.uTime, uNight: U.uNight, uRain: U.uRain, uSun: { value: SUN_DIR }, uTop: { value: SKY_TOP }, uHor: { value: FOG },
       uPond: { value: new THREE.Vector3(pond ? pond.x : 0, pond ? pond.z : 0, pond ? pond.r : 0) },
       uFogC: { value: FOG }, uFogD: FOG_U, uSeaY: { value: SEA_Y } },
     vertexShader: `varying vec3 vWP; varying float vDist;
@@ -947,13 +952,16 @@ function updPups(dt, ds) {
   for (const p of PUPS) {
     const L = p.i ? PUPS[p.i - 1] : P;
     let tx, tz;
-    if (play) {
+    const away = p.i === 0 && pupJob.mode !== 'follow' && state === 'play';
+    if (away) { // chasing the butterfly, then sitting where it landed
+      tx = pupJob.mode === 'chase' ? pupJob.fx : pupJob.tx; tz = pupJob.mode === 'chase' ? pupJob.fz : pupJob.tz;
+    } else if (play) {
       p.wa += dt * (0.5 + p.i * 0.15) * (p.i % 2 ? -1 : 1);
       const r = 1.35 + p.i * 0.28;
       tx = P.x + Math.cos(p.wa) * r; tz = P.z + Math.sin(p.wa) * r;
     } else [tx, tz] = alongPath(1.75 + p.i * 0.8); // in a little line, stepping where the dog stepped
     const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz) || 1;
-    const want = d < 0.1 ? 0 : Math.min(8.5, d * (play ? 1.6 : 7));
+    const want = d < 0.1 ? 0 : away ? Math.min(3.6, d * 3) : Math.min(8.5, d * (play ? 1.6 : 7));
     const k = Math.min(1, dt * 9);
     p.vx += (dx / d * want - p.vx) * k; p.vz += (dz / d * want - p.vz) * k;
     p.x += p.vx * dt; p.z += p.vz * dt;
@@ -964,7 +972,7 @@ function updPups(dt, ds) {
     for (const q of sheep) if (!q.home && !q.lost && Math.abs(q.x - p.x) < 0.6 && Math.abs(q.z - p.z) < 0.6) near(q, 0.5);
     pushOut(p, 0.16, WORLD_R - 0.2);
     fenceBlock(p, 0.2, false);
-    if (Math.hypot(p.x - P.x, p.z - P.z) > 7) { p.x = P.x - Math.sin(P.ang) * 0.9; p.z = P.z - Math.cos(P.ang) * 0.9; } // never lost behind a hedge
+    if (!away && Math.hypot(p.x - P.x, p.z - P.z) > 7) { p.x = P.x - Math.sin(P.ang) * 0.9; p.z = P.z - Math.cos(P.ang) * 0.9; } // never lost behind a hedge
     // pose: short quick steps, a happy tail, a hop when mum barks
     const s = Math.hypot(p.vx, p.vz), run = Math.min(1, s / 3);
     if (s > 0.25) p.ang = angLerp(p.ang, Math.atan2(p.vx, p.vz), Math.min(1, dt * 10));
@@ -986,7 +994,154 @@ function pupsYip() {
   PUPS.forEach((p, i) => setTimeout(() => {
     p.hv = 4.2 + Math.random();
     sfx(pick('bark1', 'bark2', 'bark3'), { vol: 0.28, rate: rnd(1.55, 1.8) * breed.bark, pan: panAt(p.x, p.z) });
+    if (state !== 'play') return;
+    for (const q of sheep) { // the little helper gives nearby sheep a nudge too
+      if (q.home || q.lost || q.grabbed) continue;
+      const ex = q.x - p.x, ez = q.z - p.z, e = Math.hypot(ex, ez);
+      if (e < 1.9 && e > 1e-4) { const k = (1.9 - e) / 1.9; q.vx += ex / e * 2.6 * k; q.vz += ez / e * 2.6 * k; q.panic = Math.max(q.panic, 0.3 * k); }
+    }
   }, 220 + i * 110 + Math.random() * 60));
+}
+
+/* ------------------------------------------------------------ puppy mission: it chases a butterfly off and waits to be fetched */
+const FLY = new THREE.Group();
+{
+  const wm = new THREE.MeshStandardMaterial({ color: '#ffcf3a', emissive: '#7a5200', emissiveIntensity: 0.35, roughness: 0.6, side: THREE.DoubleSide });
+  const wg = new THREE.CircleGeometry(0.11, 12).translate(0.1, 0, 0).rotateX(-Math.PI / 2);
+  const L = new THREE.Mesh(wg, wm), R = new THREE.Mesh(wg, wm);
+  R.scale.x = -1;
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.1, 3, 6).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a2629' }));
+  FLY.add(L, R, body); FLY.userData = { L, R }; FLY.visible = false;
+  scene.add(FLY);
+}
+const pupJob = { mode: 'follow', cd: 30, fx: 0, fz: 0, tx: 0, tz: 0, t: 0, whine: 0, flyT: 0 };
+function pupMission(dt) {
+  const p = PUPS[0], J = pupJob;
+  if (!p) return;
+  if (state !== 'play') { if (J.mode !== 'follow') { J.mode = 'follow'; FLY.visible = false; } return; }
+  J.t += dt;
+  if (J.mode === 'follow') {
+    if (!tut && timeLeft > 25) J.cd -= dt;
+    if (J.cd <= 0) { // a butterfly drifts past and off it goes
+      const [x, z] = freeSpot(2.5, 0, WORLD_R - 1.8);
+      if (Math.hypot(x - P.x, z - P.z) < 5.5) { J.cd = 2; return; }
+      J.mode = 'chase'; J.tx = x; J.tz = z; J.t = 0; J.fx = p.x; J.fz = p.z; J.far = false;
+      FLY.visible = true;
+      popup(p.x, 1.2, p.z, '어, 나비다!', 'woof');
+    }
+  } else if (J.mode === 'chase') {
+    const dx = J.tx - J.fx, dz = J.tz - J.fz, d = Math.hypot(dx, dz);
+    if (d > 0.2) { J.fx += dx / d * Math.min(d, 3.4 * dt); J.fz += dz / d * Math.min(d, 3.4 * dt); }
+    if (Math.hypot(p.x - J.tx, p.z - J.tz) < 0.5) { J.mode = 'lost'; J.whine = 0.5; }
+  } else if (J.mode === 'lost') {
+    J.fx = J.tx + Math.cos(J.t * 1.7) * 0.6; J.fz = J.tz + Math.sin(J.t * 2.3) * 0.5;
+    J.whine -= dt;
+    if (J.whine <= 0) {
+      J.whine = 3.2;
+      popup(p.x, 1.1, p.z, '낑낑', 'woof');
+      sfx(pick('bark1', 'bark2', 'bark3'), { vol: 0.18, rate: 1.95 * breed.bark, pan: panAt(p.x, p.z) });
+    }
+  }
+  const dd = Math.hypot(p.x - P.x, p.z - P.z);
+  if (J.mode !== 'follow' && dd > 3) J.far = true;
+  if (J.mode !== 'follow' && J.far && dd < 1.5) { // found!
+    J.mode = 'follow'; J.cd = rnd(30, 48); J.flyT = 1.5;
+    score += 15;
+    popup(p.x, 1.3, p.z, '찾았다! +15', 'good');
+    sfx('pant', { vol: 0.5 }); buzz([20, 30, 20]); p.hv = 5;
+    for (let i = 0; i < 6; i++) puff(p.x, 0.7, p.z, rnd(-0.3, 0.3), rnd(0.8, 1.4), rnd(-0.3, 0.3), 1, C_HEART, 0.26, 1);
+  }
+  if (J.flyT > 0) { J.flyT -= dt; J.fx += dt * 2.5; if (J.flyT <= 0) FLY.visible = false; }
+  if (FLY.visible) {
+    FLY.position.set(J.fx, 0.75 + Math.sin(J.t * 5) * 0.18 + (J.flyT > 0 ? (1.5 - J.flyT) * 1.4 : 0), J.fz);
+    FLY.rotation.y = J.t * 2;
+    const f = Math.sin(J.t * 28) * 1.1;
+    FLY.userData.L.rotation.z = f; FLY.userData.R.rotation.z = -f;
+  }
+}
+function resetPupJob() { pupJob.mode = 'follow'; pupJob.cd = rnd(22, 34); pupJob.flyT = 0; FLY.visible = false; }
+
+/* ------------------------------------------------------------ dress-up: things to wear, unlocked by stars */
+const ACC = [
+  { id: 'none', name: '없음', need: 0 },
+  { id: 'hat', name: '밀짚모자', need: 3 },
+  { id: 'bow', name: '리본', need: 6 },
+  { id: 'shades', name: '선글라스', need: 10 },
+  { id: 'crown', name: '왕관', need: 16 },
+];
+function accMesh(id) {
+  const g = new THREE.Group(), M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...o });
+  if (id === 'hat') {
+    const straw = M('#e8c46a', { roughness: 0.95 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.21, 0.018, 28), straw);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.11, 0.09, 24), straw); top.position.y = 0.05;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.025, 24), M('#e8463c')); band.position.y = 0.02;
+    g.add(brim, top, band); g.position.set(0, 0.215, 0.02); g.rotation.x = -0.12;
+  } else if (id === 'bow') {
+    const pink = M('#ff6fa8', { roughness: 0.5 });
+    const lw = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.1, 14).rotateZ(Math.PI / 2), pink); lw.position.x = -0.05;
+    const rw = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.1, 14).rotateZ(-Math.PI / 2), pink); rw.position.x = 0.05;
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), pink);
+    g.add(lw, rw, knot); g.position.set(0.1, 0.2, 0.06); g.rotation.set(0.2, 0.3, -0.45);
+  } else if (id === 'shades') {
+    const dark = M('#151318', { roughness: 0.15, metalness: 0.4 });
+    for (const sx of [-1, 1]) {
+      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.012, 20).rotateX(Math.PI / 2), dark); l.position.set(sx * 0.07, 0, 0); g.add(l);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.008, 0.13), dark); arm.position.set(sx * 0.118, 0.005, -0.06); g.add(arm);
+    }
+    const br = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.01, 0.01), dark); g.add(br);
+    g.position.set(0, 0.103, 0.205);
+  } else if (id === 'crown') {
+    const gold = M('#ffc93c', { roughness: 0.25, metalness: 0.75 });
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.08, 0.05, 20, 1, true), gold); g.add(ring);
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * Math.PI * 2, sp = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.055, 8), gold);
+      sp.position.set(Math.sin(a) * 0.078, 0.05, Math.cos(a) * 0.078); g.add(sp);
+      const gem = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), M(['#e8463c', '#2f7fd6', '#2f9e57'][i % 3], { roughness: 0.2 }));
+      gem.position.set(Math.sin(a) * 0.084, 0.005, Math.cos(a) * 0.084); g.add(gem);
+    }
+    g.position.set(0, 0.22, 0.02); g.rotation.x = -0.1;
+  }
+  g.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+  return g;
+}
+const ACC_ICON = {
+  none: '<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="11" fill="none" stroke="#b8a77a" stroke-width="3"/><path d="M12 28L28 12" stroke="#b8a77a" stroke-width="3"/></svg>',
+  hat: '<svg viewBox="0 0 40 40"><ellipse cx="20" cy="26" rx="17" ry="5" fill="#e8c46a"/><path d="M11 25c0-9 4-13 9-13s9 4 9 13z" fill="#e8c46a"/><rect x="11" y="20" width="18" height="4" fill="#e8463c"/></svg>',
+  bow: '<svg viewBox="0 0 40 40"><path d="M20 20L6 11v18zM20 20l14-9v18z" fill="#ff6fa8"/><circle cx="20" cy="20" r="4.5" fill="#e0508a"/></svg>',
+  shades: '<svg viewBox="0 0 40 40"><circle cx="12" cy="21" r="7" fill="#1d1a20"/><circle cx="28" cy="21" r="7" fill="#1d1a20"/><path d="M18 20h4M4 18l3 1M36 18l-3 1" stroke="#1d1a20" stroke-width="2.4"/></svg>',
+  crown: '<svg viewBox="0 0 40 40"><path d="M7 29l-1-15 8 7 6-11 6 11 8-7-1 15z" fill="#ffc93c" stroke="#d99b14" stroke-width="1.5"/><circle cx="20" cy="24" r="2.5" fill="#e8463c"/></svg>',
+};
+function buildAccRow() {
+  const row = $('accRow'), have = totalStars();
+  row.innerHTML = '';
+  if (ACC.find((a) => a.id === accId)?.need > have) accId = 'none';
+  setAcc(accId);
+  for (const a of ACC) {
+    const el = document.createElement('button'), locked = a.need > have;
+    el.className = 'accb' + (a.id === accId ? ' on' : '') + (locked ? ' locked' : '');
+    el.innerHTML = ACC_ICON[a.id] + `<span>${locked ? '★' + a.need : a.name}</span>`;
+    el.setAttribute('aria-label', locked ? `${a.name}: 별 ${a.need}개가 필요해요` : a.name);
+    el.onclick = () => {
+      if (locked) { $('accNote').textContent = `${a.name}는 별 ${a.need}개를 모으면 열려요 (지금 ${have}개)`; return; }
+      setAcc(a.id); $('accNote').textContent = '';
+      for (const c of row.children) c.classList.toggle('on', c === el);
+      initAudio(); P.bark = 1; barkSnd();
+    };
+    row.appendChild(el);
+  }
+}
+const totalStars = () => Object.values(stars).reduce((a, b) => a + (+b || 0), 0);
+let accId = 'none';
+try { accId = localStorage.getItem('sheep-fence-acc') || 'none'; } catch (e) { /* storage unavailable */ }
+function setAcc(id) {
+  accId = id;
+  for (const o of [dog, ...PUPS.map((q) => q.o)]) {
+    const h = o.getObjectByName('dog_head');
+    if (h.userData.acc) { h.remove(h.userData.acc); h.userData.acc = null; }
+    if (id !== 'none') { h.userData.acc = accMesh(id); h.add(h.userData.acc); }
+  }
+  try { localStorage.setItem('sheep-fence-acc', id); } catch (e) { /* storage unavailable */ }
 }
 setBreed(breed);
 
@@ -1393,6 +1548,161 @@ function dashHit(w) {
   if (tut === 5) setTut(0);
 }
 
+/* ------------------------------------------------------------ field items: bone, bell, scarecrow */
+const ITEM_MAT = { bone: new THREE.MeshStandardMaterial({ color: '#f6efe0', roughness: 0.6 }), gold: new THREE.MeshStandardMaterial({ color: '#f2c14e', roughness: 0.3, metalness: 0.6 }),
+  red: new THREE.MeshStandardMaterial({ color: '#e8463c', roughness: 0.6 }), wood: new THREE.MeshStandardMaterial({ color: '#8a5a32', roughness: 0.9 }),
+  straw: new THREE.MeshStandardMaterial({ color: '#e3c062', roughness: 0.95 }), shirt: new THREE.MeshStandardMaterial({ color: '#3f7fd0', roughness: 0.85 }),
+  sack: new THREE.MeshStandardMaterial({ color: '#e7d2a2', roughness: 0.95 }), glow: new THREE.MeshBasicMaterial({ color: '#ffe46b', transparent: true, opacity: 0.5, depthWrite: false }) };
+function itemMesh(kind) {
+  const g = new THREE.Group(), add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  if (kind === 'bone') {
+    add(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 12).rotateZ(Math.PI / 2), ITEM_MAT.bone);
+    for (const x of [-0.27, 0.27]) for (const z of [-0.07, 0.07]) add(new THREE.SphereGeometry(0.1, 12, 8), ITEM_MAT.bone, x, 0, z);
+  } else if (kind === 'bell') {
+    const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector2(0.04 + 0.2 * Math.pow(t, 1.6) + (t > 0.9 ? (t - 0.9) * 0.6 : 0), 0.32 - t * 0.32)); }
+    add(new THREE.LatheGeometry(pts, 20), ITEM_MAT.gold);
+    add(new THREE.SphereGeometry(0.06, 10, 8), ITEM_MAT.gold, 0, -0.02, 0);
+    add(new THREE.TorusGeometry(0.05, 0.018, 8, 16), ITEM_MAT.red, 0, 0.36, 0);
+  } else { // scarecrow
+    add(new THREE.CylinderGeometry(0.05, 0.06, 1.5, 8), ITEM_MAT.wood, 0, 0.75, 0);
+    add(new THREE.CylinderGeometry(0.04, 0.04, 1.1, 8).rotateZ(Math.PI / 2), ITEM_MAT.wood, 0, 1.12, 0);
+    add(new THREE.BoxGeometry(0.62, 0.42, 0.22), ITEM_MAT.shirt, 0, 1.0, 0);
+    for (const x of [-0.58, 0.58]) add(new THREE.ConeGeometry(0.07, 0.18, 8).rotateZ(x > 0 ? -Math.PI / 2 : Math.PI / 2), ITEM_MAT.straw, x, 1.12, 0);
+    add(new THREE.SphereGeometry(0.2, 14, 10), ITEM_MAT.sack, 0, 1.46, 0);
+    add(new THREE.CylinderGeometry(0.3, 0.3, 0.025, 20), ITEM_MAT.straw, 0, 1.6, 0);
+    add(new THREE.ConeGeometry(0.17, 0.2, 16), ITEM_MAT.straw, 0, 1.72, 0);
+  }
+  const big = kind === 'bell' ? 2.3 : kind === 'bone' ? 1.7 : 1;
+  for (const c of g.children) { c.position.multiplyScalar(big); c.scale.setScalar(big); }
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(kind === 'scarecrow' ? 0.55 : 0.75, 24).rotateX(-Math.PI / 2), ITEM_MAT.glow);
+  glow.userData.glow = true; g.add(glow);
+  scene.add(g);
+  return g;
+}
+let items = [], itemCd = 10, boost = 0, lure = null, scarecrows = [];
+function spawnItem() {
+  const kinds = ['bone', 'bell'].concat(day >= 2 && wolves.length ? ['scarecrow', 'scarecrow'] : day >= 2 ? ['scarecrow'] : []);
+  const kind = pick(...kinds);
+  const [x, z] = freeSpot(2.2, 2, WORLD_R - 1.6);
+  const obj = itemMesh(kind);
+  obj.position.set(x, 0, z);
+  if (kind === 'scarecrow') obj.scale.setScalar(0.6);
+  items.push({ kind, x, z, t: 0, obj });
+  sfx('sparkle', { vol: 0.35, pan: panAt(x, z) });
+}
+function takeItem(it) {
+  it.gone = true; scene.remove(it.obj);
+  for (let i = 0; i < 10; i++) puff(it.x, 0.5, it.z, rnd(-0.8, 0.8), rnd(0.6, 1.4), rnd(-0.8, 0.8), rnd(0.5, 0.8), C_GOLD, rnd(0.08, 0.14));
+  buzz(20);
+  if (it.kind === 'bone') {
+    boost = 6; popup(P.x, 1.6, P.z, '뼈다귀! 빨라져요', 'good'); sfx('pant', { vol: 0.5 }); sfx('sparkle', { vol: 0.4 });
+  } else if (it.kind === 'bell') {
+    lure = { x: P.x, z: P.z, t: 4 };
+    popup(P.x, 1.6, P.z, '딸랑! 양들이 모여요', 'good');
+    for (let i = 0; i < 3; i++) sfx('cowbell', { vol: 0.5, rate: 1.25 + i * 0.1, delay: i * 0.18 });
+    ringFx(P.x, P.z, '#ffe27a', 7, 0.8);
+  } else {
+    const o = itemMesh('scarecrow'); o.children[o.children.length - 1].visible = false;
+    o.position.set(it.x, 0, it.z); o.scale.setScalar(0.01);
+    scarecrows.push({ x: it.x, z: it.z, t: 15, obj: o, born: 0 });
+    popup(it.x, 1.8, it.z, '허수아비! 늑대가 못 와요', 'good'); sfx('knock', { vol: 0.6 }); sfx('gate', { vol: 0.35 });
+  }
+}
+function updItems(dt) {
+  if (state !== 'play') return;
+  itemCd -= dt;
+  if (itemCd <= 0 && items.length < 2 && !tut) { spawnItem(); itemCd = rnd(13, 19); }
+  for (const it of items) {
+    it.t += dt;
+    const base = it.kind === 'scarecrow' ? 0 : 0.6;
+    it.obj.position.y = base + Math.sin(it.t * 3) * 0.07;
+    it.obj.rotation.y = it.kind === 'scarecrow' ? Math.sin(it.t * 2) * 0.3 : it.t * 1.6;
+    const gl = it.obj.children[it.obj.children.length - 1];
+    gl.position.y = -it.obj.position.y + 0.03; gl.material.opacity = 0.45 + Math.sin(it.t * 5) * 0.2;
+    if (Math.random() < dt * 4) puff(it.x + rnd(-0.4, 0.4), rnd(0.4, 1.1), it.z + rnd(-0.4, 0.4), 0, rnd(0.3, 0.6), 0, 0.7, C_GOLD, rnd(0.07, 0.12));
+    it.obj.visible = it.t < 13 || Math.sin(it.t * 18) > -0.2; // blinks before it fades away
+    if (it.t > 16) { it.gone = true; scene.remove(it.obj); continue; }
+    if (Math.hypot(it.x - P.x, it.z - P.z) < 1.1) takeItem(it);
+  }
+  items = items.filter((it) => !it.gone);
+  boost = Math.max(0, boost - dt);
+  if (boost > 0 && Math.random() < dt * 14) puff(P.x + rnd(-0.3, 0.3), rnd(0.3, 0.8), P.z + rnd(-0.3, 0.3), 0, rnd(0.2, 0.5), 0, 0.5, C_GOLD, rnd(0.06, 0.1));
+  if (lure) { lure.t -= dt; if (Math.random() < dt * 6) ringFx(lure.x, lure.z, '#fff3b0', 2.5, 0.6); if (lure.t <= 0) lure = null; }
+  for (const c of scarecrows) {
+    c.t -= dt; c.born = Math.min(1, c.born + dt * 2.5);
+    const k = c.t < 1 ? Math.max(0.01, c.t) : backOut(c.born);
+    c.obj.scale.setScalar(k); c.obj.rotation.y = Math.sin(now * 1.5 + c.x) * 0.12;
+    if (c.t <= 0) { scene.remove(c.obj); c.gone = true; }
+  }
+  scarecrows = scarecrows.filter((c) => !c.gone);
+}
+function clearItems() {
+  for (const it of items) scene.remove(it.obj);
+  for (const c of scarecrows) scene.remove(c.obj);
+  items = []; scarecrows = []; lure = null; boost = 0; itemCd = rnd(9, 13);
+}
+
+/* ------------------------------------------------------------ weather: sunny, rain, fog, starry night */
+const WEATHER = {
+  sun: { name: '맑음', fog: '#acd2ec', sky: '#2a78d6', sunC: '#fff2d8', sunI: 3.7, hemi: 1.9, env: 0.6, fogK: 1, exp: 1, rain: 0, night: 0, slow: 1 },
+  rain: { name: '비 오는 날', fog: '#8d9fad', sky: '#4f6275', sunC: '#d0dce6', sunI: 1.1, hemi: 1.25, env: 0.38, fogK: 1.7, exp: 0.88, rain: 1, night: 0, slow: 0.82 },
+  fog: { name: '안개 낀 날', fog: '#d3dde3', sky: '#a9bfcf', sunC: '#f4f0e6', sunI: 2.2, hemi: 1.9, env: 0.55, fogK: 3, exp: 1, rain: 0.35, night: 0, slow: 1 },
+  night: { name: '별빛 밤', fog: '#1b2840', sky: '#081226', sunC: '#a9bdff', sunI: 1.25, hemi: 0.75, env: 0.18, fogK: 1.3, exp: 0.95, rain: 0, night: 1, slow: 1 },
+};
+const weatherFor = (d) => (d < 3 ? 'sun' : ['rain', 'sun', 'fog', 'night', 'sun', 'rain', 'night', 'fog', 'sun'][(d - 3) % 9]);
+let weather = 'sun', WX = WEATHER.sun;
+const SUN_C = new THREE.Color(), EVE_C = new THREE.Color('#ffb36b');
+const lantern = new THREE.PointLight('#ffc477', 0, 8, 1.6); // always in the scene so lights never change count (no shader rebuilds)
+scene.add(lantern);
+const RAIN_N = 1500, rainPos = new Float32Array(RAIN_N * 6);
+const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3).setUsage(THREE.DynamicDrawUsage));
+const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: '#e6f0fa', transparent: true, opacity: 0.8, depthWrite: false, fog: false }));
+rain.frustumCulled = false; rain.visible = false; scene.add(rain);
+for (let i = 0; i < RAIN_N; i++) { rainPos[i * 6] = rnd(-16, 16); rainPos[i * 6 + 1] = rnd(0, 16); rainPos[i * 6 + 2] = rnd(-16, 16); }
+// soft fog banks drifting across the field
+const bankTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const banks = [];
+for (let i = 0; i < 16; i++) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: bankTex, color: '#eef3f5', transparent: true, opacity: 0, depthWrite: false }));
+  sp.userData = { a: rnd(0, TAU), r: rnd(1, WORLD_R - 1), w: rnd(-0.05, 0.05) || 0.03, y: rnd(0.4, 1.4) };
+  sp.scale.set(rnd(5, 8), rnd(2.4, 3.6), 1); sp.visible = false; scene.add(sp); banks.push(sp);
+}
+function setWeather(id) {
+  weather = id; WX = WEATHER[id];
+  FOG.set(WX.fog); SKY_TOP.set(WX.sky); scene.fog.color.copy(FOG);
+  SUN_C.set(WX.sunC); sun.color.copy(SUN_C); sun.intensity = WX.sunI; hemi.intensity = WX.hemi;
+  scene.environmentIntensity = WX.env; renderer.toneMappingExposure = WX.exp;
+  U.uNight.value = WX.night; U.uRain.value = WX.rain;
+  rain.visible = id === 'rain';
+  for (const b of banks) b.visible = id === 'fog';
+  lantern.intensity = id === 'night' ? 9 : 0;
+}
+function updWeather(dt, sk) {
+  // evening light on top of the day's weather
+  sun.color.copy(SUN_C).lerp(EVE_C, sk * (1 - WX.night) * (1 - WX.rain * 0.7));
+  hemi.intensity = WX.hemi - sk * 0.45 * (1 - WX.night);
+  if (WX.night) {
+    lantern.position.set(P.x, 1.6, P.z);
+    if (Math.random() < dt * 5) puff(P.x + rnd(-9, 9), rnd(0.3, 1.4), P.z + rnd(-9, 9), rnd(-0.2, 0.2), rnd(-0.1, 0.2), rnd(-0.2, 0.2), rnd(1.5, 2.6), [1, 0.93, 0.45, 1], rnd(0.06, 0.1));
+  }
+  if (rain.visible) {
+    const cx = P.x, cz = P.z;
+    for (let i = 0; i < RAIN_N; i++) {
+      const o = i * 6;
+      let y = rainPos[o + 1] - dt * 17;
+      if (y < 0) { y += 16; rainPos[o] = cx + rnd(-16, 16); rainPos[o + 2] = cz + rnd(-16, 16); if (Math.random() < 0.12) puff(rainPos[o], 0.05, rainPos[o + 2], 0, 0.5, 0, 0.3, [0.9, 0.95, 1, 0.75], 0.16, 0, 1.5); }
+      rainPos[o + 1] = y; rainPos[o + 3] = rainPos[o] + 0.04; rainPos[o + 4] = y + 0.8; rainPos[o + 5] = rainPos[o + 2] + 0.02;
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+  }
+  if (banks[0].visible) for (const b of banks) {
+    const u = b.userData; u.a += u.w * dt;
+    b.position.set(Math.cos(u.a) * u.r, u.y, Math.sin(u.a) * u.r);
+    b.material.opacity += (0.5 - b.material.opacity) * Math.min(1, dt);
+  }
+}
+
 /* ------------------------------------------------------------ update */
 function pushOut(o, r0, lim = WORLD_R) {
   const d = Math.hypot(o.x, o.z);
@@ -1447,7 +1757,7 @@ function updDog(dt) {
     }
   } else {
     P.dash = 0;
-    const MAXS = 5.3, kv = Math.min(1, dt * (ax || az ? 7 : 9));
+    const MAXS = 5.3 * (boost > 0 ? 1.45 : 1), kv = Math.min(1, dt * (ax || az ? 7 : 9));
     P.vx += (ax * MAXS - P.vx) * kv; P.vz += (az * MAXS - P.vz) * kv;
   }
   P.dcd = Math.max(0, P.dcd - dt);
@@ -1567,8 +1877,12 @@ function updSheep(s, dt) {
     if (dd > 1) { const w = cohW || (fear > 0 ? 0.9 : 0.35); tx += (cx - s.x) / dd * w; tz += (cz - s.z) / dd * w; }
     if (fear > 0) { const al = cap < 1 ? 0.5 : cohW ? 0 : 0.3; tx += ax * al; tz += az * al; }
   }
+  if (lure && live && !s.home) { // the bell calls nearby sheep together
+    const lx = lure.x - s.x, lz = lure.z - s.z, ld = Math.hypot(lx, lz);
+    if (ld < 8 && ld > 0.9) { tx += lx / ld * K.sp * 0.95; tz += lz / ld * K.sp * 0.95; if (fear < 0.3) { s.mode = 'walk'; s.mt = Math.max(s.mt, 0.4); } }
+  }
   tx += sx * 4; tz += sz * 4;
-  const tl = Math.hypot(tx, tz), mx = K.sp * (s.panic > 0 ? 1.25 : cap);
+  const tl = Math.hypot(tx, tz), mx = K.sp * (s.panic > 0 ? 1.25 : cap) * (s.home ? 1 : WX.slow);
   if (tl > mx) { tx *= mx / tl; tz *= mx / tl; }
   const k = Math.min(1, dt * (fear > 0 || s.panic > 0 ? 6 : 2.4));
   s.vx += (tx - s.vx) * k; s.vz += (tz - s.vz) * k;
@@ -1654,6 +1968,14 @@ function updWolf(w, dt) {
     if (bd > 2) { const wob = Math.sin(w.t * 1.3) * 0.45, c = Math.cos(wob), sn = Math.sin(wob); [tx, tz] = [tx * c - tz * sn, tx * sn + tz * c]; }
     if (dP < 2) { tx += dPx / dP * 1.2; tz += dPz / dP * 1.2; }
   }
+  for (const c of scarecrows) { // a scarecrow keeps wolves at bay
+    if (w.state === 'leave' || c.born < 0.5) continue;
+    const ex = w.x - c.x, ez = w.z - c.z, e = Math.hypot(ex, ez) || 1;
+    if (e < 4.2) {
+      if (w.state === 'drag' && e < 3.2) { if (dropPrey(w)) rescue(w); w.state = 'flee'; w.st = 1.5; }
+      const kk = (4.2 - e) / 4.2 * 2.2; tx = tx * (1 - Math.min(1, kk)) + ex / e * kk; tz = tz * (1 - Math.min(1, kk)) + ez / e * kk; spd = Math.max(spd, 3);
+    }
+  }
   const k = Math.min(1, dt * 3);
   w.vx += (tx * spd - w.vx) * k; w.vz += (tz * spd - w.vz) * k;
   w.x += w.vx * dt; w.z += w.vz * dt;
@@ -1705,7 +2027,7 @@ function update(dt) {
     const paused = tut === 1 || tut === 2; // the clock waits while the first lesson runs
     if (!paused) { timeLeft -= dt; elapsed += dt; }
     tutT += dt;
-    const want = day < 2 ? 0 : Math.min(4, (elapsed > 8) + (day >= 3 && elapsed > 28) + (day >= 5 && elapsed > 45) + (day >= 7 && elapsed > 20));
+    const want = day < 2 ? 0 : Math.min(4, (elapsed > 8) + (day >= 3 && elapsed > 28) + (day >= 5 && elapsed > 45) + (day >= 7 && elapsed > 20) + (WX.night && elapsed > 18 ? 1 : 0));
     wolfCd -= dt;
     if (wolves.filter((w) => w.state !== 'leave').length < want && wolfCd <= 0) { spawnWolf(); wolfCd = 6; }
     if (goldAt.length && elapsed >= goldAt[0]) {
@@ -1716,15 +2038,16 @@ function update(dt) {
     }
     ambience();
     const sk = Math.max(0, Math.min(1, 1 - timeLeft / 25)); // evening light
-    sun.color.copy(SUN_DAY).lerp(SUN_EVE, sk);
-    hemi.intensity = 1.9 - sk * 0.45;
+    updWeather(dt, sk);
     const field = sheep.filter((q) => q.kind !== 'gold' && !q.lost && !q.home).length;
     if (!field && !sheep.some((q) => q.kind === 'gold' && !q.lost && !q.home && q.born > 0)) endDay('all');
     else if (timeLeft <= 0) { timeLeft = 0; endDay('sunset'); }
     else if (homeCount() + field < goal) endDay('fail');
-  } else if (state === 'title') ambience();
+  } else { if (state === 'title') ambience(); updWeather(dt, 0); }
   const s = updDog(dt);
   updPups(dt, s);
+  pupMission(dt);
+  updItems(dt);
   if (state === 'play') {
     if (tut === 1) { tutMoved += s * dt; if (tutMoved > 4) setTut(2); }
     if (tut === 3 && tutT > 6) setTut(0);
@@ -2005,27 +2328,28 @@ function beginDay(fresh, startDay = 1) {
   clearWorld();
   buildLayout(day);
   Object.assign(P, { x: 0, z: -5.6, vx: 0, vz: 0, ang: 0, cd: 0, bark: 0, dash: 0, dcd: 0 });
-  placePups();
+  placePups(); resetPupJob(); clearItems();
+  setWeather(weatherFor(day));
   populate(flockFor(day));
   timeLeft = GAME_TIME; elapsed = 0; goal = goalFor(day); wolfCd = 0; homeChain = 0;
   stats = { rescued: 0, expelled: 0, lost: 0, home: 0 };
   goldAt = day >= 2 ? [rnd(15, 35)] : [];
-  sun.color.copy(SUN_DAY); hemi.intensity = 1.9;
   state = 'play';
   $('start').hidden = true; $('over').hidden = true; $('hud').hidden = false;
   joy.hidden = false; barkBtn.hidden = false;
   tutMoved = 0;
   setTut(!tutDone && day === 1 ? 1 : 0);
   setTimeout(() => { if (state === 'play') popup(P.x, 2.2, P.z, `${day}일차 · ${layoutFor(day).name}`, 'day'); }, 300);
+  if (weather !== 'sun') setTimeout(() => { if (state === 'play') popup(P.x, 2.2, P.z, `오늘은 ${WX.name}${weather === 'rain' ? ' · 양이 느려요' : weather === 'night' ? ' · 늑대 조심' : ''}`, 'day'); }, 2700);
   setTimeout(() => { if (state === 'play') popup(P.x, 2.2, P.z, `${goal}마리 집으로`, 'day'); }, 1500);
   sfx('gate', { vol: 0.5 });
 }
 const TIPS = ['양은 개를 피해 반대쪽으로 걸어가요. 양 뒤로 크게 돌아가서 밀어 주세요.', '세게 달려들면 양이 놀라 흩어져요. 조이스틱을 살짝 밀어 살금살금 따라가면 무리째 걸어가요.', '날마다 목장 모양이 달라요. 연못과 산울타리 사이 길을 잘 이용하세요.',
   '울타리를 문 옆에 그어 두면 양이 옆으로 새지 않아요.', '멍!은 가까운 양을 한꺼번에 밀어내요. 문 앞에서 쓰면 좋아요.',
-  '양이 잇따라 들어가면 연속 점수가 붙어요.', '가끔 나타나는 황금 양을 25초 안에 집에 들이면 100점이에요.', '해 질 녘까지 목표 수만큼 들이면 다음 날로 넘어가요. 모두 들이면 남은 시간만큼 보너스예요.', '늑대가 나오면 돌진 버튼이 생겨요. 가까이 가서 누르면 들이받아 쫓아내요. 울타리로 감싸면 50점이에요.'];
+  '양이 잇따라 들어가면 연속 점수가 붙어요.', '가끔 나타나는 황금 양을 25초 안에 집에 들이면 100점이에요.', '해 질 녘까지 목표 수만큼 들이면 다음 날로 넘어가요. 모두 들이면 남은 시간만큼 보너스예요.', '새끼 강아지가 나비를 쫓아가면 노란 발자국 표시를 따라가서 데려오세요. 15점이에요.', '종을 먹으면 근처 양들이 강아지 쪽으로 모여요. 흩어진 양을 모을 때 좋아요.', '비 오는 날엔 양이 느리고, 밤에는 늑대가 하나 더 와요. 허수아비를 세워 두면 늑대가 못 다가와요.', '늑대가 나오면 돌진 버튼이 생겨요. 가까이 가서 누르면 들이받아 쫓아내요. 울타리로 감싸면 50점이에요.'];
 function endDay(reason) {
   if (state !== 'play') return;
-  state = 'over'; trail = []; releaseJoy();
+  state = 'over'; trail = []; releaseJoy(); clearItems();
   if (tut) setTut(0);
   arrow.visible = false;
   joy.hidden = true; barkBtn.hidden = true; dashBtn.hidden = true;
@@ -2049,6 +2373,15 @@ function endDay(reason) {
     + (bonus ? ` · 남은 시간 +${bonus}점` : '') + (stats.rescued ? ` · 구출 ${stats.rescued}번` : '') + (stats.lost ? ` · 잃은 양 ${stats.lost}마리` : '');
   $('fb').textContent = ok ? `${day + 1}일차에는 양 ${flockFor(day + 1)}마리, 목표 ${goalFor(day + 1)}마리예요.${day + 1 >= 2 ? ' 늑대를 조심하세요.' : ''}`
     : nb && score > 0 ? '새 최고 점수예요!' : `최고 점수 ${best}점 · 최고 기록 ${bestDay}일차`;
+  const wn = weatherFor(day + 1);
+  if (ok && wn !== 'sun') $('fb').textContent += ` 내일은 ${WEATHER[wn].name}이에요.`;
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem('sheep-fence-accseen') || '[]'); } catch (e) { seen = []; }
+  const fresh = ACC.filter((a) => a.need > 0 && a.need <= totalStars() && !seen.includes(a.id));
+  if (fresh.length) {
+    $('fb').textContent += ` 새 꾸미기 '${fresh.map((a) => a.name).join("', '")}'가 열렸어요!`;
+    store('sheep-fence-accseen', JSON.stringify(seen.concat(fresh.map((a) => a.id))));
+  }
   $('again').textContent = ok ? '다음 날' : '처음부터';
   nextAction = ok ? () => { day++; beginDay(false); } : () => beginDay(true);
   $('tip').textContent = TIPS[(Math.random() * TIPS.length) | 0];
@@ -2063,6 +2396,12 @@ function endDay(reason) {
 }
 $('go').addEventListener('click', () => beginDay(true));
 $('again').addEventListener('click', () => { if (nextAction) nextAction(); });
+$('toTitle').addEventListener('click', () => { // back to the start card to pick a dog or something to wear
+  state = 'title'; resetPupJob(); clearItems();
+  $('over').hidden = true; $('hud').hidden = true; $('start').hidden = false;
+  Object.assign(P, { x: 0, z: 2, vx: 0, vz: 0, ang: Math.PI });
+  placePups(); buildAccRow();
+});
 
 /* ------------------------------------------------------------ joystick + bark input */
 const JR = 52;
@@ -2202,6 +2541,22 @@ function edgeMarkers() {
       e.className = 'em' + (q.grabbed ? ' grab' : q.kind === 'gold' ? ' gold' : '');
     }
   }
+  if (state === 'play' && pupJob.mode === 'lost' && n < EDGE_N && PUPS[0]) { // where the puppy is waiting
+    const q = PUPS[0];
+    v3.set(q.x, 0.5, q.z).project(camera);
+    let x = (v3.x * 0.5 + 0.5) * W, y = (-v3.y * 0.5 + 0.5) * H;
+    const e = edgeEls[n++];
+    e.hidden = false; e.className = 'em pup';
+    const inView = v3.z < 1 && x > 24 && x < W - 24 && y > 104 && y < H - 26;
+    if (inView) { y -= 46; e.style.setProperty('--a', (Math.PI / 2).toFixed(3) + 'rad'); }
+    else {
+      const cx = W / 2, cy = H / 2; let dx = x - cx, dy = y - cy;
+      if (v3.z > 1) { dx = -dx; dy = -dy; }
+      const kx = dx > 0 ? (W - 24 - cx) / dx : dx < 0 ? (24 - cx) / dx : Infinity, ky = dy > 0 ? (H - 26 - cy) / dy : dy < 0 ? (104 - cy) / dy : Infinity, k = Math.min(kx, ky);
+      x = cx + dx * k; y = cy + dy * k; e.style.setProperty('--a', Math.atan2(dy, dx).toFixed(3) + 'rad');
+    }
+    e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  }
   for (let i = n; i < EDGE_N; i++) edgeEls[i].hidden = true;
 }
 
@@ -2290,9 +2645,10 @@ function dogPortraits() {
     row.appendChild(el);
   });
   row.querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  buildAccRow();
 }
 $('start').hidden = false;
 requestAnimationFrame(frame);
 window.__dbg = (d) => { dbgDist = d; };
-window.__game = { dash, PUPS, releaseJoy, J, setCam(pos, look, fov) { camOverride = pos ? { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look), fov } : null; if (fov) { camFov = fov; camera.fov = fov; camera.updateProjectionMatrix(); } }, get breed() { return breed.id; }, setBreed: (id) => setBreed(BREEDS.find((b) => b.id === id)), BREEDS, dog, update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; }, get day() { return day; }, set day(v) { day = v; }, get stats() { return stats; }, get stars() { return stars; }, buildLayout, layoutFor, colliders, edgeMarkers, get musicOn() { return musicOn; }, get musicPlaying() { return !!musicSrc && musicSrc !== 'loading'; }, get sfxLoaded() { return Object.keys(SFX).length; }, reachHome, HOME, get tut() { return tut; }, get goal() { return goal; }, beginDay, endDay, closeLoop, spawnSheep, setView, get view() { return view; },
+window.__game = { dash, PUPS, releaseJoy, J, pupJob, setAcc, get weather() { return weather; }, get items() { return items; }, get boost() { return boost; }, get lure() { return lure; }, get scarecrows() { return scarecrows; }, spawnItemKind(k) { const o = Math.random; Math.random = () => 0; try { spawnItem(); } finally { Math.random = o; } const it = items[items.length - 1]; if (it.kind !== k) { scene.remove(it.obj); items.pop(); const obj = itemMesh(k); obj.position.set(it.x, 0, it.z); if (k === 'scarecrow') obj.scale.setScalar(0.6); items.push({ kind: k, x: it.x, z: it.z, t: 0, obj }); } }, setCam(pos, look, fov) { camOverride = pos ? { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look), fov } : null; if (fov) { camFov = fov; camera.fov = fov; camera.updateProjectionMatrix(); } }, get breed() { return breed.id; }, setBreed: (id) => setBreed(BREEDS.find((b) => b.id === id)), BREEDS, dog, update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; }, get day() { return day; }, set day(v) { day = v; }, get stats() { return stats; }, get stars() { return stars; }, buildLayout, layoutFor, colliders, edgeMarkers, get musicOn() { return musicOn; }, get musicPlaying() { return !!musicSrc && musicSrc !== 'loading'; }, get sfxLoaded() { return Object.keys(SFX).length; }, reachHome, HOME, get tut() { return tut; }, get goal() { return goal; }, beginDay, endDay, closeLoop, spawnSheep, setView, get view() { return view; },
   get sheep() { return sheep; }, get wolves() { return wolves; }, P, camera, W: () => W, H: () => H };
