@@ -2,13 +2,13 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" id="vp" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>양몰이 울타리</title>
 <meta name="claude:search" content="햇살 좋은 연두색 목장을 높은 각도에서 내려다보는 3D 캐주얼 양몰이 게임입니다. 빨간 반다나를 맨 양치기 개를 조이스틱으로 움직여 들판 곳곳에 흩어진 양들 뒤로 돌아가 북쪽 끝 양들의 집 문으로 몰아넣습니다. 달린 자리에 잠깐 솟는 나무 울타리로 양이 새는 길을 막고, 멍! 하고 짖어 무리를 밀어냅니다. 2일차부터는 늑대가 나타나 양을 물어 가므로 부딪히거나 짖어 구해 냅니다. 개 짖는 소리, 양 울음, 늑대 울음, 워낭 소리가 실제 녹음처럼 들리는 모바일 게임입니다.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#9be15d">
-<link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-v2-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-v2-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="양몰이">
@@ -23,7 +23,9 @@
 :root{color-scheme:light;--ink:#2f4a1f;--dim:#5f7a4c;--cream:#fffbea;--lime:#9be15d;--red:#e8463c;--wolf:#5a6170}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0;background:#a9dc7a;color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;overflow:hidden}
+html,body{height:100%;margin:0;background:#a9dc7a;color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
+body{position:fixed;inset:0;width:100%}
+button{touch-action:manipulation}
 #stage{position:fixed;inset:0;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
 #stage canvas{position:absolute;inset:0;display:block}
 #hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:calc(env(safe-area-inset-top) + 12px) 14px 0;pointer-events:none}
@@ -49,6 +51,14 @@ html,body{height:100%;margin:0;background:#a9dc7a;color:var(--ink);font:16px/1.5
 #tutSkip{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:14px;font:400 15px/1 Jua,sans-serif;color:var(--dim);background:#efe6c4;cursor:pointer;touch-action:manipulation}
 @keyframes tutIn{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
 #bark.hint{animation:pulse 0.9s ease-in-out infinite}
+#dash{position:absolute;right:calc(env(safe-area-inset-right) + 36px);bottom:calc(env(safe-area-inset-bottom) + 156px);width:72px;height:72px;min-height:0;padding:0;border:0;border-radius:50%;font:400 21px/1 Jua,sans-serif;color:#fff;background:radial-gradient(circle at 40% 35%,#7fa6ff,#2f5fd0);box-shadow:0 0 0 4px var(--cream),0 5px 0 4px #1f3f8f,0 10px 22px rgba(10,30,80,.35);touch-action:none;overflow:hidden;animation:popIn .25s ease-out}
+#dash::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(10,20,50,.5) calc(var(--cd,0)*360deg),transparent 0)}
+#dash span{position:relative;z-index:1}
+#dash[hidden]{display:none}
+#dash:active{transform:translateY(3px)}
+#dash.hint{animation:pulseB 0.9s ease-in-out infinite}
+@keyframes pulseB{50%{box-shadow:0 0 0 10px rgba(255,251,234,.7),0 5px 0 4px #1f3f8f,0 10px 22px rgba(10,30,80,.35)}}
+@keyframes popIn{from{transform:scale(.3)}to{transform:scale(1)}}
 @keyframes pulse{50%{box-shadow:0 0 0 10px rgba(255,251,234,.7),0 6px 0 4px #9a2b22,0 12px 26px rgba(80,20,10,.35)}}
 .pop.day{color:#fff6a8;font-size:32px}
 #time{font:400 24px/1 Jua,sans-serif;font-variant-numeric:tabular-nums}
@@ -132,6 +142,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
   <div id="edge"></div>
   <div id="joy" class="idle" hidden><div id="knob"></div></div>
   <button id="bark" hidden aria-label="멍! 짖기"><span>멍!</span></button>
+  <button id="dash" hidden aria-label="돌진! 늑대 들이받기"><span>돌진</span></button>
   <div id="hud" hidden>
     <div class="badge">
       <svg width="44" height="38" viewBox="0 0 44 38" aria-hidden="true"><g fill="#fffdf6" stroke="#2f4a1f" stroke-width="2"><circle cx="14" cy="17" r="8"/><circle cx="22" cy="12" r="8"/><circle cx="30" cy="17" r="8"/><circle cx="22" cy="21" r="9"/></g><ellipse cx="34" cy="20" rx="5.5" ry="6.5" fill="#3b3434"/><circle cx="35.5" cy="19" r="1.3" fill="#fff"/><path d="M15 27v7M28 27v7" stroke="#3b3434" stroke-width="3" stroke-linecap="round"/></svg>

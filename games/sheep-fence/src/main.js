@@ -819,7 +819,7 @@ const DOG_S = 1.85;
 const dog = cloneModel('Dog', DOG_S, 0.016);
 const D = {};
 for (const n of ['dog_head', 'dog_tail', 'dog_legFL', 'dog_legFR', 'dog_legBL', 'dog_legBR']) D[n] = dog.getObjectByName(n);
-const P = { x: 0, z: 2, vx: 0, vz: 0, ang: Math.PI, step: 0, bark: 0, cd: 0, ax: 0, az: 0 };
+const P = { x: 0, z: 2, vx: 0, vz: 0, ang: Math.PI, step: 0, bark: 0, cd: 0, ax: 0, az: 0, dash: 0, dcd: 0, ddx: 0, ddz: 1 };
 
 /* ------------------------------------------------------------ dog breeds */
 // every breed reuses the collie's model: its black/white fur is repainted, and some get a new build
@@ -911,6 +911,82 @@ function setBreed(b) {
   dogS = DOG_S * b.s;
   dogLift = (b.leg - 1) * 0.255; // shorter legs bring the body down, longer ones lift it
   try { localStorage.setItem('sheep-fence-dog', b.id); } catch (e) { /* storage unavailable */ }
+  for (const p of PUPS) paintPup(p, b);
+}
+
+/* ------------------------------------------------------------ puppies: little ones of the same breed trot after the dog */
+const PUP_N = 3, PUPS = [];
+function paintPup(p, b) {
+  paintDog(p.o, b);
+  p.o.traverse((m) => { if (m.isMesh && m.userData.matName === 'bandana') m.visible = false; });
+}
+for (let i = 0; i < PUP_N; i++) {
+  const o = cloneModel('Dog', 1, 0);
+  PUPS.push({ o, i, x: P.x + (i - 1) * 0.6, z: P.z + 1 + i * 0.5, vx: 0, vz: 0, ang: Math.PI, step: Math.random() * 6, hop: 0, hv: 0, y: 0,
+    k: [0.62, 0.55, 0.58][i], wa: i * 2.1, legs: ['FL', 'FR', 'BL', 'BR'].map((n) => o.getObjectByName('dog_leg' + n)), head: o.getObjectByName('dog_head'), tail: o.getObjectByName('dog_tail') });
+}
+function placePups() {
+  pawPath.length = 0;
+  PUPS.forEach((p, i) => { p.x = P.x - Math.sin(P.ang) * (1 + i * 0.7); p.z = P.z - Math.cos(P.ang) * (1 + i * 0.7); p.vx = p.vz = 0; p.ang = P.ang; });
+}
+let dogIdle = 0;
+const pawPath = []; // the dog's recent footsteps, newest first
+function alongPath(dist) {
+  let x = P.x, z = P.z;
+  for (const q of pawPath) {
+    const l = Math.hypot(q.x - x, q.z - z);
+    if (l >= dist) { const t = dist / l; return [x + (q.x - x) * t, z + (q.z - z) * t]; }
+    dist -= l; x = q.x; z = q.z;
+  }
+  return [x - Math.sin(P.ang) * dist, z - Math.cos(P.ang) * dist];
+}
+function updPups(dt, ds) {
+  dogIdle = ds < 0.5 ? dogIdle + dt : 0;
+  if (!pawPath.length || Math.hypot(pawPath[0].x - P.x, pawPath[0].z - P.z) > 0.15) { pawPath.unshift({ x: P.x, z: P.z }); if (pawPath.length > 40) pawPath.pop(); }
+  const play = dogIdle > 1.2; // the dog stands still: the pups mill around it
+  for (const p of PUPS) {
+    const L = p.i ? PUPS[p.i - 1] : P;
+    let tx, tz;
+    if (play) {
+      p.wa += dt * (0.5 + p.i * 0.15) * (p.i % 2 ? -1 : 1);
+      const r = 0.9 + p.i * 0.28;
+      tx = P.x + Math.cos(p.wa) * r; tz = P.z + Math.sin(p.wa) * r;
+    } else [tx, tz] = alongPath(1.05 + p.i * 0.74); // in a little line, stepping where the dog stepped
+    const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz) || 1;
+    const want = d < 0.1 ? 0 : Math.min(8.5, d * (play ? 1.6 : 7));
+    const k = Math.min(1, dt * 9);
+    p.vx += (dx / d * want - p.vx) * k; p.vz += (dz / d * want - p.vz) * k;
+    p.x += p.vx * dt; p.z += p.vz * dt;
+    // keep clear of the dog, each other and the sheep
+    const near = (o, m) => { const ex = p.x - o.x, ez = p.z - o.z, e = Math.hypot(ex, ez); if (e < m && e > 1e-4) { p.x = o.x + ex / e * m; p.z = o.z + ez / e * m; } };
+    near(P, 0.62);
+    for (const q of PUPS) if (q !== p) near(q, 0.42);
+    for (const q of sheep) if (!q.home && !q.lost && Math.abs(q.x - p.x) < 0.6 && Math.abs(q.z - p.z) < 0.6) near(q, 0.5);
+    pushOut(p, 0.16, WORLD_R - 0.2);
+    fenceBlock(p, 0.2, false);
+    if (Math.hypot(p.x - P.x, p.z - P.z) > 7) { p.x = P.x - Math.sin(P.ang) * 0.9; p.z = P.z - Math.cos(P.ang) * 0.9; } // never lost behind a hedge
+    // pose: short quick steps, a happy tail, a hop when mum barks
+    const s = Math.hypot(p.vx, p.vz), run = Math.min(1, s / 3);
+    if (s > 0.25) p.ang = angLerp(p.ang, Math.atan2(p.vx, p.vz), Math.min(1, dt * 10));
+    else if (play) p.ang = angLerp(p.ang, Math.atan2(P.x - p.x, P.z - p.z), Math.min(1, dt * 3));
+    p.step += s * dt * 5.2;
+    p.hv -= 22 * dt; p.y = Math.max(0, p.y + p.hv * dt); if (p.y === 0) p.hv = 0;
+    const sc = dogS * p.k, g = p.step;
+    p.o.position.set(p.x, p.y + Math.abs(Math.sin(g)) * 0.06 * run + dogLift * sc, p.z);
+    p.o.rotation.y = p.ang;
+    p.o.scale.setScalar(sc);
+    p.legs[0].rotation.x = Math.sin(g) * 1.0 * run; p.legs[1].rotation.x = Math.sin(g + 0.5) * 1.0 * run;
+    p.legs[2].rotation.x = Math.sin(g + Math.PI) * 1.0 * run; p.legs[3].rotation.x = Math.sin(g + Math.PI + 0.5) * 1.0 * run;
+    p.tail.rotation.y = Math.sin(now * 17 + p.i) * 0.6;
+    p.head.rotation.x = Math.sin(now * 2.2 + p.i * 1.7) * 0.12 - (p.y > 0 ? 0.3 : 0);
+    p.head.rotation.y = play ? Math.sin(now * 1.4 + p.i) * 0.35 : 0;
+  }
+}
+function pupsYip() {
+  PUPS.forEach((p, i) => setTimeout(() => {
+    p.hv = 4.2 + Math.random();
+    sfx(pick('bark1', 'bark2', 'bark3'), { vol: 0.28, rate: rnd(1.55, 1.8) * breed.bark, pan: panAt(p.x, p.z) });
+  }, 220 + i * 110 + Math.random() * 60));
 }
 setBreed(breed);
 
@@ -1272,7 +1348,7 @@ function closeLoop(poly) {
 function bark() {
   if (state !== 'play' || P.cd > 0) return;
   P.cd = BARK_CD; P.bark = 1;
-  barkSnd(); buzz(15);
+  barkSnd(); buzz(15); pupsYip();
   popup(P.x, 1.6, P.z, '멍!', 'woof');
   ringFx(P.x, P.z, '#fffbea', 4.2, 0.5);
   for (const s of sheep) {
@@ -1287,6 +1363,34 @@ function bark() {
     w.state = 'flee'; w.st = 2.6; hit = true;
   }
   if (hit && tut === 5) setTut(0);
+}
+
+/* ------------------------------------------------------------ dash: a quick lunge that knocks a wolf off the ranch */
+const DASH_CD = 4, DASH_T = 0.42, DASH_V = 11;
+function dash() {
+  if (state !== 'play' || P.dcd > 0 || P.dash > 0) return;
+  let tgt = null, bd = 7.5;
+  for (const w of wolves) {
+    if (w.state === 'leave' || w.born < 1) continue;
+    const d = Math.hypot(w.x - P.x, w.z - P.z);
+    if (d < bd) { bd = d; tgt = w; }
+  }
+  let dx = Math.sin(P.ang), dz = Math.cos(P.ang);
+  if (tgt) { dx = (tgt.x - P.x) / (bd || 1); dz = (tgt.z - P.z) / (bd || 1); } // locks onto the nearest wolf in reach
+  P.dash = tgt ? Math.min(DASH_T * 1.6, bd / DASH_V + 0.12) : DASH_T; P.dcd = DASH_CD; P.ddx = dx; P.ddz = dz; P.ang = Math.atan2(dx, dz);
+  sfx('growl', { vol: 0.75, rate: 1.1 * breed.bark }); sfx(pick('bark1', 'bark2', 'bark3'), { vol: 0.9, rate: 0.85 * breed.bark, delay: 0.12 }); buzz(30);
+  popup(P.x, 1.6, P.z, '돌진!', 'woof');
+}
+function dashHit(w) {
+  if (dropPrey(w)) rescue(w);
+  w.state = 'leave'; w.tumble = 0.7; w.vx = P.ddx * 9; w.vz = P.ddz * 9;
+  score += 30; stats.expelled++;
+  popup(w.x, 1.6, w.z, '깨갱! +30', 'good');
+  yelp(); buzz([40, 20, 60]);
+  ringFx(w.x, w.z, '#ffe27a', 1.8, 0.35);
+  for (let i = 0; i < 12; i++) puff(w.x, 0.4, w.z, rnd(-1.4, 1.4), rnd(0.6, 1.6), rnd(-1.4, 1.4), rnd(0.5, 0.8), C_DUST, rnd(0.25, 0.42), 0, 1);
+  P.dash = 0; P.vx *= -0.25; P.vz *= -0.25; // bounces off
+  if (tut === 5) setTut(0);
 }
 
 /* ------------------------------------------------------------ update */
@@ -1333,8 +1437,20 @@ function updDog(dt) {
     const l = Math.hypot(ax, az); if (l > 1) { ax /= l; az /= l; }
   }
   P.ax = ax; P.az = az;
-  const MAXS = 5.3, kv = Math.min(1, dt * (ax || az ? 7 : 9));
-  P.vx += (ax * MAXS - P.vx) * kv; P.vz += (az * MAXS - P.vz) * kv;
+  if (P.dash > 0 && state === 'play') {
+    P.dash -= dt; P.vx = P.ddx * DASH_V; P.vz = P.ddz * DASH_V;
+    for (const w of wolves) if (w.state !== 'leave' && w.born >= 1 && Math.hypot(w.x - P.x, w.z - P.z) < 1.15) { dashHit(w); break; }
+    for (const q of sheep) { // a lunge through the flock scatters it
+      if (q.home || q.lost || q.grabbed) continue;
+      const ex = q.x - P.x, ez = q.z - P.z, e = Math.hypot(ex, ez);
+      if (e < 1.3 && e > 1e-4) { q.vx += ex / e * 4; q.vz += ez / e * 4; q.panic = Math.max(q.panic, 1); }
+    }
+  } else {
+    P.dash = 0;
+    const MAXS = 5.3, kv = Math.min(1, dt * (ax || az ? 7 : 9));
+    P.vx += (ax * MAXS - P.vx) * kv; P.vz += (az * MAXS - P.vz) * kv;
+  }
+  P.dcd = Math.max(0, P.dcd - dt);
   const s = Math.hypot(P.vx, P.vz);
   P.x += P.vx * dt; P.z += P.vz * dt;
   pushOut(P, 0.3, WORLD_R - 0.2);
@@ -1358,6 +1474,7 @@ function updDog(dt) {
   D.dog_head.rotation.x = -0.45 * Math.sin(Math.min(1, b * 1.4) * Math.PI) + Math.sin(g * 2) * 0.06 * run + (state === 'title' ? Math.sin(now * 1.3) * 0.05 : 0);
   D.dog_head.rotation.y = state === 'play' ? 0 : Math.sin(now * 0.8) * 0.3;
   if (state === 'play' && s > 0.3 && s < 2.6) { D.dog_head.rotation.x += 0.3; dog.scale.y *= 0.92; } // creeping low, like a real herding dog
+  if (P.dash > 0) { dog.scale.z *= 1.12; dog.scale.y *= 0.9; D.dog_head.rotation.x += 0.35; dog.rotation.x = 0.12; }
   // dust
   if (run > 0.5 && Math.random() < dt * 16) puff(P.x - Math.sin(P.ang) * 0.4 + rnd(-0.15, 0.15), 0.08, P.z - Math.cos(P.ang) * 0.4 + rnd(-0.15, 0.15), rnd(-0.2, 0.2), rnd(0.2, 0.5), rnd(-0.2, 0.2), rnd(0.4, 0.7), C_DUST, rnd(0.18, 0.28), 0, 1.4);
   return s;
@@ -1543,7 +1660,7 @@ function updWolf(w, dt) {
   if (w.state !== 'leave') { pushOut(w, 0.35, WORLD_R - 0.3); fenceBlock(w, 0.42, false); }
   else if (Math.hypot(w.x, w.z) < WORLD_R) fenceBlock(w, 0.42, false);
   if (w.born >= 1 && (w.state === 'hunt' || w.state === 'drag')) {
-    if (dP < 0.9) { // the dog body-checks it
+    if (Math.hypot(dPx, dPz) < 0.9) { // the dog body-checks it
       if (dropPrey(w)) rescue(w);
       w.state = 'flee'; w.st = 2.2; yelp(); buzz(20);
       if (tut === 5) setTut(0);
@@ -1568,8 +1685,10 @@ function updWolf(w, dt) {
   w.tail.rotation.y = Math.sin(w.t * (scared ? 14 : 3)) * (scared ? 0.2 : 0.3);
   w.tail.rotation.x = scared ? 0.5 : -0.1;
   w.head.rotation.x = w.state === 'drag' ? 0.4 : w.state === 'hunt' ? 0.22 + Math.sin(w.t * 2) * 0.05 : -0.1;
-  w.obj.position.set(w.x, Math.abs(sw) * 0.05 * Math.min(1, run), w.z);
+  w.tumble = Math.max(0, (w.tumble || 0) - dt);
+  w.obj.position.set(w.x, Math.abs(sw) * 0.05 * Math.min(1, run) + Math.sin(w.tumble / 0.7 * Math.PI) * 0.5, w.z);
   w.obj.rotation.y = w.ang;
+  w.obj.rotation.z = w.tumble > 0 ? Math.sin(w.tumble * 22) * 0.7 * w.tumble : 0;
   w.obj.scale.setScalar(1.7 * (w.born < 1 ? backOut(w.born) : 1));
   if (w.born < 1 && Math.random() < dt * 20) puff(w.x + rnd(-0.4, 0.4), 0.2, w.z + rnd(-0.4, 0.4), 0, rnd(0.3, 0.8), 0, 0.6, [0.6, 0.62, 0.68, 0.6], 0.35, 0, 1);
 }
@@ -1605,6 +1724,7 @@ function update(dt) {
     else if (homeCount() + field < goal) endDay('fail');
   } else if (state === 'title') ambience();
   const s = updDog(dt);
+  updPups(dt, s);
   if (state === 'play') {
     if (tut === 1) { tutMoved += s * dt; if (tutMoved > 4) setTut(2); }
     if (tut === 3 && tutT > 6) setTut(0);
@@ -1756,7 +1876,7 @@ function writeBuffers() {
 }
 
 /* ------------------------------------------------------------ HUD + flow */
-const ring = $('ring'), barkBtn = $('bark'), joy = $('joy'), knob = $('knob');
+const ring = $('ring'), barkBtn = $('bark'), dashBtn = $('dash'), joy = $('joy'), knob = $('knob');
 let day = 1, goal = goalFor(1), wolfCd = 0, goldAt = [], bestDay = 0, nextAction = null;
 let stats = { rescued: 0, expelled: 0, lost: 0, home: 0 };
 let tut = 0, tutT = 0, tutMoved = 0, tutDone = false, wolfTip = false;
@@ -1772,14 +1892,15 @@ const TUT_TEXT = {
   1: '조이스틱을 밀어서 개를 움직여 보세요',
   2: '양 뒤쪽으로 돌아가서 화살표가 있는 집 쪽으로 몰아 보세요. 조이스틱을 살짝 밀면 살금살금 걸어서 양이 무리째 움직여요',
   3: '잘했어요! 달린 자리에 솟는 울타리는 잠깐 벽이 돼요. 양이 옆으로 새는 길을 막아 보세요',
-  5: '늑대가 양을 물어 가요! 몸으로 부딪히거나 멍! 해서 쫓아내요',
+  5: '늑대가 나타났어요! 돌진 버튼으로 들이받으면 쫓겨나요. 멍!은 잠깐 겁만 줘요',
 };
 function setTut(n) {
   tut = n; tutT = 0;
   const t = TUT_TEXT[n];
   $('tut').hidden = !t;
   if (t) { $('tutText').textContent = t; $('tutNote').hidden = !(n === 1 || n === 2); }
-  barkBtn.classList.toggle('hint', n === 5);
+  barkBtn.classList.toggle('hint', n === 5 && false);
+  dashBtn.classList.toggle('hint', n === 5);
   if (n === 0 && !tutDone) { tutDone = true; store('sheep-fence-tut', '1'); }
 }
 $('tutSkip').addEventListener('click', () => setTut(0));
@@ -1795,6 +1916,9 @@ function hud() {
   $('hud').classList.toggle('low', timeLeft < 10 && state === 'play');
   $('hud').classList.toggle('danger', state === 'play' && timeLeft < 20 && home < goal);
   barkBtn.style.setProperty('--cd', (P.cd / BARK_CD).toFixed(3));
+  const wolfOn = state === 'play' && wolves.some((w) => w.state !== 'leave');
+  if (dashBtn.hidden === wolfOn) dashBtn.hidden = !wolfOn;
+  if (wolfOn) dashBtn.style.setProperty('--cd', (P.dcd / DASH_CD).toFixed(3));
   const sp = Math.hypot(P.vx, P.vz);
   joy.classList.toggle('sneak', state === 'play' && sp > 0.3 && sp < 2.6);
   joy.classList.toggle('fast', state === 'play' && sp > 3.7);
@@ -1840,6 +1964,29 @@ function wakeAudio() {
 }
 addEventListener('pointerdown', wakeAudio, { capture: true });
 addEventListener('touchend', wakeAudio, { capture: true });
+
+/* ------------------------------------------------------------ no page zoom */
+// iPhones (and in-app browsers like Instagram's) read two thumbs on the joystick and the bark button,
+// or a quick double tap, as a zoom; block that, and snap back if a zoom slips through anyway
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || (e.scale !== undefined && e.scale !== 1)) e.preventDefault(); }, { passive: false });
+let lastTouchEnd = 0;
+document.addEventListener('touchend', (e) => {
+  const t = performance.now();
+  if (t - lastTouchEnd < 320 && !e.target.closest('button, a, input')) e.preventDefault();
+  lastTouchEnd = t;
+}, { passive: false });
+document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+function unzoom() {
+  const vv = window.visualViewport;
+  if (!vv || vv.scale < 1.01) { if (scrollX || scrollY) scrollTo(0, 0); return; }
+  const vp = $('vp'), c = vp.content;
+  vp.content = c.replace('maximum-scale=1', 'maximum-scale=1.01'); // a changed viewport makes iOS re-fit the page
+  requestAnimationFrame(() => { vp.content = c; scrollTo(0, 0); });
+}
+window.visualViewport?.addEventListener('resize', unzoom);
+window.visualViewport?.addEventListener('scroll', unzoom);
+addEventListener('scroll', unzoom);
 function initAudio() {
   iosPlayback();
   try {
@@ -1857,7 +2004,8 @@ function beginDay(fresh, startDay = 1) {
   if (fresh) { day = startDay; score = 0; }
   clearWorld();
   buildLayout(day);
-  Object.assign(P, { x: 0, z: -5.6, vx: 0, vz: 0, ang: 0, cd: 0, bark: 0 });
+  Object.assign(P, { x: 0, z: -5.6, vx: 0, vz: 0, ang: 0, cd: 0, bark: 0, dash: 0, dcd: 0 });
+  placePups();
   populate(flockFor(day));
   timeLeft = GAME_TIME; elapsed = 0; goal = goalFor(day); wolfCd = 0; homeChain = 0;
   stats = { rescued: 0, expelled: 0, lost: 0, home: 0 };
@@ -1874,13 +2022,13 @@ function beginDay(fresh, startDay = 1) {
 }
 const TIPS = ['양은 개를 피해 반대쪽으로 걸어가요. 양 뒤로 크게 돌아가서 밀어 주세요.', '세게 달려들면 양이 놀라 흩어져요. 조이스틱을 살짝 밀어 살금살금 따라가면 무리째 걸어가요.', '날마다 목장 모양이 달라요. 연못과 산울타리 사이 길을 잘 이용하세요.',
   '울타리를 문 옆에 그어 두면 양이 옆으로 새지 않아요.', '멍!은 가까운 양을 한꺼번에 밀어내요. 문 앞에서 쓰면 좋아요.',
-  '양이 잇따라 들어가면 연속 점수가 붙어요.', '가끔 나타나는 황금 양을 25초 안에 집에 들이면 100점이에요.', '해 질 녘까지 목표 수만큼 들이면 다음 날로 넘어가요. 모두 들이면 남은 시간만큼 보너스예요.', '늑대가 양을 물면 따라가서 부딪히거나 멍! 하세요. 울타리로 감싸면 쫓겨나요.'];
+  '양이 잇따라 들어가면 연속 점수가 붙어요.', '가끔 나타나는 황금 양을 25초 안에 집에 들이면 100점이에요.', '해 질 녘까지 목표 수만큼 들이면 다음 날로 넘어가요. 모두 들이면 남은 시간만큼 보너스예요.', '늑대가 나오면 돌진 버튼이 생겨요. 가까이 가서 누르면 들이받아 쫓아내요. 울타리로 감싸면 50점이에요.'];
 function endDay(reason) {
   if (state !== 'play') return;
   state = 'over'; trail = []; releaseJoy();
   if (tut) setTut(0);
   arrow.visible = false;
-  joy.hidden = true; barkBtn.hidden = true;
+  joy.hidden = true; barkBtn.hidden = true; dashBtn.hidden = true;
   const home = homeCount(), total = flockTotal();
   const ok = reason === 'all' || (reason === 'sunset' && home >= goal);
   let bonus = 0;
@@ -1949,6 +2097,11 @@ stage.addEventListener('pointermove', (e) => {
   input.jx = nx * mag; input.jy = ny * mag;
 });
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) stage.addEventListener(ev, (e) => { if (e.pointerId === J.id) releaseJoy(); });
+// a finger lifted somewhere the stage never hears about (an in-app browser's bar, outside the page) must not leave the stick held
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (e.pointerId === J.id) releaseJoy(); }, true);
+for (const ev of ['touchend', 'touchcancel']) addEventListener(ev, (e) => { if (J.id !== null && e.touches.length === 0) releaseJoy(); }, true);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { input.keys.clear(); releaseJoy(); } });
+addEventListener('pagehide', () => { input.keys.clear(); releaseJoy(); });
 const viewBtn = $('view');
 function setView(v) {
   view = v;
@@ -1960,12 +2113,15 @@ setView(view);
 viewBtn.addEventListener('click', () => { nextView(); viewBtn.blur(); }); // keep Space for barking
 barkBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); bark(); });
 barkBtn.addEventListener('click', (e) => { if (e.detail === 0) bark(); });
+dashBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); dash(); });
+dashBtn.addEventListener('click', (e) => { if (e.detail === 0) dash(); });
 const KEYMAP = { Shift: 'sneak', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', A: 'left', D: 'right', W: 'up', S: 'down' };
 addEventListener('keydown', (e) => {
   const k = KEYMAP[e.key];
   if (k) { input.keys.add(k); if (state === 'play') e.preventDefault(); }
   if (e.code === 'Space' && state === 'play') { e.preventDefault(); if (!e.repeat) bark(); }
   if ((e.key === 'v' || e.key === 'V') && state === 'play' && !e.repeat) nextView();
+  if ((e.key === 'e' || e.key === 'E' || e.key === 'Enter') && state === 'play' && !e.repeat) { e.preventDefault(); dash(); }
 });
 addEventListener('keyup', (e) => { const k = KEYMAP[e.key]; if (k) input.keys.delete(k); });
 addEventListener('blur', () => { input.keys.clear(); releaseJoy(); });
@@ -2052,22 +2208,28 @@ function edgeMarkers() {
 /* ------------------------------------------------------------ loop */
 populate();
 let last = performance.now(), slow = 0, frames = 0;
+let loopErr = 0;
 function frame(t) {
-  const dt = Math.min(0.05, (t - last) / 1000);
+  requestAnimationFrame(frame); // asked for first, so one bad frame can never stop the game
+  const dt = Math.min(0.05, Math.max(0, (t - last) / 1000));
   last = t;
-  update(dt);
-  writeBuffers();
-  composer.render();
-  hud();
-  edgeMarkers();
+  try { update(dt); } catch (err) { oops(err); }
+  try { writeBuffers(); composer.render(); hud(); edgeMarkers(); } catch (err) { oops(err); }
   frames++;
   slow += dt > 1 / 32 ? 1 : 0;
   if (frames >= 90) {
     if (slow > 60 && PR > 1.01) { PR = Math.max(1, PR - 0.25); renderer.setPixelRatio(PR); resize(); } // only on a really struggling phone, and never below 1x
     frames = 0; slow = 0;
   }
-  requestAnimationFrame(frame);
 }
+function oops(err) {
+  if (loopErr++ < 3) { console.error(err); store('sheep-fence-lasterr', String((err && err.stack) || err).slice(0, 600)); }
+}
+// phones can drop the GPU context (low memory, long in the background): reload instead of sitting frozen
+let ctxLost = false;
+renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ctxLost = true; }, false);
+renderer.domElement.addEventListener('webglcontextrestored', () => location.reload(), false);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ctxLost) setTimeout(() => { if (ctxLost) location.reload(); }, 1200); });
 $('loading').hidden = true;
 /* ------------------------------------------------------------ dog picker: real 3D portraits of each breed */
 function dogPortraits() {
@@ -2127,5 +2289,5 @@ function dogPortraits() {
 $('start').hidden = false;
 requestAnimationFrame(frame);
 window.__dbg = (d) => { dbgDist = d; };
-window.__game = { setCam(pos, look, fov) { camOverride = pos ? { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look), fov } : null; if (fov) { camFov = fov; camera.fov = fov; camera.updateProjectionMatrix(); } }, get breed() { return breed.id; }, setBreed: (id) => setBreed(BREEDS.find((b) => b.id === id)), BREEDS, dog, update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; }, get day() { return day; }, set day(v) { day = v; }, get stats() { return stats; }, get stars() { return stars; }, buildLayout, layoutFor, colliders, edgeMarkers, get musicOn() { return musicOn; }, get musicPlaying() { return !!musicSrc && musicSrc !== 'loading'; }, get sfxLoaded() { return Object.keys(SFX).length; }, reachHome, HOME, get tut() { return tut; }, get goal() { return goal; }, beginDay, endDay, closeLoop, spawnSheep, setView, get view() { return view; },
+window.__game = { dash, PUPS, releaseJoy, J, setCam(pos, look, fov) { camOverride = pos ? { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look), fov } : null; if (fov) { camFov = fov; camera.fov = fov; camera.updateProjectionMatrix(); } }, get breed() { return breed.id; }, setBreed: (id) => setBreed(BREEDS.find((b) => b.id === id)), BREEDS, dog, update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; }, get day() { return day; }, set day(v) { day = v; }, get stats() { return stats; }, get stars() { return stars; }, buildLayout, layoutFor, colliders, edgeMarkers, get musicOn() { return musicOn; }, get musicPlaying() { return !!musicSrc && musicSrc !== 'loading'; }, get sfxLoaded() { return Object.keys(SFX).length; }, reachHome, HOME, get tut() { return tut; }, get goal() { return goal; }, beginDay, endDay, closeLoop, spawnSheep, setView, get view() { return view; },
   get sheep() { return sheep; }, get wolves() { return wolves; }, P, camera, W: () => W, H: () => H };
