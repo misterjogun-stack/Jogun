@@ -808,6 +808,102 @@ const D = {};
 for (const n of ['dog_head', 'dog_tail', 'dog_legFL', 'dog_legFR', 'dog_legBL', 'dog_legBR']) D[n] = dog.getObjectByName(n);
 const P = { x: 0, z: 2, vx: 0, vz: 0, ang: Math.PI, step: 0, bark: 0, cd: 0, ax: 0, az: 0 };
 
+/* ------------------------------------------------------------ dog breeds */
+// every breed reuses the collie's model: its black/white fur is repainted, and some get a new build
+const BREEDS = [
+  { id: 'collie', name: '보더 콜리', dark: '#2a2629', light: '#fbf6ee', band: '#e8463c', bark: 1, s: 1, leg: 1, fur: 0.024 },
+  { id: 'golden', name: '골든 리트리버', dark: '#c4873c', light: '#e6c07c', band: '#2f7fd6', bark: 0.9, s: 1.1, leg: 1, fur: 0.03 },
+  { id: 'shiba', name: '시바견', dark: '#c96a28', light: '#f3e1c3', band: '#2f9e57', bark: 1.1, s: 0.94, leg: 0.95, fur: 0.018 },
+  { id: 'husky', name: '허스키', dark: '#4f5866', light: '#f4f3f0', band: '#7a4cc2', bark: 0.85, s: 1.08, leg: 1.04, eye: '#3d9cff', fur: 0.028 },
+  { id: 'corgi', name: '웰시 코기', dark: '#d4843a', light: '#fbf6ee', band: '#f2b632', bark: 1.2, s: 1, leg: 0.58, fur: 0.02 },
+  { id: 'dalmatian', name: '달마시안', dark: '#f6f3ec', light: '#f6f3ec', spot: '#1c1a1c', band: '#e8463c', bark: 0.95, s: 1.04, leg: 1.12, fur: 0.009 },
+  { id: 'lab', name: '초코 래브라도', dark: '#5a3620', light: '#6e4529', band: '#f2efe6', bark: 0.82, s: 1.12, leg: 1, fur: 0.011 },
+];
+let breed = BREEDS[0];
+try { breed = BREEDS.find((b) => b.id === localStorage.getItem('sheep-fence-dog')) || BREEDS[0]; } catch (e) { /* storage unavailable */ }
+// fur: the body is drawn again in thin shells pushed out along the normals; noise decides where a hair
+// still exists at each height, so tufts thin out toward their tips and the silhouette goes soft
+const FUR_N = 10;
+const FUR_LEN = { value: 0.04 };
+const FUR_GLSL = /* glsl */`
+float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
+float vn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
+const FUR_MATS = new Map();
+function furMat(k) { // k scales the length: short on the face so eyes and nose stay clear
+  if (FUR_MATS.has(k)) return FUR_MATS.get(k);
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uFurLen = FUR_LEN;
+    sh.uniforms.uTime = U.uTime;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uFurLen; uniform float uTime; varying float vLayer; varying vec3 vFP;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vLayer=float(gl_InstanceID+1)/${FUR_N}.;
+        vFP=position;
+        float fl=uFurLen*${k.toFixed(2)};
+        transformed+=normalize(objectNormal)*vLayer*fl;
+        transformed.y-=vLayer*vLayer*fl*.45;
+        transformed.x+=sin(uTime*2.3+position.y*30.)*vLayer*vLayer*fl*.12;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vLayer; varying vec3 vFP;\n' + FUR_GLSL)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float st=vn3(vFP*95.)*.55+vn3(vFP*34.)*.45;
+        if(st<.28+vLayer*.6)discard;
+        diffuseColor.rgb*=mix(.7,1.1,vLayer);`);
+  };
+  m.customProgramCacheKey = () => 'fur' + k;
+  FUR_MATS.set(k, m);
+  return m;
+}
+const BAND_MAT = inject(new THREE.MeshStandardMaterial({ color: breed.band, roughness: 0.75 }));
+const EYE_MAT = inject(new THREE.MeshStandardMaterial({ color: '#18141a', roughness: 0.25 }));
+const spotAt = (x, y, z) => { // round-ish dalmatian spots from a few overlapping waves
+  const v = Math.sin(x * 41 + Math.sin(z * 23)) * Math.sin(z * 37 + Math.sin(y * 29)) * Math.sin(y * 33 + x * 11);
+  return v > 0.32;
+};
+function paintDog(root, b, band = BAND_MAT, eye = EYE_MAT) {
+  const dark = new THREE.Color(b.dark), light = new THREE.Color(b.light), spot = b.spot ? new THREE.Color(b.spot) : null;
+  root.traverse((m) => {
+    if (!m.isMesh) return;
+    const nm = m.userData.matName || (m.userData.matName = m.material.name);
+    if (nm === 'bandana') { m.material = band; return; }
+    if (nm === 'eye') { m.material = eye; return; }
+    if (nm !== 'dogfur') return;
+    if (!m.userData.orig) { m.geometry = m.geometry.clone(); m.userData.orig = m.geometry.attributes.color.array.slice(); }
+    const o = m.userData.orig, col = m.geometry.attributes.color, pos = m.geometry.attributes.position, n = col.itemSize;
+    for (let i = 0; i < col.count; i++) {
+      const isLight = o[i * n] + o[i * n + 1] + o[i * n + 2] > 1.5;
+      let c = isLight ? light : dark;
+      if (spot && spotAt(pos.getX(i) + m.parent.position.x, pos.getY(i) + m.parent.position.y, pos.getZ(i) + m.parent.position.z)) c = spot;
+      col.setXYZ(i, c.r, c.g, c.b);
+    }
+    col.needsUpdate = true;
+    if (!m.userData.shell) {
+      let part = m; while (part.parent && !/^dog_/.test(part.name)) part = part.parent;
+      const sh = new THREE.InstancedMesh(m.geometry, furMat(part.name === 'dog_head' ? 0.35 : part.name === 'dog_tail' ? 1.5 : 1), FUR_N);
+      sh.frustumCulled = false; sh.castShadow = false; sh.receiveShadow = true;
+      m.userData.shell = sh;
+      m.add(sh);
+    } else m.userData.shell.geometry = m.geometry;
+  });
+  for (const k of ['dog_legFL', 'dog_legFR', 'dog_legBL', 'dog_legBR']) root.getObjectByName(k).scale.y = b.leg;
+}
+let dogS = DOG_S * breed.s, dogLift = 0;
+function setBreed(b) {
+  breed = b;
+  BAND_MAT.color.set(b.band);
+  EYE_MAT.color.set(b.eye || '#18141a');
+  paintDog(dog, b);
+  FUR_LEN.value = b.fur;
+  dogS = DOG_S * b.s;
+  dogLift = (b.leg - 1) * 0.255; // shorter legs bring the body down, longer ones lift it
+  try { localStorage.setItem('sheep-fence-dog', b.id); } catch (e) { /* storage unavailable */ }
+}
+setBreed(breed);
+
+
 /* ------------------------------------------------------------ particles (soft discs + hearts) */
 function billboards(max) {
   const g = new THREE.InstancedBufferGeometry();
@@ -895,10 +991,10 @@ composer.addPass(bloom);
 composer.addPass(new OutputPass());
 composer.addPass(new ShaderPass(GradeShader));
 
-let W = 1, H = 1, camDist = 24, distWide = 24, distNear = 18, dbgDist = 0;
-const VIEWS = ['wide', 'near', 'chase'], VIEW_LABEL = { wide: '멀리', near: '가까이', chase: '뒤에서' };
-let view = 'wide', camYaw = 0, camFov = 30;
-try { const v = localStorage.getItem('sheep-fence-view'); if (VIEWS.includes(v)) view = v; } catch (e) { /* storage unavailable */ }
+let W = 1, H = 1, camDist = 24, distWide = 24, distNear = 18, distTop = 40, dbgDist = 0;
+const VIEWS = ['top', 'wide', 'near', 'chase'], VIEW_LABEL = { top: '위에서', wide: '멀리', near: '가까이', chase: '뒤에서' };
+let view = 'top', camYaw = 0, camFov = 30, camOverride = null;
+try { const v = localStorage.getItem('sheep-fence-view2'); if (VIEWS.includes(v)) view = v; } catch (e) { /* storage unavailable */ }
 const look = new THREE.Vector3();
 function resize() {
   const r = stage.getBoundingClientRect();
@@ -914,6 +1010,7 @@ function resize() {
   const tan30 = Math.tan(THREE.MathUtils.degToRad(15));
   distWide = Math.max(12 / (2 * tan30), 9.2 / (2 * tan30 * camera.aspect));
   distNear = Math.max(8.6 / (2 * tan30), 6.6 / (2 * tan30 * camera.aspect));
+  distTop = Math.max(17 / (2 * tan30), 15 / (2 * tan30 * camera.aspect)); // top view: about half the field across
   camDist = distWide;
 }
 new ResizeObserver(resize).observe(stage);
@@ -1071,7 +1168,7 @@ function sfx(name, { vol = 1, rate = 1, pan = 0, delay = 0 } = {}) {
 const pick = (...a) => a[(Math.random() * a.length) | 0];
 // left/right on screen for a point in the world
 const panAt = (x, z) => Math.max(-0.85, Math.min(0.85, ((x - P.x) * Math.cos(camYaw) - (z - P.z) * Math.sin(camYaw)) / 8));
-const barkSnd = () => sfx(pick('bark1', 'bark2', 'bark3'), { vol: 0.9, rate: rnd(0.97, 1.05) });
+const barkSnd = () => sfx(pick('bark1', 'bark2', 'bark3'), { vol: 0.9, rate: rnd(0.97, 1.05) * breed.bark });
 function baa(pan = 0, hi = 1, delay = 0, vol = 0.5) {
   if (!AC || AC.currentTime + delay - lastBaa < 0.18) return; // keep the flock from drowning everything
   lastBaa = AC.currentTime + delay;
@@ -1237,10 +1334,10 @@ function updDog(dt) {
   P.cd = Math.max(0, P.cd - dt);
   // pose
   const run = Math.min(1, s / 4), g = P.step, b = P.bark;
-  dog.position.set(P.x, Math.abs(Math.sin(g)) * 0.09 * run, P.z);
+  dog.position.set(P.x, Math.abs(Math.sin(g)) * 0.09 * run + dogLift * dogS, P.z);
   dog.rotation.y = P.ang;
   dog.rotation.x = Math.sin(g * 2) * 0.04 * run;
-  dog.scale.set(DOG_S * (1 + b * 0.06), DOG_S * (1 - b * 0.08), DOG_S * (1 + b * 0.04));
+  dog.scale.set(dogS * (1 + b * 0.06), dogS * (1 - b * 0.08), dogS * (1 + b * 0.04));
   D.dog_legFL.rotation.x = Math.sin(g) * 0.95 * run;
   D.dog_legFR.rotation.x = Math.sin(g + 0.5) * 0.95 * run;
   D.dog_legBL.rotation.x = Math.sin(g + Math.PI) * 0.95 * run;
@@ -1541,7 +1638,10 @@ function update(dt) {
 
   // camera
   const tx = P.x + P.vx * 0.22, tz = P.z + P.vz * 0.22;
-  if (state === 'title') {
+  if (camOverride) {
+    camera.position.copy(camOverride.pos);
+    camera.lookAt(camOverride.look);
+  } else if (state === 'title') {
     const a = now * 0.05;
     camera.position.set(Math.sin(a) * camDist * 0.62, camDist * 0.78, Math.cos(a) * camDist * 0.62);
     camera.lookAt(0, 0, 0);
@@ -1559,7 +1659,7 @@ function update(dt) {
       cx = P.x - fx * back; cz = P.z - fz * back; cy = 2.8 - (5.4 - back) * 0.12;
       lx = P.x + fx * 2.4; ly = 0.6; lz = P.z + fz * 2.4;
     } else {
-      const el = THREE.MathUtils.degToRad(55), d = dbgDist || (view === 'near' ? distNear : distWide), h = Math.cos(el) * d;
+      const el = THREE.MathUtils.degToRad(view === 'top' ? 74 : 55), d = dbgDist || (view === 'near' ? distNear : view === 'top' ? distTop : distWide), h = Math.cos(el) * d;
       cx = tx - fx * h; cz = tz - fz * h; cy = Math.sin(el) * d;
       lx = tx; ly = 0; lz = tz;
     }
@@ -1571,7 +1671,7 @@ function update(dt) {
     camera.lookAt(look);
   }
   const chaseK = state === 'play' && view === 'chase' ? 1 : 0;
-  const fovT = chaseK ? 52 : 30;
+  const fovT = camOverride?.fov || (chaseK ? 52 : 30);
   if (Math.abs(camFov - fovT) > 0.01) { camFov += (fovT - camFov) * Math.min(1, dt * 3.2); camera.fov = camFov; camera.updateProjectionMatrix(); }
   const fogD = chaseK ? FOG_CHASE : FOG_WIDE;
   scene.fog.density += (fogD - scene.fog.density) * Math.min(1, dt * 3);
@@ -1583,6 +1683,8 @@ function update(dt) {
   const cxz = state === 'title' ? [0, 0] : [P.x - Math.sin(camYaw) * lead, P.z - Math.cos(camYaw) * lead];
   sun.position.set(cxz[0] + SUN_DIR.x * 30, SUN_DIR.y * 30, cxz[1] + SUN_DIR.z * 30);
   sun.target.position.set(cxz[0], 0, cxz[1]);
+  const shR = state === 'play' && view === 'top' ? 21 : 15, sc = sun.shadow.camera;
+  if (sc.right !== shR) { sc.left = sc.bottom = -shR; sc.right = sc.top = shR; sc.updateProjectionMatrix(); }
   carpet.material.uniforms.uCenter.value.set(cxz[0], 0, cxz[1]);
   carpet.material.uniforms.uPlayer.value.set(P.x, 0, P.z);
 }
@@ -1840,7 +1942,7 @@ const viewBtn = $('view');
 function setView(v) {
   view = v;
   $('viewLbl').textContent = VIEW_LABEL[v];
-  try { localStorage.setItem('sheep-fence-view', v); } catch (e) { /* storage unavailable */ }
+  try { localStorage.setItem('sheep-fence-view2', v); } catch (e) { /* storage unavailable */ }
 }
 function nextView() { setView(VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length]); }
 setView(view);
@@ -1956,8 +2058,61 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 $('loading').hidden = true;
+/* ------------------------------------------------------------ dog picker: real 3D portraits of each breed */
+function dogPortraits() {
+  const ps = new THREE.Scene();
+  ps.background = new THREE.Color('#e9f3f6');
+  ps.environment = scene.environment; ps.environmentIntensity = 0.8;
+  ps.add(new THREE.HemisphereLight('#e8f4ff', '#7a8a5a', 0.7));
+  const key = new THREE.DirectionalLight('#fff1dc', 3.2); key.position.set(1.4, 2.2, 2.4); ps.add(key);
+  const pd = gltf.scene.getObjectByName('Dog').clone(true);
+  pd.position.set(0, 0, 0); pd.rotation.set(0, 0, 0); pd.scale.setScalar(1);
+  pd.traverse((c) => { if (c.isMesh) c.material = toon(c.material, 0); });
+  pd.getObjectByName('dog_head').rotation.set(0.12, -0.35, 0);
+  ps.add(pd);
+  const cam = new THREE.PerspectiveCamera(26, 1, 0.05, 20);
+  cam.position.set(0.95, 0.8, 1.75); cam.lookAt(0, 0.4, 0.04);
+  const S = 128, cv = renderer.domElement, out = [];
+  const tmp = document.createElement('canvas'); tmp.width = tmp.height = S;
+  const ctx = tmp.getContext('2d');
+  const band = new THREE.MeshStandardMaterial({ roughness: 0.75 }), eye = new THREE.MeshStandardMaterial({ roughness: 0.25 });
+  renderer.setScissorTest(true);
+  renderer.setViewport(0, 0, S / PR, S / PR); renderer.setScissor(0, 0, S / PR, S / PR);
+  for (const b of BREEDS) {
+    band.color.set(b.band); eye.color.set(b.eye || '#18141a');
+    paintDog(pd, b, band, eye);
+    FUR_LEN.value = b.fur;
+    pd.position.y = (b.leg - 1) * 0.255;
+    renderer.render(ps, cam);
+    ctx.clearRect(0, 0, S, S);
+    ctx.drawImage(cv, 0, cv.height - S, S, S, 0, 0, S, S);
+    out.push(tmp.toDataURL('image/png'));
+  }
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, W, H);
+  FUR_LEN.value = breed.fur;
+  return out;
+}
+{
+  const row = $('dogRow');
+  let pics = [];
+  try { pics = dogPortraits(); } catch (e) { pics = []; }
+  BREEDS.forEach((b, i) => {
+    const el = document.createElement('button');
+    el.className = 'dogb' + (b === breed ? ' on' : '');
+    el.setAttribute('aria-pressed', b === breed);
+    el.innerHTML = (pics[i] ? `<img src="${pics[i]}" alt="">` : '') + `<span>${b.name}</span>`;
+    el.onclick = () => {
+      setBreed(b);
+      for (const c of row.children) { const on = c === el; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); }
+      initAudio(); P.bark = 1; barkSnd();
+    };
+    row.appendChild(el);
+  });
+  row.querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+}
 $('start').hidden = false;
 requestAnimationFrame(frame);
 window.__dbg = (d) => { dbgDist = d; };
-window.__game = { update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; }, get day() { return day; }, set day(v) { day = v; }, get stats() { return stats; }, get stars() { return stars; }, buildLayout, layoutFor, colliders, edgeMarkers, get musicOn() { return musicOn; }, get musicPlaying() { return !!musicSrc && musicSrc !== 'loading'; }, get sfxLoaded() { return Object.keys(SFX).length; }, reachHome, HOME, get tut() { return tut; }, get goal() { return goal; }, beginDay, endDay, closeLoop, spawnSheep, setView, get view() { return view; },
+window.__game = { setCam(pos, look, fov) { camOverride = pos ? { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look), fov } : null; if (fov) { camFov = fov; camera.fov = fov; camera.updateProjectionMatrix(); } }, get breed() { return breed.id; }, setBreed: (id) => setBreed(BREEDS.find((b) => b.id === id)), BREEDS, dog, update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; }, get day() { return day; }, set day(v) { day = v; }, get stats() { return stats; }, get stars() { return stars; }, buildLayout, layoutFor, colliders, edgeMarkers, get musicOn() { return musicOn; }, get musicPlaying() { return !!musicSrc && musicSrc !== 'loading'; }, get sfxLoaded() { return Object.keys(SFX).length; }, reachHome, HOME, get tut() { return tut; }, get goal() { return goal; }, beginDay, endDay, closeLoop, spawnSheep, setView, get view() { return view; },
   get sheep() { return sheep; }, get wolves() { return wolves; }, P, camera, W: () => W, H: () => H };
