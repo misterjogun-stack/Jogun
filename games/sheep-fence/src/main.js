@@ -1416,8 +1416,10 @@ function decodeSfx() {
     SFX_RAW[n].then((ab) => ab && AC.decodeAudioData(ab.slice(0))).then((buf) => { if (buf) SFX[n] = buf; }).catch(() => { /* skip a bad file */ });
   }
 }
+let sfxOn = true, vibOn = true;
+try { sfxOn = localStorage.getItem('sheep-fence-sfx') !== '0'; vibOn = localStorage.getItem('sheep-fence-vib') !== '0'; } catch (e) { /* storage unavailable */ }
 function sfx(name, { vol = 1, rate = 1, pan = 0, delay = 0 } = {}) {
-  if (!AC || !SFX[name]) return;
+  if (!AC || !SFX[name] || !sfxOn) return;
   const src = AC.createBufferSource(), g = AC.createGain(), p = AC.createStereoPanner();
   src.buffer = SFX[name]; src.playbackRate.value = rate; g.gain.value = vol; p.pan.value = Math.max(-1, Math.min(1, pan));
   src.connect(g).connect(p).connect(master);
@@ -2240,7 +2242,7 @@ const ring = $('ring'), barkBtn = $('bark'), dashBtn = $('dash'), joy = $('joy')
 let day = 1, goal = goalFor(1), wolfCd = 0, goldAt = [], bestDay = 0, nextAction = null;
 let stats = { rescued: 0, expelled: 0, lost: 0, home: 0 };
 let tut = 0, tutT = 0, tutMoved = 0, tutDone = false, wolfTip = false;
-let stars = {};
+let stars = {}, dayScore0 = 0;
 // progress survives closing the app: the next day to play and the score carried into it
 let save = null;
 try { save = JSON.parse(localStorage.getItem('sheep-fence-save') || 'null'); } catch (e) { save = null; }
@@ -2262,7 +2264,7 @@ const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sto
 try { tutDone = localStorage.getItem('sheep-fence-tut') === '1'; wolfTip = localStorage.getItem('sheep-fence-wolftip') === '1'; bestDay = +localStorage.getItem('sheep-fence-day') || 0; } catch (e) { /* storage unavailable */ }
 const homeCount = () => sheep.filter((s) => s.kind !== 'gold' && s.home).length;
 const flockTotal = () => sheep.filter((s) => s.kind !== 'gold' && !s.lost).length;
-const buzz = (p) => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* not supported */ } };
+const buzz = (p) => { try { if (vibOn && navigator.vibrate) navigator.vibrate(p); } catch (e) { /* not supported */ } };
 const TUT_TEXT = {
   1: '조이스틱을 밀어서 개를 움직여 보세요',
   2: '양 뒤쪽으로 돌아가서 화살표가 있는 집 쪽으로 몰아 보세요. 조이스틱을 살짝 밀면 살금살금 걸어서 양이 무리째 움직여요',
@@ -2392,6 +2394,7 @@ function beginDay(fresh, startDay = 1) {
   joy.hidden = false; barkBtn.hidden = false;
   tutMoved = 0;
   setTut(!tutDone && day === 1 ? 1 : 0);
+  dayScore0 = score;
   if (!fresh || !save || day > save.day) writeSave(day, score);
   setTimeout(() => { if (state === 'play') popup(P.x, 2.2, P.z, `${day}일차 · ${layoutFor(day).name}`, 'day'); }, 300);
   if (weather !== 'sun') setTimeout(() => { if (state === 'play') popup(P.x, 2.2, P.z, `오늘은 ${WX.name}${weather === 'rain' ? ' · 양이 느려요' : weather === 'snow' ? ' · 미끄러워요' : weather === 'night' ? ' · 늑대 조심' : ''}`, 'day'); }, 2700);
@@ -2454,12 +2457,15 @@ function endDay(reason) {
 $('go').addEventListener('click', () => beginDay(true));
 $('cont').addEventListener('click', () => { if (!save) return; day = save.day; score = save.score; beginDay(false); });
 $('again').addEventListener('click', () => { if (nextAction) nextAction(); });
-$('toTitle').addEventListener('click', () => { // back to the start card to pick a dog or something to wear
-  state = 'title'; resetPupJob(); clearItems();
+$('toTitle').addEventListener('click', goTitle);
+function goTitle() { // back to the start card to pick a dog or something to wear
+  if (tut) setTut(0);
+  state = 'title'; resetPupJob(); clearItems(); trail = []; releaseJoy();
+  joy.hidden = true; barkBtn.hidden = true; dashBtn.hidden = true; $('pauseOv').hidden = true;
   $('over').hidden = true; $('hud').hidden = true; $('start').hidden = false;
   Object.assign(P, { x: 0, z: 2, vx: 0, vz: 0, ang: Math.PI });
-  placePups(); buildAccRow(); showContinue();
-});
+  placePups(); buildAccRow(); showContinue(); showBestLine();
+}
 
 /* ------------------------------------------------------------ joystick + bark input */
 const JR = 52;
@@ -2520,6 +2526,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space' && state === 'play') { e.preventDefault(); if (!e.repeat) bark(); }
   if ((e.key === 'v' || e.key === 'V') && state === 'play' && !e.repeat) nextView();
   if ((e.key === 'e' || e.key === 'E' || e.key === 'Enter') && state === 'play' && !e.repeat) { e.preventDefault(); dash(); }
+  if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && !e.repeat) { if (state === 'play') pauseGame(); else if (state === 'pause') resumeGame(); }
 });
 addEventListener('keyup', (e) => { const k = KEYMAP[e.key]; if (k) input.keys.delete(k); });
 addEventListener('blur', () => { input.keys.clear(); releaseJoy(); });
@@ -2619,6 +2626,49 @@ function edgeMarkers() {
   for (let i = n; i < EDGE_N; i++) edgeEls[i].hidden = true;
 }
 
+
+/* ------------------------------------------------------------ pause: stop the day and change options */
+const pauseBtn = $('pause');
+function seg(el, opts, get, set) {
+  el.textContent = '';
+  for (const [v, label] of opts) {
+    const b = document.createElement('button');
+    b.textContent = label; b.className = get() === v ? 'on' : '';
+    b.addEventListener('click', () => { set(v); for (const c of el.children) c.className = c === b ? 'on' : ''; });
+    el.appendChild(b);
+  }
+}
+function fillPause() {
+  $('pauseInfo').textContent = `${day}일차 · 남은 시간 ${Math.ceil(timeLeft)}초 · ${score}점`;
+  seg($('optView'), VIEWS.map((v) => [v, VIEW_LABEL[v]]), () => view, (v) => setView(v));
+  seg($('optMusic'), [[true, '켜기'], [false, '끄기']], () => musicOn, (v) => { if (musicOn !== v) musicBtn.click(); });
+  seg($('optSfx'), [[true, '켜기'], [false, '끄기']], () => sfxOn, (v) => { sfxOn = v; store('sheep-fence-sfx', v ? '1' : '0'); if (v) sfx('gate', { vol: 0.4 }); });
+  seg($('optVib'), [[true, '켜기'], [false, '끄기']], () => vibOn, (v) => { vibOn = v; store('sheep-fence-vib', v ? '1' : '0'); buzz(40); });
+  seg($('optQ'), [['auto', '자동'], ['sharp', '선명하게'], ['smooth', '부드럽게']], () => qMode, (v) => {
+    qMode = v; store('sheep-fence-qmode', v);
+    setQuality(v === 'sharp' ? 0 : v === 'smooth' ? 3 : Math.min(qLevel, 2));
+    qGrace = 1.5;
+  });
+}
+function pauseGame() {
+  if (state !== 'play') return;
+  state = 'pause'; releaseJoy(); input.keys.clear();
+  fillPause();
+  $('pauseOv').hidden = false;
+  setTimeout(() => $('resume').focus(), 40);
+}
+function resumeGame() {
+  if (state !== 'pause') return;
+  $('pauseOv').hidden = true;
+  state = 'play'; qGrace = 1;
+}
+pauseBtn.addEventListener('click', () => { pauseGame(); pauseBtn.blur(); });
+$('resume').addEventListener('click', resumeGame);
+$('restartDay').addEventListener('click', () => { $('pauseOv').hidden = true; state = 'play'; score = dayScore0; beginDay(false); });
+$('quitTitle').addEventListener('click', goTitle);
+// a call or switching apps mid-day: hold the day instead of letting the sheep run off
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+
 /* ------------------------------------------------------------ loop */
 populate();
 let last = performance.now(), slow = 0, frames = 0, fast = 0, qGrace = 2, qWait = 0;
@@ -2631,7 +2681,8 @@ const Q_STEPS = [
   { pr: Math.min(PR_MAX, 1.5), bloom: 0, fur: 5, grass: 0.65, sh: 1024 },
   { pr: Math.min(PR_MAX, 1.25), bloom: 0, fur: 4, grass: 0.5, sh: 1024 },
 ];
-let qLevel = 0;
+let qLevel = 0, qMode = 'auto';
+try { qMode = localStorage.getItem('sheep-fence-qmode') || 'auto'; } catch (e) { /* storage unavailable */ }
 function setQuality(l) {
   qLevel = Math.max(0, Math.min(Q_STEPS.length - 1, l));
   const q = Q_STEPS[qLevel];
@@ -2642,13 +2693,13 @@ function setQuality(l) {
   if (Math.abs(PR - q.pr) > 0.01) { PR = q.pr; renderer.setPixelRatio(PR); resize(); }
   store('sheep-fence-q', qLevel);
 }
-{ let q = 0; try { q = +(localStorage.getItem('sheep-fence-q') || 0); } catch (e) { /* storage unavailable */ } if (q > 0) setQuality(Math.min(q, 2)); } // start near where this phone settled last time, never blurrier
+{ let q = 0; try { q = +(localStorage.getItem('sheep-fence-q') || 0); } catch (e) { /* storage unavailable */ } if (qMode === 'sharp') setQuality(0); else if (qMode === 'smooth') setQuality(3); else if (q > 0) setQuality(Math.min(q, 2)); } // start near where this phone settled last time, never blurrier
 let loopErr = 0;
 function frame(t) {
   requestAnimationFrame(frame); // asked for first, so one bad frame can never stop the game
   const dt = Math.min(0.05, Math.max(0, (t - last) / 1000));
   last = t;
-  try { update(dt); } catch (err) { oops(err); }
+  if (state !== 'pause') { try { update(dt); } catch (err) { oops(err); } }
   try { writeBuffers(); composer.render(); hud(); edgeMarkers(); } catch (err) { oops(err); }
   if (qGrace > 0 || document.hidden) { qGrace -= dt; return; }
   frames++;
@@ -2656,7 +2707,8 @@ function frame(t) {
   fast += dt < 1 / 50 ? 1 : 0;
   qWait -= dt;
   if (frames >= 90) {
-    if (slow > 55 && qLevel < Q_STEPS.length - 1) { setQuality(qLevel + 1); qWait = 6; qGrace = 1; }
+    if (qMode !== 'auto') { /* the player picked a fixed quality */ }
+    else if (slow > 55 && qLevel < Q_STEPS.length - 1) { setQuality(qLevel + 1); qWait = 6; qGrace = 1; }
     else if (fast > 84 && qLevel > 0 && qWait <= 0) { setQuality(qLevel - 1); qWait = 10; qGrace = 1; }
     frames = 0; slow = 0; fast = 0;
   }
@@ -2812,7 +2864,7 @@ async function makeShareCard(info) {
   if (info.stars > 0) { x.font = F(96); x.textAlign = 'center'; for (let i = 0; i < 3; i++) { x.lineWidth = 14; x.strokeStyle = '#2f4a1f'; x.strokeText('★', CW / 2 + (i - 1) * 110, 1120); x.fillStyle = i < info.stars ? '#ffd23f' : '#e3dcc0'; x.fillText('★', CW / 2 + (i - 1) * 110, 1120); } }
   const lc = snowK ? '#2f4a1f' : '#fffbea', ls = snowK ? 0 : 10;
   txt(info.line, CW / 2, info.stars > 0 ? 1190 : 1120, 40, lc, ls, 'rgba(30,60,20,.75)');
-  txt('만든사람 JOGUN · sheep-fence.vercel.app', CW / 2, CH - 52, 34, lc, snowK ? 0 : 8, 'rgba(30,60,20,.7)');
+  x.globalAlpha = 0.8; txt('sheep-fence.vercel.app', CW / 2, CH - 52, 30, lc, snowK ? 0 : 7, 'rgba(30,60,20,.6)'); x.globalAlpha = 1;
   const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
   if (job !== shareJob || !blob) return;
   if (shareUrl) URL.revokeObjectURL(shareUrl);
@@ -2836,5 +2888,5 @@ $('shareClose').addEventListener('click', () => { $('shareOv').hidden = true; })
 $('start').hidden = false;
 requestAnimationFrame(frame);
 window.__dbg = (d) => { dbgDist = d; };
-window.__game = { setQuality, get qLevel() { return qLevel; }, dash, PUPS, releaseJoy, J, pupJob, setAcc, get weather() { return weather; }, get items() { return items; }, get boost() { return boost; }, get lure() { return lure; }, get scarecrows() { return scarecrows; }, spawnItemKind(k) { const o = Math.random; Math.random = () => 0; try { spawnItem(); } finally { Math.random = o; } const it = items[items.length - 1]; if (it.kind !== k) { scene.remove(it.obj); items.pop(); const obj = itemMesh(k); obj.position.set(it.x, 0, it.z); if (k === 'scarecrow') obj.scale.setScalar(0.6); items.push({ kind: k, x: it.x, z: it.z, t: 0, obj }); } }, setCam(pos, look, fov) { camOverride = pos ? { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look), fov } : null; if (fov) { camFov = fov; camera.fov = fov; camera.updateProjectionMatrix(); } }, get breed() { return breed.id; }, setBreed: (id) => setBreed(BREEDS.find((b) => b.id === id)), BREEDS, dog, update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; }, get day() { return day; }, set day(v) { day = v; }, get stats() { return stats; }, get stars() { return stars; }, buildLayout, layoutFor, colliders, edgeMarkers, get musicOn() { return musicOn; }, get musicPlaying() { return !!musicSrc && musicSrc !== 'loading'; }, get sfxLoaded() { return Object.keys(SFX).length; }, reachHome, HOME, get tut() { return tut; }, get goal() { return goal; }, beginDay, endDay, closeLoop, spawnSheep, setView, get view() { return view; },
+window.__game = { pauseGame, resumeGame, get timeLeft() { return timeLeft; }, setQuality, get qLevel() { return qLevel; }, dash, PUPS, releaseJoy, J, pupJob, setAcc, get weather() { return weather; }, get items() { return items; }, get boost() { return boost; }, get lure() { return lure; }, get scarecrows() { return scarecrows; }, spawnItemKind(k) { const o = Math.random; Math.random = () => 0; try { spawnItem(); } finally { Math.random = o; } const it = items[items.length - 1]; if (it.kind !== k) { scene.remove(it.obj); items.pop(); const obj = itemMesh(k); obj.position.set(it.x, 0, it.z); if (k === 'scarecrow') obj.scale.setScalar(0.6); items.push({ kind: k, x: it.x, z: it.z, t: 0, obj }); } }, setCam(pos, look, fov) { camOverride = pos ? { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look), fov } : null; if (fov) { camFov = fov; camera.fov = fov; camera.updateProjectionMatrix(); } }, get breed() { return breed.id; }, setBreed: (id) => setBreed(BREEDS.find((b) => b.id === id)), BREEDS, dog, update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; }, get day() { return day; }, set day(v) { day = v; }, get stats() { return stats; }, get stars() { return stars; }, buildLayout, layoutFor, colliders, edgeMarkers, get musicOn() { return musicOn; }, get musicPlaying() { return !!musicSrc && musicSrc !== 'loading'; }, get sfxLoaded() { return Object.keys(SFX).length; }, reachHome, HOME, get tut() { return tut; }, get goal() { return goal; }, beginDay, endDay, closeLoop, spawnSheep, setView, get view() { return view; },
   get sheep() { return sheep; }, get wolves() { return wolves; }, P, camera, W: () => W, H: () => H };
