@@ -66,7 +66,7 @@ sun.shadow.normalBias = 0.025;
 scene.add(sun, sun.target);
 
 /* ------------------------------------------------------------ shaders shared */
-const U = { uTime: { value: 0 }, uNight: { value: 0 }, uRain: { value: 0 } };
+const U = { uTime: { value: 0 }, uNight: { value: 0 }, uRain: { value: 0 }, uSnow: { value: 0 } };
 const NOISE_GLSL = /* glsl */`
 uniform float uTime;
 float hash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -122,11 +122,12 @@ const DET = [
    diffuseColor.rgb*=mix(.84,1.05,cl);
    if(uSpot>.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.011,.012),spots(vOP));`,
 ];
-function inject(mat, { sway = 0, ground = false, detail = 0 } = {}) {
+function inject(mat, { sway = 0, ground = false, detail = 0, snow = true } = {}) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = U.uTime;
     sh.uniforms.uSway = { value: sway };
     sh.uniforms.uSpot = DOG_SPOT;
+    sh.uniforms.uSnow = U.uSnow;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uSway; varying vec3 vWP; varying vec3 vOP;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -149,6 +150,14 @@ function inject(mat, { sway = 0, ground = false, detail = 0 } = {}) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vOP;\n' + NOISE_GLSL + COAST_GLSL + (detail === 6 ? SPOT_GLSL : ''))
       .replace('#include <opaque_fragment>', 'outgoingLight*=1.-cloud(vWP.xz)*.22;\n#include <opaque_fragment>');
     if (detail) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n' + DET[detail]);
+    // snowy days: a white blanket on everything that faces the sky (not on the animals)
+    if (snow && (ground || [1, 2, 4, 5].includes(detail))) fs = fs.replace('#include <common>', '#include <common>\nuniform float uSnow;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      if(uSnow>0.){
+        float sUp=dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz));
+        float sk=uSnow*smoothstep(${ground ? '.2,.6' : '.3,.75'},sUp)*${ground ? 'smoothstep(.3,.62,fbm(vWP.xz*.45)+.2)' : '(.8+.2*vnoise(vWP.xz*2.3))'};
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.85,.9),sk);
+      }`);
     if (ground) fs = fs.replace('#include <color_fragment>', `#include <color_fragment>
       float n1=fbm(vWP.xz*.11),n2=fbm(vWP.xz*.8+7.);
       diffuseColor.rgb*=mix(.78,1.12,n1)*mix(.92,1.06,n2);
@@ -160,7 +169,7 @@ function inject(mat, { sway = 0, ground = false, detail = 0 } = {}) {
       diffuseColor.rgb=mix(diffuseColor.rgb,sand,smoothstep(${(COAST_R0 - 0.5).toFixed(2)},${(COAST_R0 + 0.5).toFixed(2)},cr));`);
     sh.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => 'g' + sway + (ground ? 'G' : '') + detail + mat.type;
+  mat.customProgramCacheKey = () => 'g' + sway + (ground ? 'G' : '') + (snow ? '' : 'n') + detail + mat.type;
   return mat;
 }
 const OUTLINE = false; // ink outlines belonged to the cartoon look
@@ -532,12 +541,12 @@ function makeCarpet(count) {
   const m = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: { uTime: U.uTime, uCenter: { value: new THREE.Vector3() }, uPlayer: { value: new THREE.Vector3() }, uTile: { value: TILE },
-      uFogC: { value: FOG }, uFogD: FOG_U, uShadowMap: { value: null }, uShadowM: { value: sun.shadow.matrix }, uHasShadow: { value: 0 } },
+      uFogC: { value: FOG }, uFogD: FOG_U, uSnow: U.uSnow, uShadowMap: { value: null }, uShadowM: { value: sun.shadow.matrix }, uHasShadow: { value: 0 } },
     vertexShader: NOISE_GLSL + COAST_GLSL + `
       #include <packing>
       uniform sampler2D uShadowMap; uniform mat4 uShadowM; uniform float uHasShadow;
       attribute vec4 aOff; attribute vec3 aVar;
-      uniform vec3 uCenter; uniform vec3 uPlayer; uniform float uTile; uniform float uFogD;
+      uniform vec3 uCenter; uniform vec3 uPlayer; uniform float uTile; uniform float uFogD; uniform float uSnow;
       varying vec3 vCol; varying float vFog;
       void main(){
         vec2 base=uCenter.xz+mod(aOff.xy-uCenter.xz+uTile*.5,uTile)-uTile*.5;
@@ -545,6 +554,7 @@ function makeCarpet(count) {
         float inYard=step(abs(base.x),${(HOME.hw - 0.05).toFixed(2)})*step(base.y,${(HOME.front - 0.05).toFixed(2)})*step(${(HOME.back + 0.05).toFixed(2)},base.y);
         float h=aOff.w*(0.6+0.8*pat)*(1.-inYard*.8)*smoothstep(${(COAST_R0 + 0.3).toFixed(2)},${(COAST_R0 - 1.4).toFixed(2)},coastR(base));
         float t=position.y;
+        h*=1.-uSnow*.3;
         float c=cos(aOff.z),s=sin(aOff.z);
         vec3 p=vec3(position.x*c,t*h,position.x*s);
         float w=sin(uTime*1.6+base.x*.4+base.y*.3)*.55+sin(uTime*2.7+base.x*1.2-base.y*.7)*.2;
@@ -558,6 +568,7 @@ function makeCarpet(count) {
         tipC=mix(tipC,vec3(.6,.58,.3),step(.9,aVar.z));
         tipC*=mix(.82,1.1,pat);
         vec3 col=mix(vec3(.05,.15,.03),tipC,.3+.7*t);
+        col=mix(col,vec3(.8,.85,.9),uSnow*(.7-.7*t));
         // sun shadow at the blade's root, sampled from the shadow map (4 taps)
         float sh=1.;
         if(uHasShadow>.5){
@@ -584,7 +595,8 @@ function makeCarpet(count) {
   mesh.frustumCulled = false;
   return mesh;
 }
-const carpet = makeCarpet(MOBILE ? 22000 : 44000);
+const CARPET_N = MOBILE ? 22000 : 44000;
+const carpet = makeCarpet(CARPET_N);
 scene.add(carpet);
 
 /* ------------------------------------------------------------ models */
@@ -728,7 +740,7 @@ function scatter() {
 scatter();
 { // straw floor inside the yard, so home reads at a glance
   const g = new THREE.PlaneGeometry(HOME.hw * 2 - 0.2, HOME.front - HOME.back - 0.2).rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(g, inject(new THREE.MeshStandardMaterial({ color: '#d9be7a', roughness: 1 }), { detail: 1 }));
+  const m = new THREE.Mesh(g, inject(new THREE.MeshStandardMaterial({ color: '#d9be7a', roughness: 1 }), { detail: 1, snow: false }));
   m.position.set(0, 0.025, (HOME.front + HOME.back) / 2); m.receiveShadow = true;
   scene.add(m);
 }
@@ -843,6 +855,8 @@ try { breed = BREEDS.find((b) => b.id === localStorage.getItem('sheep-fence-dog'
 // still exists at each height, so tufts thin out toward their tips and the silhouette goes soft
 const FUR_N = 10;
 const FUR_LEN = { value: 0.04 };
+const FUR_CNT = { value: FUR_N }, FUR_SHELLS = new Set();
+function setFurLayers(n) { FUR_CNT.value = n; for (const sh of FUR_SHELLS) sh.count = n; }
 const FUR_GLSL = /* glsl */`
 float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
 float vn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -854,12 +868,13 @@ function furMat(k) { // k scales the length: short on the face so eyes and nose 
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uFurLen = FUR_LEN;
+    sh.uniforms.uFurN = FUR_CNT;
     sh.uniforms.uSpot = DOG_SPOT;
     sh.uniforms.uTime = U.uTime;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uFurLen; uniform float uTime; varying float vLayer; varying vec3 vFP;')
+      .replace('#include <common>', '#include <common>\nuniform float uFurLen; uniform float uFurN; uniform float uTime; varying float vLayer; varying vec3 vFP;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vLayer=float(gl_InstanceID+1)/${FUR_N}.;
+        vLayer=float(gl_InstanceID+1)/uFurN;
         vFP=position;
         float fl=uFurLen*${k.toFixed(2)};
         transformed+=normalize(objectNormal)*vLayer*fl;
@@ -899,6 +914,7 @@ function paintDog(root, b, band = BAND_MAT, eye = EYE_MAT) {
       let part = m; while (part.parent && !/^dog_/.test(part.name)) part = part.parent;
       const sh = new THREE.InstancedMesh(m.geometry, furMat(part.name === 'dog_head' ? 0.35 : part.name === 'dog_tail' ? 1.5 : 1), FUR_N);
       sh.frustumCulled = false; sh.castShadow = false; sh.receiveShadow = true;
+      sh.count = FUR_CNT.value; FUR_SHELLS.add(sh);
       m.userData.shell = sh;
       m.add(sh);
     } else m.userData.shell.geometry = m.geometry;
@@ -1181,7 +1197,7 @@ function puff(x, y, z, vx, vy, vz, life, col, size = 0.2, type = 0, grow = 0, gr
   if (spList.length >= SMAX) spList.shift();
   spList.push({ x, y, z, vx, vy, vz, life, t: 0, col, size, type, grow, grav });
 }
-const C_WOOL = [1, 1, 0.97, 0.95], C_DUST = [0.93, 0.88, 0.74, 0.55], C_HEART = [1, 0.42, 0.62, 1], C_GOLD = [1, 0.85, 0.3, 1], C_LEAF = [0.55, 0.85, 0.3, 1];
+const C_WOOL = [1, 1, 0.97, 0.95], C_DUST = [0.93, 0.88, 0.74, 0.55], C_HEART = [1, 0.42, 0.62, 1], C_GOLD = [1, 0.85, 0.3, 1], C_LEAF = [0.55, 0.85, 0.3, 1], C_SNOW = [0.95, 0.97, 1, 0.7];
 
 /* ------------------------------------------------------------ fence (dynamic instances) */
 const MAXP = 520, MAXR = 1040, MAXD = 70;
@@ -1647,9 +1663,10 @@ const WEATHER = {
   sun: { name: '맑음', fog: '#acd2ec', sky: '#2a78d6', sunC: '#fff2d8', sunI: 3.7, hemi: 1.9, env: 0.6, fogK: 1, exp: 1, rain: 0, night: 0, slow: 1 },
   rain: { name: '비 오는 날', fog: '#8d9fad', sky: '#4f6275', sunC: '#d0dce6', sunI: 1.1, hemi: 1.25, env: 0.38, fogK: 1.7, exp: 0.88, rain: 1, night: 0, slow: 0.82 },
   fog: { name: '안개 낀 날', fog: '#d3dde3', sky: '#a9bfcf', sunC: '#f4f0e6', sunI: 2.2, hemi: 1.9, env: 0.55, fogK: 3, exp: 1, rain: 0.35, night: 0, slow: 1 },
+  snow: { name: '눈 오는 날', fog: '#dce6ee', sky: '#9db2c6', sunC: '#f2f6ff', sunI: 2.0, hemi: 1.7, env: 0.55, fogK: 1.6, exp: 0.94, rain: 0.55, night: 0, slow: 0.88, slip: 0.4, snow: 1 },
   night: { name: '별빛 밤', fog: '#1b2840', sky: '#081226', sunC: '#a9bdff', sunI: 1.25, hemi: 0.75, env: 0.18, fogK: 1.3, exp: 0.95, rain: 0, night: 1, slow: 1 },
 };
-const weatherFor = (d) => (d < 3 ? 'sun' : ['rain', 'sun', 'fog', 'night', 'sun', 'rain', 'night', 'fog', 'sun'][(d - 3) % 9]);
+const weatherFor = (d) => (d < 3 ? 'sun' : ['rain', 'snow', 'fog', 'night', 'sun', 'rain', 'snow', 'night', 'fog', 'sun'][(d - 3) % 10]);
 let weather = 'sun', WX = WEATHER.sun;
 const SUN_C = new THREE.Color(), EVE_C = new THREE.Color('#ffb36b');
 const lantern = new THREE.PointLight('#ffc477', 0, 8, 1.6); // always in the scene so lights never change count (no shader rebuilds)
@@ -1659,6 +1676,14 @@ const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new
 const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: '#e6f0fa', transparent: true, opacity: 0.8, depthWrite: false, fog: false }));
 rain.frustumCulled = false; rain.visible = false; scene.add(rain);
 for (let i = 0; i < RAIN_N; i++) { rainPos[i * 6] = rnd(-16, 16); rainPos[i * 6 + 1] = rnd(0, 16); rainPos[i * 6 + 2] = rnd(-16, 16); }
+// snowflakes: soft dots drifting down and sideways
+const SNOW_N = 1400, snowPos = new Float32Array(SNOW_N * 3), snowPh = new Float32Array(SNOW_N);
+const snowGeo = new THREE.BufferGeometry(); snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3).setUsage(THREE.DynamicDrawUsage));
+const flakeTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); const g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,.85)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })();
+const snowFx = new THREE.Points(snowGeo, new THREE.PointsMaterial({ map: flakeTex, color: '#ffffff', size: 0.16, sizeAttenuation: true, transparent: true, opacity: 0.95, depthWrite: false, fog: false }));
+snowFx.frustumCulled = false; snowFx.visible = false; scene.add(snowFx);
+for (let i = 0; i < SNOW_N; i++) { snowPos[i * 3] = rnd(-16, 16); snowPos[i * 3 + 1] = rnd(0, 14); snowPos[i * 3 + 2] = rnd(-16, 16); snowPh[i] = rnd(0, TAU); }
 // soft fog banks drifting across the field
 const bankTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
@@ -1673,8 +1698,9 @@ function setWeather(id) {
   FOG.set(WX.fog); SKY_TOP.set(WX.sky); scene.fog.color.copy(FOG);
   SUN_C.set(WX.sunC); sun.color.copy(SUN_C); sun.intensity = WX.sunI; hemi.intensity = WX.hemi;
   scene.environmentIntensity = WX.env; renderer.toneMappingExposure = WX.exp;
-  U.uNight.value = WX.night; U.uRain.value = WX.rain;
+  U.uNight.value = WX.night; U.uRain.value = WX.rain; U.uSnow.value = WX.snow || 0;
   rain.visible = id === 'rain';
+  snowFx.visible = id === 'snow';
   for (const b of banks) b.visible = id === 'fog';
   lantern.intensity = id === 'night' ? 9 : 0;
 }
@@ -1695,6 +1721,17 @@ function updWeather(dt, sk) {
       rainPos[o + 1] = y; rainPos[o + 3] = rainPos[o] + 0.04; rainPos[o + 4] = y + 0.8; rainPos[o + 5] = rainPos[o + 2] + 0.02;
     }
     rainGeo.attributes.position.needsUpdate = true;
+  }
+  if (snowFx.visible) {
+    const cx = P.x, cz = P.z;
+    for (let i = 0; i < SNOW_N; i++) {
+      const o = i * 3, ph = snowPh[i] += dt * 1.3;
+      let y = snowPos[o + 1] - dt * (1.1 + (i % 5) * 0.12);
+      snowPos[o] += Math.sin(ph) * dt * 0.5 + dt * 0.25; snowPos[o + 2] += Math.cos(ph * 0.7) * dt * 0.35;
+      if (y < 0 || Math.abs(snowPos[o] - cx) > 17 || Math.abs(snowPos[o + 2] - cz) > 17) { y = y < 0 ? y + 14 : rnd(0, 14); snowPos[o] = cx + rnd(-16, 16); snowPos[o + 2] = cz + rnd(-16, 16); }
+      snowPos[o + 1] = y;
+    }
+    snowGeo.attributes.position.needsUpdate = true;
   }
   if (banks[0].visible) for (const b of banks) {
     const u = b.userData; u.a += u.w * dt;
@@ -1757,7 +1794,7 @@ function updDog(dt) {
     }
   } else {
     P.dash = 0;
-    const MAXS = 5.3 * (boost > 0 ? 1.45 : 1), kv = Math.min(1, dt * (ax || az ? 7 : 9));
+    const MAXS = 5.3 * (boost > 0 ? 1.45 : 1), kv = Math.min(1, dt * (ax || az ? 7 : 9) * (WX.slip || 1));
     P.vx += (ax * MAXS - P.vx) * kv; P.vz += (az * MAXS - P.vz) * kv;
   }
   P.dcd = Math.max(0, P.dcd - dt);
@@ -1786,7 +1823,7 @@ function updDog(dt) {
   if (state === 'play' && s > 0.3 && s < 2.6) { D.dog_head.rotation.x += 0.3; dog.scale.y *= 0.92; } // creeping low, like a real herding dog
   if (P.dash > 0) { dog.scale.z *= 1.12; dog.scale.y *= 0.9; D.dog_head.rotation.x += 0.35; dog.rotation.x = 0.12; }
   // dust
-  if (run > 0.5 && Math.random() < dt * 16) puff(P.x - Math.sin(P.ang) * 0.4 + rnd(-0.15, 0.15), 0.08, P.z - Math.cos(P.ang) * 0.4 + rnd(-0.15, 0.15), rnd(-0.2, 0.2), rnd(0.2, 0.5), rnd(-0.2, 0.2), rnd(0.4, 0.7), C_DUST, rnd(0.18, 0.28), 0, 1.4);
+  if (run > 0.5 && Math.random() < dt * 16) puff(P.x - Math.sin(P.ang) * 0.4 + rnd(-0.15, 0.15), 0.08, P.z - Math.cos(P.ang) * 0.4 + rnd(-0.15, 0.15), rnd(-0.2, 0.2), rnd(0.2, 0.5), rnd(-0.2, 0.2), rnd(0.4, 0.7), WX.snow ? C_SNOW : C_DUST, rnd(0.18, 0.28), 0, 1.4);
   return s;
 }
 
@@ -2204,6 +2241,21 @@ let day = 1, goal = goalFor(1), wolfCd = 0, goldAt = [], bestDay = 0, nextAction
 let stats = { rescued: 0, expelled: 0, lost: 0, home: 0 };
 let tut = 0, tutT = 0, tutMoved = 0, tutDone = false, wolfTip = false;
 let stars = {};
+// progress survives closing the app: the next day to play and the score carried into it
+let save = null;
+try { save = JSON.parse(localStorage.getItem('sheep-fence-save') || 'null'); } catch (e) { save = null; }
+function writeSave(d, sc) {
+  if (save && d < save.day) return; // replaying an old day never wipes the real progress
+  save = { day: d, score: sc };
+  store('sheep-fence-save', JSON.stringify(save));
+}
+function showContinue() {
+  const b = $('cont'), on = !!save && save.day > 1;
+  b.hidden = !on;
+  if (on) b.innerHTML = `이어하기 <small>${save.day}일차 · ${save.score}점</small>`;
+  $('go').textContent = on ? '1일차부터' : '시작';
+  $('go').classList.toggle('alt', on);
+}
 try { stars = JSON.parse(localStorage.getItem('sheep-fence-stars') || '{}') || {}; } catch (e) { stars = {}; }
 const starStr = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } };
@@ -2263,6 +2315,7 @@ function showBestLine() {
   }
 }
 showBestLine();
+showContinue();
 function clearWorld() {
   for (const q of sheep) scene.remove(q.obj);
   for (const w of wolves) scene.remove(w.obj);
@@ -2339,14 +2392,15 @@ function beginDay(fresh, startDay = 1) {
   joy.hidden = false; barkBtn.hidden = false;
   tutMoved = 0;
   setTut(!tutDone && day === 1 ? 1 : 0);
+  if (!fresh || !save || day > save.day) writeSave(day, score);
   setTimeout(() => { if (state === 'play') popup(P.x, 2.2, P.z, `${day}일차 · ${layoutFor(day).name}`, 'day'); }, 300);
-  if (weather !== 'sun') setTimeout(() => { if (state === 'play') popup(P.x, 2.2, P.z, `오늘은 ${WX.name}${weather === 'rain' ? ' · 양이 느려요' : weather === 'night' ? ' · 늑대 조심' : ''}`, 'day'); }, 2700);
+  if (weather !== 'sun') setTimeout(() => { if (state === 'play') popup(P.x, 2.2, P.z, `오늘은 ${WX.name}${weather === 'rain' ? ' · 양이 느려요' : weather === 'snow' ? ' · 미끄러워요' : weather === 'night' ? ' · 늑대 조심' : ''}`, 'day'); }, 2700);
   setTimeout(() => { if (state === 'play') popup(P.x, 2.2, P.z, `${goal}마리 집으로`, 'day'); }, 1500);
   sfx('gate', { vol: 0.5 });
 }
 const TIPS = ['양은 개를 피해 반대쪽으로 걸어가요. 양 뒤로 크게 돌아가서 밀어 주세요.', '세게 달려들면 양이 놀라 흩어져요. 조이스틱을 살짝 밀어 살금살금 따라가면 무리째 걸어가요.', '날마다 목장 모양이 달라요. 연못과 산울타리 사이 길을 잘 이용하세요.',
   '울타리를 문 옆에 그어 두면 양이 옆으로 새지 않아요.', '멍!은 가까운 양을 한꺼번에 밀어내요. 문 앞에서 쓰면 좋아요.',
-  '양이 잇따라 들어가면 연속 점수가 붙어요.', '가끔 나타나는 황금 양을 25초 안에 집에 들이면 100점이에요.', '해 질 녘까지 목표 수만큼 들이면 다음 날로 넘어가요. 모두 들이면 남은 시간만큼 보너스예요.', '새끼 강아지가 나비를 쫓아가면 노란 발자국 표시를 따라가서 데려오세요. 15점이에요.', '종을 먹으면 근처 양들이 강아지 쪽으로 모여요. 흩어진 양을 모을 때 좋아요.', '비 오는 날엔 양이 느리고, 밤에는 늑대가 하나 더 와요. 허수아비를 세워 두면 늑대가 못 다가와요.', '늑대가 나오면 돌진 버튼이 생겨요. 가까이 가서 누르면 들이받아 쫓아내요. 울타리로 감싸면 50점이에요.'];
+  '양이 잇따라 들어가면 연속 점수가 붙어요.', '가끔 나타나는 황금 양을 25초 안에 집에 들이면 100점이에요.', '해 질 녘까지 목표 수만큼 들이면 다음 날로 넘어가요. 모두 들이면 남은 시간만큼 보너스예요.', '새끼 강아지가 나비를 쫓아가면 노란 발자국 표시를 따라가서 데려오세요. 15점이에요.', '종을 먹으면 근처 양들이 강아지 쪽으로 모여요. 흩어진 양을 모을 때 좋아요.', '비 오는 날엔 양이 느리고, 밤에는 늑대가 하나 더 와요. 허수아비를 세워 두면 늑대가 못 다가와요.', '눈 오는 날엔 강아지가 미끄러워요. 미리 천천히 방향을 바꿔 주세요.', '점수 카드는 하루가 끝날 때 "점수 자랑하기"로 친구에게 보낼 수 있어요.', '늑대가 나오면 돌진 버튼이 생겨요. 가까이 가서 누르면 들이받아 쫓아내요. 울타리로 감싸면 50점이에요.'];
 function endDay(reason) {
   if (state !== 'play') return;
   state = 'over'; trail = []; releaseJoy(); clearItems();
@@ -2382,6 +2436,9 @@ function endDay(reason) {
     $('fb').textContent += ` 새 꾸미기 '${fresh.map((a) => a.name).join("', '")}'가 열렸어요!`;
     store('sheep-fence-accseen', JSON.stringify(seen.concat(fresh.map((a) => a.id))));
   }
+  makeShareCard({ day, score, stars: got, weather, wname: WX.name, place: layoutFor(day).name, dogName: breed.name,
+    accName: accId !== 'none' ? ACC.find((a) => a.id === accId).name : '', line: `집에 온 양 ${home} / ${total}마리${stats.rescued ? ` · 구출 ${stats.rescued}번` : ''}` });
+  if (ok) writeSave(day + 1, score);
   $('again').textContent = ok ? '다음 날' : '처음부터';
   nextAction = ok ? () => { day++; beginDay(false); } : () => beginDay(true);
   $('tip').textContent = TIPS[(Math.random() * TIPS.length) | 0];
@@ -2395,12 +2452,13 @@ function endDay(reason) {
   } else { sfx('howl1', { vol: 0.6 }); buzz(200); }
 }
 $('go').addEventListener('click', () => beginDay(true));
+$('cont').addEventListener('click', () => { if (!save) return; day = save.day; score = save.score; beginDay(false); });
 $('again').addEventListener('click', () => { if (nextAction) nextAction(); });
 $('toTitle').addEventListener('click', () => { // back to the start card to pick a dog or something to wear
   state = 'title'; resetPupJob(); clearItems();
   $('over').hidden = true; $('hud').hidden = true; $('start').hidden = false;
   Object.assign(P, { x: 0, z: 2, vx: 0, vz: 0, ang: Math.PI });
-  placePups(); buildAccRow();
+  placePups(); buildAccRow(); showContinue();
 });
 
 /* ------------------------------------------------------------ joystick + bark input */
@@ -2443,7 +2501,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { inp
 addEventListener('pagehide', () => { input.keys.clear(); releaseJoy(); });
 const viewBtn = $('view');
 function setView(v) {
-  view = v;
+  view = v; qGrace = 1.5; // the camera swoop is heavy for a moment: don't count it against the quality
+
   $('viewLbl').textContent = VIEW_LABEL[v];
   try { localStorage.setItem('sheep-fence-view2', v); } catch (e) { /* storage unavailable */ }
 }
@@ -2562,7 +2621,28 @@ function edgeMarkers() {
 
 /* ------------------------------------------------------------ loop */
 populate();
-let last = performance.now(), slow = 0, frames = 0;
+let last = performance.now(), slow = 0, frames = 0, fast = 0, qGrace = 2, qWait = 0;
+// quality steps, best first. A struggling phone gives up the effects it misses least before any sharpness,
+// and climbs back up when frames are fast again, so a heavy moment never leaves the picture blurry for good.
+const Q_STEPS = [
+  { pr: PR_MAX, bloom: 1, fur: FUR_N, grass: 1, sh: 2048 },
+  { pr: PR_MAX, bloom: 0, fur: FUR_N, grass: 1, sh: 2048 },
+  { pr: PR_MAX, bloom: 0, fur: 5, grass: 0.65, sh: 2048 },
+  { pr: Math.min(PR_MAX, 1.5), bloom: 0, fur: 5, grass: 0.65, sh: 1024 },
+  { pr: Math.min(PR_MAX, 1.25), bloom: 0, fur: 4, grass: 0.5, sh: 1024 },
+];
+let qLevel = 0;
+function setQuality(l) {
+  qLevel = Math.max(0, Math.min(Q_STEPS.length - 1, l));
+  const q = Q_STEPS[qLevel];
+  bloom.enabled = !!q.bloom;
+  setFurLayers(q.fur);
+  carpet.geometry.instanceCount = Math.round(CARPET_N * q.grass);
+  if (sun.shadow.mapSize.x !== q.sh) { sun.shadow.mapSize.set(q.sh, q.sh); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+  if (Math.abs(PR - q.pr) > 0.01) { PR = q.pr; renderer.setPixelRatio(PR); resize(); }
+  store('sheep-fence-q', qLevel);
+}
+{ let q = 0; try { q = +(localStorage.getItem('sheep-fence-q') || 0); } catch (e) { /* storage unavailable */ } if (q > 0) setQuality(Math.min(q, 2)); } // start near where this phone settled last time, never blurrier
 let loopErr = 0;
 function frame(t) {
   requestAnimationFrame(frame); // asked for first, so one bad frame can never stop the game
@@ -2570,11 +2650,15 @@ function frame(t) {
   last = t;
   try { update(dt); } catch (err) { oops(err); }
   try { writeBuffers(); composer.render(); hud(); edgeMarkers(); } catch (err) { oops(err); }
+  if (qGrace > 0 || document.hidden) { qGrace -= dt; return; }
   frames++;
   slow += dt > 1 / 32 ? 1 : 0;
+  fast += dt < 1 / 50 ? 1 : 0;
+  qWait -= dt;
   if (frames >= 90) {
-    if (slow > 60 && PR > 1.01) { PR = Math.max(1, PR - 0.25); renderer.setPixelRatio(PR); resize(); } // only on a really struggling phone, and never below 1x
-    frames = 0; slow = 0;
+    if (slow > 55 && qLevel < Q_STEPS.length - 1) { setQuality(qLevel + 1); qWait = 6; qGrace = 1; }
+    else if (fast > 84 && qLevel > 0 && qWait <= 0) { setQuality(qLevel - 1); qWait = 10; qGrace = 1; }
+    frames = 0; slow = 0; fast = 0;
   }
 }
 function oops(err) {
@@ -2647,8 +2731,110 @@ function dogPortraits() {
   row.querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   buildAccRow();
 }
+
+/* ------------------------------------------------------------ score card to show off: drawn when a day ends, shared with one tap */
+let shotRig = null;
+function dogShot(S) { // the player's own dog (breed + what it wears) with its pup, rendered on the spot
+  if (!shotRig) {
+    const ps = new THREE.Scene();
+    ps.environment = scene.environment; ps.environmentIntensity = 0.85;
+    ps.add(new THREE.HemisphereLight('#e8f4ff', '#7a8a5a', 0.75));
+    const key = new THREE.DirectionalLight('#fff1dc', 3.2); key.position.set(1.4, 2.2, 2.4); ps.add(key);
+    const mk = () => { const d = gltf.scene.getObjectByName('Dog').clone(true); d.traverse((c) => { if (c.isMesh) c.material = toon(c.material, 0); }); ps.add(d); return d; };
+    const pd = mk(), pup = mk();
+    pd.rotation.set(0, -0.32, 0); pd.getObjectByName('dog_head').rotation.set(0.1, 0.25, 0);
+    pup.scale.setScalar(0.62); pup.position.set(0.42, 0, 0.38); pup.rotation.set(0, -0.75, 0); pup.getObjectByName('dog_head').rotation.set(-0.15, 0.45, 0.12);
+    const cam = new THREE.PerspectiveCamera(24, 1, 0.05, 20);
+    cam.position.set(0.55, 0.78, 2.6); cam.lookAt(0.1, 0.36, 0.1);
+    shotRig = { ps, pd, pup, cam, band: new THREE.MeshStandardMaterial({ roughness: 0.75 }), eye: new THREE.MeshStandardMaterial({ roughness: 0.25 }), acc: 'x' };
+  }
+  const R = shotRig, b = breed;
+  R.band.color.set(b.band); R.eye.color.set(b.eye || '#18141a');
+  paintDog(R.pd, b, R.band, R.eye); paintDog(R.pup, b, R.band, R.eye);
+  R.pup.traverse((m) => { if (m.isMesh && m.userData.matName === 'bandana') m.visible = false; });
+  R.pd.position.y = (b.leg - 1) * 0.255; R.pup.position.y = (b.leg - 1) * 0.255 * 0.62;
+  if (R.acc !== accId) {
+    for (const o of [R.pd, R.pup]) {
+      const h = o.getObjectByName('dog_head');
+      if (h.userData.acc) h.remove(h.userData.acc);
+      h.userData.acc = accId !== 'none' ? accMesh(accId) : null;
+      if (h.userData.acc) h.add(h.userData.acc);
+    }
+    R.acc = accId;
+  }
+  const cv = renderer.domElement, exp = renderer.toneMappingExposure, fc = FUR_CNT.value;
+  S = Math.min(S, cv.width, cv.height);
+  setFurLayers(FUR_N); renderer.toneMappingExposure = 1;
+  renderer.setClearColor(0x000000, 0);
+  renderer.setScissorTest(true);
+  renderer.setViewport(0, 0, S / PR, S / PR); renderer.setScissor(0, 0, S / PR, S / PR);
+  renderer.clear();
+  renderer.render(R.ps, R.cam);
+  const out = document.createElement('canvas'); out.width = out.height = S;
+  out.getContext('2d').drawImage(cv, 0, cv.height - S, S, S, 0, 0, S, S);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, W, H);
+  renderer.toneMappingExposure = exp; setFurLayers(fc);
+  return out;
+}
+let shareBlob = null, shareUrl = '', shareJob = 0;
+async function makeShareCard(info) {
+  const job = ++shareJob;
+  shareBlob = null; $('share').disabled = true;
+  try { await Promise.race([document.fonts.load('400 80px Jua'), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* draw with what we have */ }
+  if (job !== shareJob) return;
+  const CW = 1080, CH = 1350, c = document.createElement('canvas'); c.width = CW; c.height = CH;
+  const x = c.getContext('2d'), F = (px) => `400 ${px}px Jua, "Gowun Dodum", sans-serif`;
+  const nightK = info.weather === 'night', snowK = info.weather === 'snow';
+  // sky and a soft rolling hill
+  const sky = x.createLinearGradient(0, 0, 0, CH * 0.7);
+  if (nightK) { sky.addColorStop(0, '#0b1730'); sky.addColorStop(1, '#2c3f66'); }
+  else if (snowK) { sky.addColorStop(0, '#9fb6cc'); sky.addColorStop(1, '#e6eef5'); }
+  else if (info.weather === 'rain' || info.weather === 'fog') { sky.addColorStop(0, '#7f97ad'); sky.addColorStop(1, '#d6e1e8'); }
+  else { sky.addColorStop(0, '#4f9ee6'); sky.addColorStop(1, '#cfe9f7'); }
+  x.fillStyle = sky; x.fillRect(0, 0, CW, CH);
+  if (nightK) { x.fillStyle = '#fff'; for (let i = 0; i < 70; i++) { const r = Math.random() * 2.4 + 0.6; x.globalAlpha = 0.4 + Math.random() * 0.6; x.beginPath(); x.arc(Math.random() * CW, Math.random() * CH * 0.55, r, 0, TAU); x.fill(); } x.globalAlpha = 1; }
+  if (snowK) { x.fillStyle = '#fff'; for (let i = 0; i < 90; i++) { x.globalAlpha = 0.5 + Math.random() * 0.5; x.beginPath(); x.arc(Math.random() * CW, Math.random() * CH, Math.random() * 5 + 2, 0, TAU); x.fill(); } x.globalAlpha = 1; }
+  const hill = (y0, col, amp, ph) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, CH); for (let i = 0; i <= 24; i++) { const px = i / 24 * CW; x.lineTo(px, y0 + Math.sin(i / 24 * 6.3 + ph) * amp); } x.lineTo(CW, CH); x.fill(); };
+  hill(CH * 0.56, snowK ? '#dfe8f0' : nightK ? '#24402a' : '#8fcf5a', 26, 0.5);
+  hill(CH * 0.64, snowK ? '#f4f8fb' : nightK ? '#1b3320' : '#6dba3f', 18, 2.2);
+  // a white board with the dog on it
+  const rr = (X, Y, w, h, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); };
+  const txt = (t, X, Y, px, col, stroke = 0, sc = '#2f4a1f') => { x.font = F(px); x.textAlign = 'center'; x.textBaseline = 'alphabetic'; if (stroke) { x.lineJoin = 'round'; x.lineWidth = stroke; x.strokeStyle = sc; x.strokeText(t, X, Y); } x.fillStyle = col; x.fillText(t, X, Y); };
+  txt('양몰이 울타리', CW / 2, 150, 104, '#fff', 18);
+  txt(`${info.day}일차 · ${info.place} · ${info.wname}`, CW / 2, 228, 44, nightK ? '#e6eeff' : '#2f4a1f');
+  x.save(); x.shadowColor = 'rgba(30,60,20,.28)'; x.shadowBlur = 40; x.shadowOffsetY = 14;
+  rr(150, 270, CW - 300, 560, 60); x.fillStyle = '#fffbea'; x.fill(); x.restore();
+  try { const d = dogShot(640); x.drawImage(d, CW / 2 - 270, 262, 540, 540); } catch (e) { txt('멍!', CW / 2, 600, 120, '#2f4a1f'); }
+  txt(`${info.dogName}${info.accName ? ' · ' + info.accName : ''}`, CW / 2, 806, 36, '#7a6a40');
+  // score and stars
+  txt(`${info.score.toLocaleString()}점`, CW / 2, 1010, 170, '#fff', 22);
+  if (info.stars > 0) { x.font = F(96); x.textAlign = 'center'; for (let i = 0; i < 3; i++) { x.lineWidth = 14; x.strokeStyle = '#2f4a1f'; x.strokeText('★', CW / 2 + (i - 1) * 110, 1120); x.fillStyle = i < info.stars ? '#ffd23f' : '#e3dcc0'; x.fillText('★', CW / 2 + (i - 1) * 110, 1120); } }
+  const lc = snowK ? '#2f4a1f' : '#fffbea', ls = snowK ? 0 : 10;
+  txt(info.line, CW / 2, info.stars > 0 ? 1190 : 1120, 40, lc, ls, 'rgba(30,60,20,.75)');
+  txt('만든사람 JOGUN · sheep-fence.vercel.app', CW / 2, CH - 52, 34, lc, snowK ? 0 : 8, 'rgba(30,60,20,.7)');
+  const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+  if (job !== shareJob || !blob) return;
+  if (shareUrl) URL.revokeObjectURL(shareUrl);
+  shareBlob = blob; shareUrl = URL.createObjectURL(blob);
+  $('share').disabled = false;
+}
+function showShareOv() {
+  $('shareImg').src = shareUrl; $('shareDl').href = shareUrl;
+  $('shareOv').hidden = false;
+}
+$('share').addEventListener('click', async () => {
+  if (!shareBlob) return;
+  const file = new File([shareBlob], `sheep-fence-day${day}.png`, { type: 'image/png' });
+  const data = { files: [file], title: '양몰이 울타리', text: `양몰이 울타리 ${day}일차 ${score}점! 같이 해요 https://sheep-fence.vercel.app` };
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share(data); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  showShareOv();
+});
+$('shareClose').addEventListener('click', () => { $('shareOv').hidden = true; });
 $('start').hidden = false;
 requestAnimationFrame(frame);
 window.__dbg = (d) => { dbgDist = d; };
-window.__game = { dash, PUPS, releaseJoy, J, pupJob, setAcc, get weather() { return weather; }, get items() { return items; }, get boost() { return boost; }, get lure() { return lure; }, get scarecrows() { return scarecrows; }, spawnItemKind(k) { const o = Math.random; Math.random = () => 0; try { spawnItem(); } finally { Math.random = o; } const it = items[items.length - 1]; if (it.kind !== k) { scene.remove(it.obj); items.pop(); const obj = itemMesh(k); obj.position.set(it.x, 0, it.z); if (k === 'scarecrow') obj.scale.setScalar(0.6); items.push({ kind: k, x: it.x, z: it.z, t: 0, obj }); } }, setCam(pos, look, fov) { camOverride = pos ? { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look), fov } : null; if (fov) { camFov = fov; camera.fov = fov; camera.updateProjectionMatrix(); } }, get breed() { return breed.id; }, setBreed: (id) => setBreed(BREEDS.find((b) => b.id === id)), BREEDS, dog, update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; }, get day() { return day; }, set day(v) { day = v; }, get stats() { return stats; }, get stars() { return stars; }, buildLayout, layoutFor, colliders, edgeMarkers, get musicOn() { return musicOn; }, get musicPlaying() { return !!musicSrc && musicSrc !== 'loading'; }, get sfxLoaded() { return Object.keys(SFX).length; }, reachHome, HOME, get tut() { return tut; }, get goal() { return goal; }, beginDay, endDay, closeLoop, spawnSheep, setView, get view() { return view; },
+window.__game = { setQuality, get qLevel() { return qLevel; }, dash, PUPS, releaseJoy, J, pupJob, setAcc, get weather() { return weather; }, get items() { return items; }, get boost() { return boost; }, get lure() { return lure; }, get scarecrows() { return scarecrows; }, spawnItemKind(k) { const o = Math.random; Math.random = () => 0; try { spawnItem(); } finally { Math.random = o; } const it = items[items.length - 1]; if (it.kind !== k) { scene.remove(it.obj); items.pop(); const obj = itemMesh(k); obj.position.set(it.x, 0, it.z); if (k === 'scarecrow') obj.scale.setScalar(0.6); items.push({ kind: k, x: it.x, z: it.z, t: 0, obj }); } }, setCam(pos, look, fov) { camOverride = pos ? { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look), fov } : null; if (fov) { camFov = fov; camera.fov = fov; camera.updateProjectionMatrix(); } }, get breed() { return breed.id; }, setBreed: (id) => setBreed(BREEDS.find((b) => b.id === id)), BREEDS, dog, update, input, bark, spawnWolf, get trail() { return trail; }, get score() { return score; }, get state() { return state; }, get day() { return day; }, set day(v) { day = v; }, get stats() { return stats; }, get stars() { return stars; }, buildLayout, layoutFor, colliders, edgeMarkers, get musicOn() { return musicOn; }, get musicPlaying() { return !!musicSrc && musicSrc !== 'loading'; }, get sfxLoaded() { return Object.keys(SFX).length; }, reachHome, HOME, get tut() { return tut; }, get goal() { return goal; }, beginDay, endDay, closeLoop, spawnSheep, setView, get view() { return view; },
   get sheep() { return sheep; }, get wolves() { return wolves; }, P, camera, W: () => W, H: () => H };
