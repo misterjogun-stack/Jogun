@@ -86,7 +86,15 @@ float coastR(vec2 p){float a=atan(p.y,p.x);return length(p)+.9*sin(3.*a+1.3)+.5*
 float terrainH(vec2 p){float r=coastR(p);return -smoothstep(${COAST_R0.toFixed(2)},${(COAST_R0 + 5.2).toFixed(2)},r)*.6-smoothstep(${(COAST_R0 + 4).toFixed(2)},${(COAST_R0 + 22).toFixed(2)},r)*3.4;}`;
 
 // surface detail per material, so flat-coloured models read as wood, stone, wool and leaves
-const DETAIL = { wood: 1, bark: 1, hay: 1, roof: 1, rock: 2, wool_Sheep: 3, wool_SheepBlack: 3, dogfur: 3, wolffur: 3, leaf: 4, grass: 4, barnred: 5, trim: 5 };
+const DOG_SPOT = { value: 0 };
+const SPOT_GLSL = /* glsl */`
+uniform float uSpot;
+float sh3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
+float spots(vec3 p){vec3 q=p*13.;vec3 i=floor(q);float d=9.;
+  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 c=i+vec3(x,y,z);vec3 o=vec3(sh3(c),sh3(c+3.1),sh3(c+7.7));
+    float r=sh3(c+11.)<.45?.34:0.;d=min(d,length(q-c-o)-r);}
+  return 1.-smoothstep(-.03,.03,d);}`;
+const DETAIL = { wood: 1, bark: 1, hay: 1, roof: 1, rock: 2, wool_Sheep: 3, wool_SheepBlack: 3, dogfur: 6, wolffur: 3, leaf: 4, grass: 4, barnred: 5, trim: 5 };
 const ROUGH = { shine: 0.15, eye: 0.25, wolfeye: 0.25, eyewhite: 0.3, nose: 0.35, tongue: 0.45, apple: 0.4, mcap: 0.5, bandana: 0.75, leaf: 0.72, grass: 0.8 };
 const DET = [
   '',
@@ -109,11 +117,16 @@ const DET = [
   // painted boards: faded paint
   `float bl=fbm(vWP.xz*1.1+vWP.y*2.7),gr=vnoise(vec2(vWP.x*1.5,vWP.y*40.));
    diffuseColor.rgb*=mix(.8,1.07,bl)*mix(.9,1.04,gr);`,
+  // dog coat: soft clumps, plus round spots for the dalmatian
+  `float cl=vnoise(vOP.xy*38.+vOP.z*21.)*.6+vnoise(vOP.zy*71.)*.4;
+   diffuseColor.rgb*=mix(.84,1.05,cl);
+   if(uSpot>.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.011,.012),spots(vOP));`,
 ];
 function inject(mat, { sway = 0, ground = false, detail = 0 } = {}) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = U.uTime;
     sh.uniforms.uSway = { value: sway };
+    sh.uniforms.uSpot = DOG_SPOT;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uSway; varying vec3 vWP; varying vec3 vOP;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -133,7 +146,7 @@ function inject(mat, { sway = 0, ground = false, detail = 0 } = {}) {
         #endif
         vWP=(modelMatrix*wq).xyz;`);
     let fs = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vOP;\n' + NOISE_GLSL + COAST_GLSL)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vOP;\n' + NOISE_GLSL + COAST_GLSL + (detail === 6 ? SPOT_GLSL : ''))
       .replace('#include <opaque_fragment>', 'outgoingLight*=1.-cloud(vWP.xz)*.22;\n#include <opaque_fragment>');
     if (detail) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n' + DET[detail]);
     if (ground) fs = fs.replace('#include <color_fragment>', `#include <color_fragment>
@@ -836,6 +849,7 @@ function furMat(k) { // k scales the length: short on the face so eyes and nose 
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uFurLen = FUR_LEN;
+    sh.uniforms.uSpot = DOG_SPOT;
     sh.uniforms.uTime = U.uTime;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uFurLen; uniform float uTime; varying float vLayer; varying vec3 vFP;')
@@ -847,11 +861,12 @@ function furMat(k) { // k scales the length: short on the face so eyes and nose 
         transformed.y-=vLayer*vLayer*fl*.45;
         transformed.x+=sin(uTime*2.3+position.y*30.)*vLayer*vLayer*fl*.12;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vLayer; varying vec3 vFP;\n' + FUR_GLSL)
+      .replace('#include <common>', '#include <common>\nvarying float vLayer; varying vec3 vFP;\n' + FUR_GLSL + SPOT_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float st=vn3(vFP*95.)*.55+vn3(vFP*34.)*.45;
         if(st<.28+vLayer*.6)discard;
-        diffuseColor.rgb*=mix(.7,1.1,vLayer);`);
+        diffuseColor.rgb*=mix(.7,1.1,vLayer);
+        if(uSpot>.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.011,.012),spots(vFP));`);
   };
   m.customProgramCacheKey = () => 'fur' + k;
   FUR_MATS.set(k, m);
@@ -859,12 +874,8 @@ function furMat(k) { // k scales the length: short on the face so eyes and nose 
 }
 const BAND_MAT = inject(new THREE.MeshStandardMaterial({ color: breed.band, roughness: 0.75 }));
 const EYE_MAT = inject(new THREE.MeshStandardMaterial({ color: '#18141a', roughness: 0.25 }));
-const spotAt = (x, y, z) => { // round-ish dalmatian spots from a few overlapping waves
-  const v = Math.sin(x * 41 + Math.sin(z * 23)) * Math.sin(z * 37 + Math.sin(y * 29)) * Math.sin(y * 33 + x * 11);
-  return v > 0.32;
-};
 function paintDog(root, b, band = BAND_MAT, eye = EYE_MAT) {
-  const dark = new THREE.Color(b.dark), light = new THREE.Color(b.light), spot = b.spot ? new THREE.Color(b.spot) : null;
+  const dark = new THREE.Color(b.dark), light = new THREE.Color(b.light);
   root.traverse((m) => {
     if (!m.isMesh) return;
     const nm = m.userData.matName || (m.userData.matName = m.material.name);
@@ -872,11 +883,10 @@ function paintDog(root, b, band = BAND_MAT, eye = EYE_MAT) {
     if (nm === 'eye') { m.material = eye; return; }
     if (nm !== 'dogfur') return;
     if (!m.userData.orig) { m.geometry = m.geometry.clone(); m.userData.orig = m.geometry.attributes.color.array.slice(); }
-    const o = m.userData.orig, col = m.geometry.attributes.color, pos = m.geometry.attributes.position, n = col.itemSize;
+    const o = m.userData.orig, col = m.geometry.attributes.color, n = col.itemSize;
     for (let i = 0; i < col.count; i++) {
       const isLight = o[i * n] + o[i * n + 1] + o[i * n + 2] > 1.5;
       let c = isLight ? light : dark;
-      if (spot && spotAt(pos.getX(i) + m.parent.position.x, pos.getY(i) + m.parent.position.y, pos.getZ(i) + m.parent.position.z)) c = spot;
       col.setXYZ(i, c.r, c.g, c.b);
     }
     col.needsUpdate = true;
@@ -897,6 +907,7 @@ function setBreed(b) {
   EYE_MAT.color.set(b.eye || '#18141a');
   paintDog(dog, b);
   FUR_LEN.value = b.fur;
+  DOG_SPOT.value = b.spot ? 1 : 0;
   dogS = DOG_S * b.s;
   dogLift = (b.leg - 1) * 0.255; // shorter legs bring the body down, longer ones lift it
   try { localStorage.setItem('sheep-fence-dog', b.id); } catch (e) { /* storage unavailable */ }
@@ -2082,6 +2093,7 @@ function dogPortraits() {
     band.color.set(b.band); eye.color.set(b.eye || '#18141a');
     paintDog(pd, b, band, eye);
     FUR_LEN.value = b.fur;
+    DOG_SPOT.value = b.spot ? 1 : 0;
     pd.position.y = (b.leg - 1) * 0.255;
     renderer.render(ps, cam);
     ctx.clearRect(0, 0, S, S);
@@ -2091,6 +2103,7 @@ function dogPortraits() {
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, W, H);
   FUR_LEN.value = breed.fur;
+  DOG_SPOT.value = breed.spot ? 1 : 0;
   return out;
 }
 {
