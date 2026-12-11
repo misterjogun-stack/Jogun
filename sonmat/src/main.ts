@@ -11,6 +11,7 @@ import { LOC, RIGS, COOLERS, MISSIONS, Location } from './data/world';
 import { SP, Species, legalMeasure, legalLimit, weightOf } from './data/species';
 import { makeFishModel, FishModel, renderThumb } from './gfx/fishmodels';
 import { josa } from './core/josa';
+import { initPWA } from './core/pwa';
 import { weatherFor, lunarAge, mulTtae, DEPART_HOUR, Env, fmtDate, activeSpecies } from './core/conditions';
 
 const isMobile = /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 900);
@@ -447,4 +448,5 @@ class Game implements GameAPI {
   visibility() { const W = this.world; const c = this.trip!.loc.clarity; const lamp = this.sim!.gear.lightBoost > 1.2 ? .55 : .2; return Math.max(1.5, c * (W.day * .85 + .15 + W.night * lamp)); }
 }
 
+initPWA();
 new Game();

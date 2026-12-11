@@ -6,6 +6,7 @@ import { weatherFor, surfaceTemp, lunarAge, mulTtae, moonPhaseLabel, activeSpeci
 import { rigAccepts, resolveGear } from '../sim/fishing';
 import { sfx } from '../core/audio';
 import { josa } from '../core/josa';
+import { isInstalled, platform, canPrompt, promptInstall } from '../core/pwa';
 
 export interface GameAPI {
   save: SaveData; inTrip: boolean;
@@ -64,6 +65,7 @@ export class Menus {
             <button class="tile" data-go="settings">설정<small>그래픽·소리</small></button>
             <button class="tile" data-act="howto">조작법<small>처음이라면</small></button>
           </div>
+          ${isInstalled() ? '' : `<button class="install" data-act="install"><img src="./icon-192.png" alt=""><span><b>홈 화면에 앱으로 설치</b><small>전체 화면 · 아이콘으로 바로 실행 · 한 번 열면 오프라인으로도 실행</small></span></button>`}
         </div>
       </div></div>`;
   }
@@ -327,6 +329,14 @@ export class Menus {
       <p class="muted">놓친 고기 ${st.lost}마리 · 방생 ${st.released}마리 · 경험치 +${st.xp}</p></div>
       <div class="tmenu" style="max-width:none"><button class="big" data-go="map">다시 출항</button><button class="big alt" data-go="title">메인으로</button></div></div>`;
   }
+  async install() {
+    if (canPrompt()) { const ok = await promptInstall(); if (ok) this.show('title'); return; }
+    const p = platform();
+    const ios = '<b>① Safari</b>로 이 페이지를 여세요 (카카오톡·인스타 안의 브라우저에서는 설치가 안 돼요. 오른쪽 아래 ⋯ → "Safari로 열기").<br><b>② 아래쪽 공유 버튼</b>(네모에서 화살표가 위로 나온 모양)을 누르세요.<br><b>③ "홈 화면에 추가"</b>를 누르고 오른쪽 위 <b>추가</b>.<br>홈 화면의 참돔 아이콘으로 열면 주소창 없이 전체 화면으로 실행돼요.';
+    const and = '<b>① Chrome</b>으로 이 페이지를 여세요.<br><b>② 오른쪽 위 ⋮ 메뉴</b> → <b>"홈 화면에 추가"</b> 또는 <b>"앱 설치"</b>.<br>설치하면 홈 화면 아이콘으로 전체 화면 실행돼요.';
+    const other = '브라우저 주소창 오른쪽의 <b>설치 아이콘</b>(⊕ 또는 모니터 모양)을 누르거나, 메뉴에서 <b>"앱 설치"</b>를 고르세요. 휴대폰에서는 Safari(아이폰)나 Chrome(안드로이드)에서 홈 화면에 추가하세요.';
+    this.confirm('홈 화면에 앱으로 설치', p === 'ios' ? ios : p === 'android' ? and : other, [['ok', '알겠어요', () => { }]]);
+  }
   howto() {
     this.confirm('조작법', `<b>① 채비 내리기</b> — 봉돌이 바닥에 닿으면 "툭" 소리와 함께 멈춰요. 중층 고기는 원하는 수심에서 <b>멈춤</b>.<br><b>② 로드 패드</b>(왼쪽) — 위로 쓸어 올리면 고패질·저킹. 입질 때 <b>빠르게 툭 올리면 챔질!</b> (화면을 위로 빠르게 쓸어도 챔질)<br><b>③ 릴 패드</b>(오른쪽) — 누르면 감기, 원을 그리며 돌리면 더 빠르게.<br><b>④ 파이팅</b> — 장력 막대가 빨갛게 되면 줄이 터져요. 드랙(−/+)으로 풀려 나갈 힘을 조절하고, 고기가 차고 나갈 땐 감기를 멈추세요. 줄이 늘어지면 바늘이 빠져요.<br><b>⑤ 랜딩</b> — 수면에 뜨면 뜰채·들어뽕·갸프 중 알맞은 방법으로!`, [['ok', '알겠어요', () => { }]]);
   }
@@ -373,6 +383,7 @@ export class Menus {
       case 'endTrip': return this.confirm('입항할까요?', '오늘 낚시를 마치고 항구로 돌아갑니다. 쿨러에 담은 고기는 모두 기록돼요.', [['no', '더 낚을래요', () => { }], ['yes', '입항하기', () => this.g.endTrip()]]);
       case 'dexback': this.dexSel = ''; return this.show('dex');
       case 'howto': return this.howto();
+      case 'install': return this.install();
       case 'reset': return this.confirm('정말 초기화할까요?', '보유 금액, 장비, 도감, 기록이 모두 지워지고 되돌릴 수 없어요.', [['no', '취소', () => { }], ['yes', '초기화', () => { this.g.resetAll(); this.show('title'); }]]);
     }
   }
