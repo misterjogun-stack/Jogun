@@ -259,7 +259,7 @@ export function makeGulls(n = 4) {
 }
 
 // 비
-export function makeRain(count = 1400) {
+export function makeRain(count = 2600) {
   const p = new Float32Array(count * 6);
   for (let i = 0; i < count; i++) { const x = (Math.random() - .5) * 40, y = Math.random() * 22, z = (Math.random() - .5) * 40; p.set([x, y, z, x + .04, y - .45, z], i * 6); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
@@ -267,7 +267,7 @@ export function makeRain(count = 1400) {
   const m = new THREE.ShaderMaterial({
     uniforms: U, transparent: true, depthWrite: false,
     vertexShader: `uniform float uT; void main(){ vec3 p = position; p.y = mod(p.y - uT * 18.0, 22.0) - 4.0; p.x += p.y * 0.08; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
-    fragmentShader: `uniform float uOp; void main(){ gl_FragColor = vec4(0.75, 0.8, 0.86, 0.2 * uOp); }`,
+    fragmentShader: `uniform float uOp; void main(){ gl_FragColor = vec4(0.8, 0.85, 0.9, 0.32 * uOp); }`,
   });
   const l = new THREE.LineSegments(g, m); l.frustumCulled = false; l.renderOrder = 4;
   return { mesh: l, U };

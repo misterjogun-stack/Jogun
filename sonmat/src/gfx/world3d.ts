@@ -1,6 +1,6 @@
 // 3D 월드 — 렌더러 · 하늘/바다 · 배 · 조명(시간·날씨) · 배 흔들림
 import * as THREE from 'three';
-import { makeSky, makeOcean, skyUniforms, syncWaves, WaveField, skyPalette } from './sea';
+import { makeSky, makeOcean, skyUniforms, syncWaves, WaveField, skyPalette, glowSprite } from './sea';
 import { makeBoat, Boat } from './boat';
 import { makeScenery, Scenery, makeGulls, makeRain } from './scenery';
 import { Tackle } from './tackle';
@@ -54,7 +54,7 @@ export class World {
   lookYaw = 0; lookPitch = -.12; yawS = 0; pitchS = -.12; camMode: 'title' | 'fp' = 'title'; titleT = 0;
   moving = 0; shake = 1; weather: Weather | null = null; t = 0;
   horizon = new THREE.Color(); deepCol = new THREE.Color(); waterCol = new THREE.Color();
-  composer: EffectComposer | null = null; bloom: UnrealBloomPass | null = null; grade: ShaderPass | null = null; pr = 1; postOK = false; shT = 0;
+  composer: EffectComposer | null = null; bloom: UnrealBloomPass | null = null; grade: ShaderPass | null = null; pr = 1; postOK = false; shT = 0; mist: THREE.Sprite[] = [];
 
   constructor(canvas: HTMLCanvasElement, quality: number) {
     this.quality = quality;
@@ -78,6 +78,10 @@ export class World {
     this.scene.add(this.tackle.line, this.tackle.rig, this.tackle.net);
     this.body.add(this.tackle.board); this.tackle.board.position.set(.12, -1.56, -.24);
     this.wf.set(.6, 0);
+    // 해무: 배 주변을 흘러가는 큰 안개 덩어리
+    for (let i = 0; i < 16; i++) { const m = glowSprite('#dfe6ea', 1, 0); const a = Math.random() * 6.28, r = 18 + Math.random() * 140;
+      const sc = 40 + Math.random() * 80; m.scale.set(sc * 1.8, sc * .5, 1); m.position.set(Math.cos(a) * r, sc * .25 + .3 + Math.random() * 3, Math.sin(a) * r);
+      (m.material as THREE.SpriteMaterial).blending = THREE.NormalBlending; (m.material as THREE.SpriteMaterial).depthWrite = false; m.renderOrder = 3; this.scene.add(m); this.mist.push(m); }
     this.shadowize();
     this.applyQuality();
   }
@@ -164,7 +168,12 @@ export class World {
     O.uDayLight.value = Math.max(.03, this.day); O.uFogCol.value.copy(pal.hor); O.uFogD.value = .00012 + w.fog * .0016 + (w.kind === 'rain' ? .0003 : 0);
     O.uDetail.value = .7 + Math.min(1, w.wind / 8) * .6;
     if (Math.abs(this.wf.h - w.wave) > .01 || this.wf.dir !== w.windDir) this.wf.set(w.wave, w.windDir);
-    this.rain.U.uOp.value = w.rain;
+    this.rain.U.uOp.value = w.rain; this.oceanU.uRain.value = w.rain;
+    // 젖은 갑판: 비 오면 더 매끈하고 어둡게(물막)
+    const dm = this.boat.deckMat; dm.roughness = .9 - w.rain * .55; dm.color.setScalar(1 - w.rain * .22);
+    // 해무 색·농도
+    const mistA = Math.max(0, w.fog - .15) * .55 + (w.kind === 'rain' ? .08 : 0);
+    for (const m of this.mist) { const mm = m.material as THREE.SpriteMaterial; mm.color.copy(pal.hor).lerp(new THREE.Color(1, 1, 1), .25 * this.day); m.userData.a = mistA; }
   }
   setLamps(on: number, uw: boolean) {
     const O = this.oceanU; const lw = this.boat.lampWorld;
@@ -230,6 +239,15 @@ export class World {
     this.gulls.update(t, this.day * (this.weather?.kind === 'rain' ? 0 : 1));
     this.rain.U.uT.value = t; const cp = new THREE.Vector3(); this.camera.getWorldPosition(cp); this.rain.mesh.position.set(cp.x, cp.y - 6, cp.z);
     this.rain.mesh.visible = (this.weather?.rain || 0) > 0;
+    // 해무 흐름 (바람 방향, 배가 달리면 뒤로 밀려남)
+    const wd = ((this.weather?.windDir || 0) - (this.facing - 270)) * D2R; const ws = .6 + (this.weather?.wind || 3) * .25;
+    for (const m of this.mist) {
+      m.position.x += Math.sin(wd) * ws * dt; m.position.z += -Math.cos(wd) * ws * dt + this.moving * 9 * dt;
+      if (m.position.length() > 170) { const a = Math.random() * 6.28; m.position.set(Math.cos(a) * 160, m.position.y, Math.sin(a) * 160); }
+      const near = Math.min(1, Math.hypot(m.position.x, m.position.z) / 25);
+      (m.material as THREE.SpriteMaterial).opacity = (m.userData.a || 0) * near;
+      m.visible = (m.userData.a || 0) > .01;
+    }
     this.oceanU.uBoat.value.set(0, 0, -1.2);
     this.shT -= dt; if (this.shT <= 0) { this.shT = 1.2; this.shadowize(this.tackle.root); this.shadowize(this.tackle.board); }
     // 환경맵 (반사)

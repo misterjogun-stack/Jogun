@@ -112,7 +112,7 @@ function makeAngler(vest: string, cap: string, jacket: string, pants = '#2b2f36'
 
 export interface Boat {
   group: THREE.Group; anglers: Angler[]; lampL: THREE.PointLight[]; lampSprites: THREE.Sprite[]; bulbs: THREE.Mesh[]; radar: THREE.Object3D; flag: THREE.Mesh;
-  cabinGlow: THREE.MeshStandardMaterial; lampWorld: THREE.Vector3[]; update(t: number, night: number, wind: number): void;
+  cabinGlow: THREE.MeshStandardMaterial; deckMat: THREE.MeshStandardMaterial; lampWorld: THREE.Vector3[]; update(t: number, night: number, wind: number): void;
   deckY: number; seats: { cooler: THREE.Object3D };
 }
 
@@ -132,7 +132,8 @@ export function makeBoat(): Boat {
   const deckG = new THREE.ShapeGeometry(shape); deckG.rotateX(-Math.PI / 2);
   const uv = deckG.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3.8, uv.getY(i) / 15);
   const dm = deckMaps(); dm.map.repeat.set(1.2, 4.5); dm.rough.repeat.set(1, 3);
-  const deck = new THREE.Mesh(deckG, S('#ffffff', .9, 0, { map: dm.map, roughnessMap: dm.rough })); deck.position.y = 1.0; deck.name = 'deck'; group.add(deck);
+  const deckMat = S('#ffffff', .9, 0, { map: dm.map, roughnessMap: dm.rough }); deckMat.userData.dyn = true;
+  const deck = new THREE.Mesh(deckG, deckMat); deck.position.y = 1.0; deck.name = 'deck'; group.add(deck);
   // 뱃전 캡 + 난간
   const capPts = (side: number, dy: number) => STATIONS.filter(s => s[0] > -8.6).map(([z, b, sh]) => new THREE.Vector3(b * 1.03 * side, sh + dy, z));
   const stain = S('#cfd6db', .25, .9);
@@ -222,7 +223,7 @@ export function makeBoat(): Boat {
   for (const b of bulbs) b.userData.dynamic = true; for (const a of anglers) a.g.userData.dynamic = true;
   bakeStatic(group, true, true);
   const boat: Boat = {
-    group, anglers, lampL, lampSprites, bulbs, radar, flag, cabinGlow, lampWorld, deckY: 1.0, seats: { cooler },
+    group, anglers, lampL, lampSprites, bulbs, radar, flag, cabinGlow, deckMat, lampWorld, deckY: 1.0, seats: { cooler },
     update(t: number, night: number, wind: number) {
       radar.rotation.y = t * 2.2;
       const on = night;

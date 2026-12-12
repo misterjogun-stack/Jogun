@@ -179,7 +179,7 @@ const oceanFS = /* glsl */`
 ${SKY_GLSL}
 uniform sampler2D uNorm; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uFogCol; uniform float uFogD; uniform float uDayLight;
 uniform vec2 uDrift; uniform float uWaveH; uniform float uAlpha; uniform vec3 uLampP[4]; uniform vec3 uLampC[4]; uniform vec3 uBoat; uniform float uFoamBoat;
-uniform float uDetail; uniform vec3 uMoonCol; uniform float uMove;
+uniform float uDetail; uniform vec3 uMoonCol; uniform float uMove; uniform float uRain;
 varying vec3 vWorld; varying vec3 vNormal; varying float vCrest; varying float vDist;
 void main(){
   vec3 V = normalize(cameraPosition - vWorld);
@@ -189,7 +189,23 @@ void main(){
   vec3 n2 = texture2D(uNorm, wp * 0.13 - uTime * vec2(0.021, -0.017)).xyz * 2.0 - 1.0;
   vec3 n3 = texture2D(uNorm, wp * 0.41 + uTime * vec2(-0.05, 0.04)).xyz * 2.0 - 1.0;
   float df = uDetail * exp(-dist * 0.0035);
+  float vCrestBoost = 0.0;
   vec3 N = normalize(vNormal + vec3(n1.x + n2.x * 0.8 + n3.x * 0.45 * exp(-dist*0.03), 0.0, n1.y + n2.y * 0.8 + n3.y * 0.45 * exp(-dist*0.03)) * 0.42 * df);
+  // 빗방울 파문
+  if (uRain > 0.01 && dist < 60.0) {
+    vec2 rn = vec2(0.0); float dots = 0.0;
+    for (int k = 0; k < 3; k++) {
+      vec2 q = wp * 1.7 + float(k) * 7.31; vec2 id = floor(q); vec2 f = fract(q) - 0.5;
+      float h = fract(sin(dot(id, vec2(127.1, 311.7)) + float(k) * 13.0) * 43758.5453);
+      vec2 o = (vec2(fract(h * 13.1), fract(h * 71.7)) - 0.5) * 0.6; vec2 d = f - o; float r = length(d);
+      float ph = fract(uTime * (0.8 + h * 0.5) + h * 7.0); float R = ph * 0.45;
+      float ring = sin((r - R) * 60.0) * smoothstep(0.06, 0.0, abs(r - R)) * (1.0 - ph);
+      rn += d / (r + 1e-3) * ring; dots += smoothstep(0.03, 0.0, r) * step(ph, 0.08);
+    }
+    float fadeR = uRain * exp(-dist * 0.06);
+    N = normalize(N + vec3(rn.x, 0.0, rn.y) * 0.35 * fadeR);
+    vCrestBoost = dots * fadeR;
+  }
   float NdV = max(dot(N, V), 0.0);
   float fres = 0.02 + 0.98 * pow(1.0 - NdV, 5.0);
   vec3 R = reflect(-V, N); R.y = abs(R.y) * 0.95 + 0.02; R = normalize(R);
@@ -243,6 +259,7 @@ void main(){
     float bz = vWorld.z - (uBoat.z - 8.0); float bx = abs(vWorld.x - uBoat.x);
     if (bz < 1.0 && bz > -6.0) foam += exp(-pow((bx - (0.9 - bz * 0.55)) * 1.6, 2.0)) * smoothstep(0.3, 0.7, fn2) * uMove * 0.9;
   }
+  foam += vCrestBoost * 0.5;
   col = mix(col, vec3(0.9, 0.94, 0.96) * (0.12 + 0.88 * uDayLight) + uLampC[0] * 0.12, clamp(foam, 0.0, 0.85));
   // 안개
   float fogF = 1.0 - exp(-dist * uFogD);
@@ -261,7 +278,7 @@ export function makeOcean(skyU: any, quality: number) {
     uDeep: { value: new THREE.Color('#0e2f33') }, uShallow: { value: new THREE.Color('#2d6a68') }, uFogCol: { value: new THREE.Color() }, uFogD: { value: .0004 },
     uDayLight: { value: 1 }, uWaveH: { value: .6 }, uAlpha: { value: .85 }, uBoat: { value: new THREE.Vector3() }, uFoamBoat: { value: .6 },
     uLampP: { value: Array.from({ length: 4 }, () => new THREE.Vector3(0, -100, 0)) }, uLampC: { value: Array.from({ length: 4 }, () => new THREE.Color(0, 0, 0)) },
-    uDetail: { value: 1 }, uMoonCol: { value: new THREE.Color(.75, .8, .95) }, uMove: { value: 0 },
+    uDetail: { value: 1 }, uMoonCol: { value: new THREE.Color(.75, .8, .95) }, uMove: { value: 0 }, uRain: { value: 0 },
   };
   const mat = new THREE.ShaderMaterial({
     uniforms: U, vertexShader: oceanVS, fragmentShader: oceanFS, transparent: true, depthWrite: true,

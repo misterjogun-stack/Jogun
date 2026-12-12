@@ -31,7 +31,7 @@ class Game implements GameAPI {
   fishM: FishModel[] = []; land: LandAnim | null = null; kick = 0;
   splash: { pts: THREE.Points; pos: Float32Array; vel: Float32Array; life: Float32Array; n: number };
   thumbs = new Map<string, string>(); frameT = 0; frames = 0; pr = 1; prMax = 1.5; timeAcc = 0;
-  npc: { st: number; t: number; fish: FishModel | null; seat: number; next: number }[] = [];
+  npc: { st: number; t: number; fish: FishModel | null; seat: number; next: number; line?: THREE.Line; sp?: Species; len: number; dur: number; from?: THREE.Vector3 }[] = [];
   lastT = performance.now(); setT = 0;
 
   constructor() {
@@ -49,7 +49,7 @@ class Game implements GameAPI {
     const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: '#e8f4f8', size: .07, transparent: true, opacity: .85, depthWrite: false }));
     pts.frustumCulled = false; pts.renderOrder = 3; this.world.scene.add(pts);
     this.splash = { pts, pos, vel: new Float32Array(n * 3), life: new Float32Array(n), n };
-    for (let i = 0; i < 4; i++) this.npc.push({ st: 0, t: 0, fish: null, seat: [6, 3, 2, 1][i], next: 20 + Math.random() * 40 });
+    for (let i = 0; i < 4; i++) this.npc.push({ st: 0, t: 0, fish: null, seat: [6, 3, 2, 1][i], next: 20 + Math.random() * 40, len: 0, dur: 5 });
     this.applySettings();
     // 타이틀 장면
     this.world.setLocation(LOC.harbor, 3); this.world.setCam('title');
@@ -123,7 +123,8 @@ class Game implements GameAPI {
     if (!this.trip) return;
     const st = this.trip.stats; this.save.counters.maxTripKg = Math.max(this.save.counters.maxTripKg || 0, st.kg);
     this.checkMissions(); persist(this.save, true);
-    this.clearFish(); this.land = null; this.inTrip = false; this.paused = false; this.sim = null; this.hud.show(false);
+    this.clearFish(); for (const n of this.npc) { if (n.fish) { this.world.scene.remove(n.fish.group); n.fish.dispose(); n.fish = null; } n.st = 0; n.t = 0; if (n.line) n.line.visible = false; }
+    this.land = null; this.inTrip = false; this.paused = false; this.sim = null; this.hud.show(false);
     document.getElementById('sheet')!.className = '';
     this.menus.show('summary', { stats: st }); this.trip = null;
     this.world.setCam('title'); this.world.moving = 0;
@@ -324,34 +325,74 @@ class Game implements GameAPI {
   }
 
   // ── 동승객 ──
+  // 동승객: 줄이 물에 들어가 있고 → 입질·펌핑 파이팅(몸 젖힘, 수면 물보라) → 들어올림 → 매달려 퍼덕 → 발밑 통에 담기
   updateNPC(dt: number) {
     const W = this.world; const tr = this.trip!; const s = this.sim!;
     const act = activeSpecies({ ...tr.env, lightBoost: 1.2 }).slice(0, 6); const sum = act.reduce((a, x) => a + x.a, 0);
+    const tip = new THREE.Vector3(), base = new THREE.Vector3();
     W.boat.anglers.forEach((a, i) => {
       const n = this.npc[i]; n.t += dt;
       const segs: THREE.Object3D[] = []; a.rodPivot.traverse(o => { if (o !== a.rodPivot && o.type === 'Group') segs.push(o); });
-      let bend = 0;
+      a.tip.getWorldPosition(tip); a.g.getWorldPosition(base);
+      const out = Math.sign(base.x) || 1; // 바깥(바다) 방향
+      if (!n.line) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12), 3));
+        n.line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: '#e8f2f0', transparent: true, opacity: .55 })); n.line.frustumCulled = false; W.scene.add(n.line); }
+      let bend = 0, lean = 0; const moving = s.phase === 'moving';
+      // 줄이 수면에 들어가는 지점: 파이팅 중엔 점점 배 쪽으로
+      const pull = n.st === 1 ? Math.min(1, n.t / n.dur) : n.st >= 2 ? 1 : 0;
+      const entry = new THREE.Vector3(base.x + out * (2.6 - pull * 1.7) + Math.sin(W.t * .3 + i) * .2, 0, tip.z + Math.sin(W.t * .5 + i) * .3);
+      entry.y = W.wf.height(entry.x, entry.z);
       if (n.st === 0) {
-        a.rodPivot.rotation.x = -1.05 + Math.max(0, Math.sin(n.t * .9 + i * 2)) * .25 * (s.phase === 'moving' ? 0 : 1);
+        a.rodPivot.rotation.x = -1.05 + Math.max(0, Math.sin(n.t * .9 + i * 2)) * .25 * (moving ? 0 : 1);
         n.next -= dt;
-        if (n.next < 0 && s.phase !== 'moving' && act.length) { n.next = 25 + Math.random() * 50 / Math.max(.2, sum); if (Math.random() < Math.min(.85, sum * .6)) { n.st = 1; n.t = 0; } }
+        if (n.next < 0 && !moving && act.length) { n.next = 25 + Math.random() * 50 / Math.max(.2, sum);
+          if (Math.random() < Math.min(.85, sum * .6)) {
+            let x = Math.random() * sum; let sp = act[0].s; for (const q of act) { x -= q.a; if (x <= 0) { sp = q.s; break; } }
+            n.sp = sp; n.len = Math.round(sp.len[2] * (.75 + Math.random() * .45)); n.dur = 4 + Math.min(10, n.len / 8) + Math.random() * 2;
+            n.st = 1; n.t = 0; this.hud.toast(`${n.seat}번 자리 히트!`, 'npc', 1500);
+          } }
       } else if (n.st === 1) {
-        bend = .5 + Math.sin(n.t * 6) * .12; a.rodPivot.rotation.x = -.75 + Math.sin(n.t * 2.2) * .12;
-        if (n.t > 5 + Math.random() * 2) {
-          n.st = 2; n.t = 0; let x = Math.random() * sum; let sp = act[0].s; for (const q of act) { x -= q.a; if (x <= 0) { sp = q.s; break; } }
-          const len = Math.round(sp.len[2] * (.8 + Math.random() * .4));
-          n.fish = makeFishModel(sp, len); n.fish.setPose('hold'); W.scene.add(n.fish.group); sfx.splash(.5);
-          this.hud.toast(`${n.seat}번 자리 조사님 ${sp.name} ${len}cm!`, 'npc', 2600);
+        const pump = Math.sin(n.t * 1.5); const big = Math.min(1, n.len / 70);
+        bend = .45 + big * .4 + Math.sin(n.t * 7) * .08 * (1 + big); a.rodPivot.rotation.x = -.8 + pump * .2; lean = .1 + big * .08 + pump * .03;
+        if (n.t > n.dur - 1.4 && Math.random() < dt * 6) { this.spawnSplash(entry, 3 + Math.floor(big * 5), 1 + big * 1.5); if (Math.random() < .35) sfx.splash(.35 + big * .4); }
+        if (n.t > n.dur) {
+          n.st = 2; n.t = 0; n.fish = makeFishModel(n.sp, n.len); n.fish.setPose('flop'); W.scene.add(n.fish.group);
+          this.spawnSplash(entry, 10, 1.6); sfx.splash(.7);
         }
-      } else if (n.st === 2) {
-        a.rodPivot.rotation.x = -.35; bend = .3;
-        if (n.fish) { const p = new THREE.Vector3(); a.tip.getWorldPosition(p); n.fish.group.position.copy(p).add(new THREE.Vector3(0, -.15 - n.fish.len * .5, 0)); n.fish.group.rotation.set(0, 0, Math.PI / 2); n.fish.update(dt, W.t); }
-        if (n.t > 3) { n.st = 0; n.t = 0; if (n.fish) { W.scene.remove(n.fish.group); n.fish.dispose(); n.fish = null; } }
+      } else if (n.st === 2 || n.st === 3) {
+        // 2: 물에서 뽑아 올림(1초) / 3: 끝에 매달려 퍼덕(1.6초)
+        a.rodPivot.rotation.x = n.st === 2 ? -.8 + Math.min(1, n.t) * .45 : -.35; bend = .35; lean = .05;
+        const L = n.fish!.len > 3 ? n.fish!.len / 100 : n.fish!.len;
+        const hang = tip.clone().add(new THREE.Vector3(0, -.25 - L * .5, 0));
+        const k = n.st === 2 ? 1 - Math.pow(1 - Math.min(1, n.t), 3) : 1;
+        n.fish!.group.position.lerpVectors(entry, hang, k);
+        n.fish!.group.rotation.set(0, 0, Math.PI / 2 + Math.sin(W.t * 9) * .35); n.fish!.update(dt, W.t);
+        if (n.st === 2 && n.t > 1) { n.st = 3; n.t = 0; }
+        else if (n.st === 3 && n.t > 1.6) { n.st = 4; n.t = 0; n.from = n.fish!.group.position.clone(); sfx.flop(); }
+      } else if (n.st === 4) {
+        // 발밑 통으로
+        a.rodPivot.rotation.x = -.6; const k = Math.min(1, n.t / .8);
+        const bucket = base.clone().add(new THREE.Vector3(-out * .55, .15, .35));
+        n.fish!.group.position.lerpVectors(n.from!, bucket, k).add(new THREE.Vector3(0, Math.sin(k * Math.PI) * .35, 0));
+        n.fish!.group.scale.setScalar(1 - k * .5); n.fish!.update(dt, W.t);
+        if (k >= 1) { this.hud.toast(`${n.seat}번 자리 조사님 ${n.sp!.name} ${n.len}cm!`, 'npc', 2600); sfx.thump(.35);
+          W.scene.remove(n.fish!.group); n.fish!.dispose(); n.fish = null; n.st = 0; n.t = 0; }
       }
       segs.forEach((g, k) => { g.rotation.x = bend * .14 * (k / segs.length + .3); });
-      a.g.position.y = 1.0; a.g.rotation.z = Math.sin(W.t * .8 + i) * .02;
+      a.g.position.y = 1.0; a.g.rotation.z = Math.sin(W.t * .8 + i) * .02 + lean * -out * .4; a.g.rotation.x = 0;
+      // 낚싯줄: 초릿대 → (처짐) → 수면 → 물속
+      const pa = n.line.geometry.attributes.position as THREE.BufferAttribute;
+      const showLine = !moving && n.st !== 3 && n.st !== 4;
+      n.line.visible = showLine;
+      if (showLine) {
+        const end = n.st === 2 ? n.fish!.group.position : entry;
+        const mid = tip.clone().lerp(end, .5); mid.y -= n.st === 0 ? .35 : .05;
+        pa.setXYZ(0, tip.x, tip.y, tip.z); pa.setXYZ(1, mid.x, mid.y, mid.z); pa.setXYZ(2, end.x, end.y, end.z); pa.setXYZ(3, end.x - out * .3, end.y - 3, end.z);
+        pa.needsUpdate = true;
+      }
     });
   }
+
 
   // ── 메인 루프 ──
   loop() {
