@@ -79,7 +79,7 @@ const S = (c: string, r = .5, m = 0, extra: any = {}) => new THREE.MeshStandardM
 
 export interface Angler { g: THREE.Group; rodPivot: THREE.Group; tip: THREE.Object3D; arm: THREE.Group; facing: number; state: number; t: number; fish?: THREE.Object3D | null; catchT: number; }
 
-function makeAngler(vest: string, cap: string, jacket: string, pants = '#2b2f36'): Angler {
+export function makeAngler(vest: string, cap: string, jacket: string, pants = '#2b2f36'): Angler {
   const g = new THREE.Group();
   const skin = S('#c99a7a', .7);
   const legG = new THREE.CapsuleGeometry(.09, .7, 4, 8);

@@ -39,7 +39,7 @@ class Game implements GameAPI {
     this.world = new World(document.getElementById('gl') as HTMLCanvasElement, q);
     this.applyPR();
     this.menus = new Menus(this); this.hud = new Hud({
-      sim: () => (this.paused || this.land ? null : this.sim), assist: () => this.save.settings.assist || this.save.settings.mode === 'easy', easy: () => this.save.settings.mode === 'easy', lefty: () => this.save.settings.lefty,
+      sim: () => (this.paused || this.land ? null : this.sim), assist: () => this.save.settings.assist || this.save.settings.mode === 'easy', easy: () => this.save.settings.mode === 'easy', view: () => this.cycleView(), lamp: () => this.toggleLamp(), chum: () => this.throwChum(), lefty: () => this.save.settings.lefty,
       look: (dx, dy) => { if (!this.land) this.world.look(dx, dy); }, hookset: () => this.hookset(), menu: () => this.openPause(),
       landing: m => this.sim?.land(m), netKind: () => this.sim?.gear.net.kind || 'net', isCounter: () => !!this.sim?.gear.reel.counter,
       coolerInfo: () => [this.trip?.stats.kg || 0, (COOLERS.find(c => c.id === this.save.equip.cooler) || COOLERS[0]).cap],
@@ -63,7 +63,59 @@ class Game implements GameAPI {
     setTimeout(() => { boot.style.opacity = '0'; setTimeout(() => boot.remove(), 650); }, 250);
     requestAnimationFrame(() => this.loop());
   }
-  slowN = 0; sprayT = 0; floatY = 0;
+  slowN = 0; sprayT = 0; floatY = 0; chumLeft = 30; chumCd = 0;
+  chumFx: { pts: THREE.Points; vel: Float32Array; t: number; target: THREE.Vector3; landed: boolean }[] = []; chumCloud: THREE.Sprite[] = [];
+  // ── 시점: 1인칭 → 3인칭 → 전경 ──
+  cycleView() {
+    const order: ('fp' | 'tp' | 'wide')[] = ['fp', 'tp', 'wide']; const v = order[(order.indexOf(this.save.settings.view || 'fp') + 1) % 3];
+    this.save.settings.view = v; persist(this.save); this.world.setView(v); this.refreshTools();
+    this.hud.toast({ fp: '1인칭 시점', tp: '3인칭 시점 (어깨 뒤)', wide: '전경 시점' }[v], 'info', 1200);
+  }
+  // ── 집어등 켜기/끄기 (배: 배 집어등, 방파제: 휴대용 집어등) ──
+  toggleLamp() {
+    const s = this.sim; if (!s) return; s.lampOn = !s.lampOn;
+    if (this.world.platform === 'pier') this.world.pierLampOn = s.lampOn ? 1 : 0;
+    this.setT = 0; this.refreshTools();
+    this.hud.toast(s.lampOn ? (this.world.night > .3 ? '집어등을 켰어요. 밤 고기(갈치·볼락·오징어)가 모여요.' : '집어등을 켰어요. 효과는 밤에 커져요.') : '집어등을 껐어요.', 'info', 2200);
+  }
+  // ── 밑밥 던지기: 찌(또는 채비) 근처로 크릴 한 주걱 ──
+  throwChum() {
+    const s = this.sim; if (!s || this.chumCd > 0) return;
+    if (this.chumLeft <= 0) { this.hud.toast('밑밥을 다 썼어요.', 'warn', 1500); return; }
+    if (['moving', 'fight', 'surface'].includes(s.phase)) return;
+    this.chumLeft--; this.chumCd = 2.2; s.throwChum(); sfx.cast();
+    const W = this.world; const from = W.tackle.tipWorld.clone().lerp(new THREE.Vector3().setFromMatrixPosition(W.body.matrixWorld), .7);
+    const target = (s.isCastRig() && s.rigH > 3 ? new THREE.Vector3(s.rigPos.x, 0, s.rigPos.z) : new THREE.Vector3(s.rigPos.x - 1.5, 0, s.rigPos.z)).add(new THREE.Vector3((Math.random() - .5) * 2, 0, (Math.random() - .5) * 2));
+    const n = 40, pos = new Float32Array(n * 3), vel = new Float32Array(n * 3);
+    const T = 1.1, d = target.clone().sub(from);
+    for (let i = 0; i < n; i++) { pos[i * 3] = from.x; pos[i * 3 + 1] = from.y; pos[i * 3 + 2] = from.z;
+      vel[i * 3] = d.x / T + (Math.random() - .5) * 1.6; vel[i * 3 + 1] = (d.y + 4.9 * T * T) / T + (Math.random() - .5) * 1.2; vel[i * 3 + 2] = d.z / T + (Math.random() - .5) * 1.6; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: '#d9784a', size: .09, sizeAttenuation: true })); pts.frustumCulled = false; W.scene.add(pts);
+    this.chumFx.push({ pts, vel, t: 0, target, landed: false }); this.refreshTools();
+  }
+  updateChum(dt: number) {
+    const W = this.world; this.chumCd = Math.max(0, this.chumCd - dt);
+    for (const c of this.chumFx) {
+      c.t += dt; const p = c.pts.geometry.attributes.position as THREE.BufferAttribute; let below = 0;
+      for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < -.05) { below++; continue; }
+        c.vel[i * 3 + 1] -= 9.8 * dt; p.setXYZ(i, p.getX(i) + c.vel[i * 3] * dt, y + c.vel[i * 3 + 1] * dt, p.getZ(i) + c.vel[i * 3 + 2] * dt); }
+      p.needsUpdate = true;
+      if (!c.landed && below > p.count * .3) { c.landed = true; sfx.splash(.35); this.spawnSplash(c.target, 8, .7);
+        // 물속으로 퍼지는 크릴 구름
+        for (let k = 0; k < 3; k++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: (W.tackle.floatGlow.material as THREE.SpriteMaterial).map, color: '#c06a3a', transparent: true, opacity: .55, depthWrite: false }));
+          m.position.copy(c.target).add(new THREE.Vector3((Math.random() - .5) * 1.5, -.4 - k * .5, (Math.random() - .5) * 1.5)); m.scale.setScalar(1.2); m.userData.t = 0; W.scene.add(m); this.chumCloud.push(m); } }
+    }
+    this.chumFx = this.chumFx.filter(c => { if (c.t > 3) { W.scene.remove(c.pts); c.pts.geometry.dispose(); return false; } return true; });
+    for (const m of this.chumCloud) { m.userData.t += dt; const t = m.userData.t; m.position.y -= dt * .25; m.scale.setScalar(1.2 + t * .25); (m.material as THREE.SpriteMaterial).opacity = Math.max(0, .55 * (1 - t / 25)); }
+    this.chumCloud = this.chumCloud.filter(m => { if (m.userData.t > 25) { W.scene.remove(m); return false; } return true; });
+  }
+  refreshTools() {
+    const s = this.sim; const v = this.save.settings.view || 'fp';
+    const bv = document.getElementById('bView')!; bv.querySelector('small')!.textContent = { fp: '1인칭', tp: '3인칭', wide: '전경' }[v];
+    const bl = document.getElementById('bLamp')!; bl.classList.toggle('on', !!s?.lampOn);
+    const bc = document.getElementById('bChum') as HTMLButtonElement; bc.querySelector('small')!.textContent = `밑밥 ${this.chumLeft}`; bc.disabled = this.chumLeft <= 0;
+  }
   qualityLevel() { const q = this.save.settings.quality; return q === 'low' ? 0 : q === 'mid' ? 1 : q === 'high' ? 2 : isMobile ? 1 : 2; }
   applyPR() {
     const q = this.save.settings.quality; const dpr = window.devicePixelRatio || 1;
@@ -106,8 +158,10 @@ class Game implements GameAPI {
     const sim = new FishingSim(); sim.assist = this.save.settings.assist;
     const gear = resolveGear(this.save.equip); sim.setup(env, gear); sim.skill = this.level();
     sim.easy = this.save.settings.mode === 'easy';
+    sim.lampBoost = pier ? 1.35 : gear.lightBoost; sim.lampOn = !pier; this.world.pierLampOn = 0; this.chumLeft = 30; this.chumCd = 0;
+    this.world.view = this.save.settings.view || 'fp';
     if (pier) { sim.newSpot(); sim.phase = 'ready'; this.trip.travelLeft = 0; } else { sim.phase = 'moving'; sim.moveT = 6; }
-    this.sim = sim; this.applyGearVisual(gear);
+    this.sim = sim; this.applyGearVisual(gear); this.refreshTools();
     this.inTrip = true; this.paused = false; this.hud.show(true);
     this.save.stats.trips++; persist(this.save);
     if (pier) this.hud.toast(`<b>${loc.name}</b> 도착! 앞 수심 약 ${sim.spotDepth.toFixed(0)}m. ${sim.isCastRig() ? '찌를 던져 보세요.' : '채비를 내려 보세요.'}`, 'info', 4200);
@@ -129,6 +183,7 @@ class Game implements GameAPI {
     if (!this.trip) return;
     const st = this.trip.stats; this.save.counters.maxTripKg = Math.max(this.save.counters.maxTripKg || 0, st.kg);
     this.checkMissions(); persist(this.save, true);
+    for (const c of this.chumFx) this.world.scene.remove(c.pts); for (const m of this.chumCloud) this.world.scene.remove(m); this.chumFx = []; this.chumCloud = [];
     this.world.setPlatform('boat'); this.clearFish(); for (const n of this.npc) { if (n.fish) { this.world.scene.remove(n.fish.group); n.fish.dispose(); n.fish = null; } n.st = 0; n.t = 0; if (n.line) n.line.visible = false; }
     this.land = null; this.inTrip = false; this.paused = false; this.sim = null; this.hud.show(false);
     document.getElementById('sheet')!.className = '';
@@ -431,7 +486,7 @@ class Game implements GameAPI {
       if (s.phase === 'moving' && tr.travelLeft > 0) tr.hour += tr.travel / 6 * dt; else tr.hour += dt * this.save.settings.timeSpeed / 3600;
       tr.env.hour = tr.hour; W.moving = s.phase === 'moving' ? 1 : 0;
     }
-    this.setT -= dt; if (this.setT <= 0) { this.setT = .25; W.setTime(tr.date, tr.hour, tr.env.weather, tr.env.moonAge); W.setLamps(W.platform === 'pier' ? 0 : W.night, s.gear.lightBoost > 1.2); }
+    this.setT -= dt; if (this.setT <= 0) { this.setT = .25; W.setTime(tr.date, tr.hour, tr.env.weather, tr.env.moonAge); W.setLamps(s.lampOn ? W.night : 0, s.gear.lightBoost > 1.2); }
     // 입력 → 시뮬
     const reelIn = run && !this.land ? this.hud.reelInput(dt) : 0;
     const canReel = ['fishing', 'biting', 'fight', 'surface', 'snag'].includes(s.phase);
@@ -519,6 +574,7 @@ class Game implements GameAPI {
     sfx.setSpool(s.phase === 'dropping' && s.spoolFree ? Math.min(3.6, .9 + s.gear.sinker * .028) : 0);
     // 동승객 · 시간
     if (run && W.platform === 'boat') this.updateNPC(dt);
+    this.updateChum(dt);
     // 초보: 드랙·로드 각도 자동
     if (s.easy) { s.drag = Math.max(1, Math.round(Math.min(s.gear.line.str, s.gear.leader.str, s.gear.reel.drag) * .38 * 2) / 2); if (s.phase === 'fight' || s.phase === 'surface') s.rodTarget = .72; }
     if (run && !tr.ending && tr.hour >= tr.endHour && !['fight', 'surface', 'landed', 'biting'].includes(s.phase) && !this.land) {

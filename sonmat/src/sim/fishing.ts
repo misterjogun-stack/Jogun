@@ -29,6 +29,8 @@ export interface SimEvent { type: string; text?: string; kind?: string; data?: a
 
 function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 
+const CHUM_K: Record<string, number> = { gamseong: 1.4, bollak: 1, jeongaeng: 1.3, godeungeo: 1.3, noraemi: .8, chamdom: .9, ureok: .5, nongeo: .5, galchi: .4, gapo: .3, muneo: .1, jjukkumi: 0, hongeo: 0 };
+
 export class FishingSim {
   phase: Phase = 'ready'; env!: Env; gear!: Gear; loc!: Location;
   events: SimEvent[] = [];
@@ -84,6 +86,9 @@ export class FishingSim {
   isCastRig() { return this.gear.rig.tech === 'cast' || this.gear.rig.tech === 'float'; }
   isFloat() { return this.gear.rig.tech === 'float'; }
   easy = false; floatDepth = 0; floatSet = false;
+  // 집어등(켜짐/세기) · 밑밥(농도 0~1, 90초에 걸쳐 흩어짐)
+  lampOn = true; lampBoost = 1; chum = 0;
+  throwChum() { this.chum = Math.min(1, this.chum + .45); }
   // 찌밑수심 자동: 바닥 고기는 바닥 바로 위, 그 외엔 중층
   autoFloatDepth() { return Math.max(1.5, this.bottom - .7); }
   adjFloat(d: number) { this.floatDepth = Math.max(1, Math.min(this.bottom - .2, (this.floatDepth || this.autoFloatDepth()) + d)); this.floatSet = true; this.msg(`찌밑수심 ${this.floatDepth.toFixed(1)}m`); }
@@ -203,7 +208,7 @@ export class FishingSim {
     const rigE = s.rigs[g.rig.id] || 0; if (!rigE) return 0;
     if (!rigAccepts(g.rig, g.bait)) return 0;
     const baitE = s.baits[baitKey(g.bait)] ?? .25;
-    const act = speciesActivity({ ...this.env, lightBoost: g.lightBoost }, s); if (act <= 0) return 0;
+    const act = speciesActivity({ ...this.env, lightBoost: this.lampOn ? this.lampBoost : 1 }, s); if (act <= 0) return 0;
     let f = act * rigE * baitE * this.zoneFactor(s) * this.techFactor(s);
     // 목줄 시인성
     const clar = Math.min(1, this.loc.clarity / 18);
@@ -217,6 +222,8 @@ export class FishingSim {
     }
     if (this.slackLen > 2.5) f *= .6;
     if (this.arrivedBoost > 0) f *= 1.3;
+    // 밑밥: 크릴 냄새에 모이는 고기일수록 효과 큼 (찌낚시와 궁합)
+    if (this.chum > 0) f *= 1 + this.chum * (CHUM_K[s.id] ?? .25) * (this.isFloat() ? 1.3 : .8);
     return f * .26 * (1 + this.skill * .02);
   }
 
@@ -343,6 +350,7 @@ export class FishingSim {
 
   // ── 메인 업데이트 ──
   update(dt: number, tipWorld: THREE.Vector3) {
+    this.chum = Math.max(0, this.chum - dt / 90);
     this.t += dt; this.tipPos.copy(tipWorld); this.events.length = this.events.length; // keep
     this.updateBottom(dt);
     if (this.arrivedBoost > 0) this.arrivedBoost -= dt;

@@ -1,6 +1,6 @@
 // 메뉴 화면 — 타이틀 · 포인트 · 채비 · 상점 · 도감 · 기록 · 미션 · 설정 · 결과
 import { SPECIES, SP, Species, isClosed, legalLimit } from '../data/species';
-import { LOCATIONS, LOC, RODS, REELS, LINES, LEADERS, RIGS, BAITS, HOOKS, NETS, COOLERS, LIGHTS, SINKERS, SINKER_PRICE, MISSIONS, ALL_ITEMS, CAT_LABEL, Location, Item } from '../data/world';
+import { LOCATIONS, LOC, RODS, REELS, LINES, LEADERS, RIGS, BAITS, HOOKS, NETS, COOLERS, LIGHTS, SINKERS, SINKER_PRICE, MISSIONS, ALL_ITEMS, CAT_LABEL, Location, Item, Rig } from '../data/world';
 import { SaveData, level, save as persist } from '../core/save';
 import { weatherFor, surfaceTemp, lunarAge, mulTtae, moonPhaseLabel, activeSpecies, DEPART_HOUR, DEPART_LABEL, fmtDate, closedList, recommendedSinker, tideAt, Env } from '../core/conditions';
 import { rigAccepts, resolveGear } from '../sim/fishing';
@@ -23,9 +23,16 @@ const SLOT: { key: string; label: string; list: Item[] }[] = [
 ];
 const SHOP_TABS = [['rod', '로드'], ['reel', '릴'], ['line', '원줄'], ['leader', '목줄'], ['rig', '채비'], ['bait', '미끼·루어'], ['hook', '바늘'], ['sinker', '봉돌'], ['net', '뜰채'], ['cooler', '쿨러'], ['light', '집어등']];
 
+// 장비를 고르는 대신 '낚시 방법'만 고른다
+const METHODS = [
+  { key: 'float', icon: '🎈', label: '찌낚시', desc: '던져 두고 찌가 잠기면 챔질', test: (r: Rig) => r.tech === 'float' },
+  { key: 'bottom', icon: '⬇️', label: '바닥 낚시', desc: '미끼 달아 바닥에 내리고 기다리기', test: (r: Rig) => r.tech === 'vertical' && r.cat === 'natural' },
+  { key: 'lure', icon: '🎯', label: '루어·에기', desc: '가짜 미끼를 움직여 유혹하기', test: (r: Rig) => !(r.tech === 'float') && !(r.tech === 'vertical' && r.cat === 'natural') },
+];
+
 export class Menus {
   el = document.getElementById('screen')!; modal = document.getElementById('modal')!;
-  autoKey = ''; g: GameAPI; dateOff = 0; depart = 'dawn'; selLoc = ''; target = ''; slot = 'rig'; shopTab = 'rod'; dexSel = ''; cur = ''; back = 'title';
+  autoKey = ''; method = ''; detail = false; g: GameAPI; dateOff = 0; depart = 'dawn'; selLoc = ''; target = ''; slot = 'rig'; shopTab = 'rod'; dexSel = ''; cur = ''; back = 'title';
   constructor(g: GameAPI) {
     this.g = g;
     this.el.addEventListener('click', e => this.onClick(e));
@@ -119,7 +126,16 @@ export class Menus {
     const act = activeSpecies(env).slice(0, 10);
     if (!this.target || !act.find(a => a.s.id === this.target)) this.target = act[0]?.s.id || '';
     const easy = this.s.settings.mode === 'easy';
-    if (easy && !inTrip && this.autoKey !== this.selLoc + this.target) { this.autoKey = this.selLoc + this.target; this.autoGear(true); }
+    const own = (id: string) => this.s.owned.includes(id); const pier = l.platform === 'pier';
+    const mInfo = METHODS.map(m => {
+      const rigs = RIGS.filter(r => own(r.id) && m.test(r));
+      const fish = act.map(a => ({ s: a.s, sc: a.a * Math.max(0, ...rigs.map(r => a.s.rigs[r.id] || 0)) * (pier && m.key === 'float' ? 1.3 : 1) })).filter(x => x.sc > .02).sort((a, b) => b.sc - a.sc);
+      return { ...m, ready: rigs.length > 0, fish, score: fish.slice(0, 3).reduce((a, x) => a + x.sc, 0) };
+    });
+    if (!this.method || !mInfo.find(m => m.key === this.method && m.ready && m.fish.length)) this.method = [...mInfo].filter(m => m.ready && m.fish.length).sort((a, b) => b.score - a.score)[0]?.key || 'bottom';
+    const curM = mInfo.find(m => m.key === this.method)!;
+    if (!curM.fish.find(f => f.s.id === this.target)) this.target = curM.fish[0]?.s.id || this.target;
+    if (!inTrip && this.autoKey !== this.selLoc + this.method + this.target) { this.autoKey = this.selLoc + this.method + this.target; this.autoGear(true); }
     const e = this.s.equip as any;
     const slots = SLOT.map(sl => `<button class="slot ${this.slot === sl.key ? 'on' : ''}" data-slot="${sl.key}"><small>${sl.label}</small><b>${(ALL_ITEMS[e[sl.key]] || { name: '-' }).name}</b></button>`).join('')
       + `<button class="slot ${this.slot === 'sinker' ? 'on' : ''}" data-slot="sinker"><small>봉돌</small><b>${e.sinker}호 (${Math.round(e.sinker * 3.75)}g)</b></button>`;
@@ -132,17 +148,21 @@ export class Menus {
       list = items.map(i => `<button class="item ${e[this.slot] === i.id ? 'on' : ''}" data-eq="${this.slot}" data-id="${i.id}">${(i as any).color && this.slot === 'bait' ? `<span class="sw" style="background:${(i as any).color}"></span>` : ''}<div><div class="nm">${i.name}</div><div class="ds">${this.itemSpec(this.slot, i)}${i.desc ? ' · ' + i.desc : ''}</div></div></button>`).join('')
         || '<div class="muted">이 채비에 맞는 미끼가 없어요. 상점에서 구입하세요.</div>';
     }
-    const warns = easy && !inTrip ? '<div class="card" style="border-color:var(--sea)"><b>🎣 초보 모드</b> — 잡고 싶은 고기만 고르면 채비가 자동으로 맞춰져요. 바로 출발하세요!</div>' : this.gearWarnings(env);
+    const warns = this.gearWarnings(env);
     return `<div class="wrap">${this.head(inTrip ? '채비 변경' : '채비 준비', inTrip ? 'pause' : 'map')}
       <div class="card"><div class="cat" style="color:var(--sea);font-weight:800;font-size:12px">${l.cat}</div><h3>${l.name}</h3>
         <div class="muted">${inTrip ? '현재 조건 기준' : fmtDate(d) + ' · ' + DEPART_LABEL[this.depart]} · 권장 봉돌 약 ${recommendedSinker(l, (l.depth[0] + l.depth[1]) / 2, tideAt(env.date, env.hour, env.tideStrength).speed)}호</div>
-        <div class="muted" style="margin-top:10px">노릴 어종</div>
-        <div class="seg" style="margin-top:6px">${act.map(a => `<button class="${this.target === a.s.id ? 'on' : ''}" data-tg="${a.s.id}">${a.s.name}</button>`).join('') || '<span class="muted">출현 어종 없음</span>'}</div>
-        ${this.target ? `<div class="row" style="margin-top:10px"><button class="btn t" data-act="auto">${SP[this.target].name} 추천 채비 자동 선택</button></div><div class="muted" style="margin-top:8px;line-height:1.5">${SP[this.target].tip}</div>` : ''}
       </div>
-      ${warns}
-      <div class="slots">${slots}</div>
-      <div class="card">${list}</div>
+      <div class="muted" style="margin:12px 2px 6px;font-weight:800">어떤 낚시를 할까요?</div>
+      <div class="mgrid">${mInfo.map(m => `<button class="mcard ${this.method === m.key ? 'on' : ''}" data-meth="${m.key}" ${m.ready ? '' : 'disabled'}>
+        <span class="mi">${m.icon}</span><b>${m.label}</b><small>${m.ready ? (m.fish.length ? m.fish.slice(0, 3).map(f => f.s.name).join('·') : '지금은 입질 적음') : '상점에서 채비 구입'}</small></button>`).join('')}</div>
+      <div class="muted" style="margin:12px 2px 6px;font-weight:800">노릴 고기 <span style="font-weight:600">(자동으로 골라져 있어요)</span></div>
+      <div class="seg">${curM.fish.slice(0, 6).map(f => `<button class="${this.target === f.s.id ? 'on' : ''}" data-tg="${f.s.id}">${f.s.name}</button>`).join('') || '<span class="muted">이 방법으로 노릴 고기가 없어요.</span>'}</div>
+      <div class="card" style="margin-top:12px"><div class="muted" style="font-weight:800;margin-bottom:6px">✅ 장비 자동 준비 완료</div>
+        <div class="kit">${[['낚싯대', e.rod], ['릴', e.reel], ['채비', e.rig], ['미끼', e.bait]].map(([k, id]) => `<div><small>${k}</small><b>${(ALL_ITEMS[id] || { name: '-' }).name}</b></div>`).join('')}</div>
+        ${easy ? '' : `<button class="btn t" style="margin-top:10px;width:100%" data-act="detail">${this.detail ? '세부 장비 접기 ▴' : '세부 장비 직접 바꾸기 ▾'}</button>`}
+      </div>
+      ${!easy && this.detail ? `${warns}<div class="slots">${slots}</div><div class="card">${list}</div>` : ''}
       <div style="position:sticky;bottom:0;padding:10px 0 4px;background:linear-gradient(transparent,rgba(4,12,20,.95) 30%)"><button class="big" style="width:100%" data-act="${inTrip ? 'applyGear' : 'depart'}">${inTrip ? '적용하고 계속 낚시' : '출항하기'}</button></div>
     </div>`;
   }
@@ -189,7 +209,8 @@ export class Menus {
     const t = SP[this.target]; if (!t) return; const e = this.s.equip as any; const own = (id: string) => this.s.owned.includes(id);
     const l = LOC[this.selLoc];
     const pier = l.platform === 'pier'; const rs = (r: typeof RIGS[0]) => (t.rigs[r.id] || 0) * (pier ? (r.tech === 'float' ? 1.25 : r.tech === 'vertical' ? .7 : 1) : (r.tech === 'float' ? .8 : 1));
-    const rigs = RIGS.filter(r => own(r.id) && t.rigs[r.id]).sort((a, b) => rs(b) - rs(a));
+    const mt = METHODS.find(m => m.key === this.method);
+    const rigs = RIGS.filter(r => own(r.id) && t.rigs[r.id] && (!mt || mt.test(r))).sort((a, b) => rs(b) - rs(a));
     const best = RIGS.filter(r => t.rigs[r.id]).sort((a, b) => t.rigs[b.id] - t.rigs[a.id])[0];
     const missing: string[] = [];
     if (rigs[0]) e.rig = rigs[0].id; if (best && !own(best.id)) missing.push(best.name);
@@ -358,6 +379,7 @@ export class Menus {
     if (d.loc) { this.selLoc = d.loc; this.target = ''; return this.show('gear'); }
     if (d.unlock) { const l = LOC[d.unlock]; if (s.money >= l.unlock) { s.money -= l.unlock; s.unlocked.push(l.id); persist(s, true); sfx.coin(); } return this.show('map'); }
     if (d.tg) { this.target = d.tg; return this.show('gear'); }
+    if (d.meth) { this.method = d.meth; this.target = ''; return this.show('gear'); }
     if (d.slot) { this.slot = d.slot; return this.show('gear'); }
     if (d.eq) {
       const e = s.equip as any; e[d.eq] = d.eq === 'sinker' ? Number(d.id) : d.id;
@@ -374,6 +396,7 @@ export class Menus {
       (s.settings as any)[d.set] = v; persist(s, true); this.g.applySettings(); return this.show('settings');
     }
     switch (d.act) {
+      case 'detail': this.detail = !this.detail; return this.show('gear');
       case 'mode_easy': s.settings.mode = 'easy'; persist(s); return this.show(this.cur || 'title');
       case 'mode_pro': s.settings.mode = 'pro'; persist(s); return this.show(this.cur || 'title');
       case 'dprev': this.dateOff--; return this.show('map');
