@@ -63,7 +63,7 @@ class Game implements GameAPI {
     setTimeout(() => { boot.style.opacity = '0'; setTimeout(() => boot.remove(), 650); }, 250);
     requestAnimationFrame(() => this.loop());
   }
-  slowN = 0;
+  slowN = 0; sprayT = 0;
   qualityLevel() { const q = this.save.settings.quality; return q === 'low' ? 0 : q === 'mid' ? 1 : q === 'high' ? 2 : isMobile ? 1 : 2; }
   applyPR() {
     const q = this.save.settings.quality; const dpr = window.devicePixelRatio || 1;
@@ -105,7 +105,7 @@ class Game implements GameAPI {
     sim.phase = 'moving'; sim.moveT = 6; this.sim = sim; this.applyGearVisual(gear);
     this.inTrip = true; this.paused = false; this.hud.show(true);
     this.save.stats.trips++; persist(this.save);
-    this.hud.toast(`<b>${josa(loc.name, '으로/로')}</b> 출항! 이동 시간 약 ${loc.travel}분`, 'cap', 4200);
+    sfx.voice('v_depart', .4); this.hud.toast(`<b>${josa(loc.name, '으로/로')}</b> 출항! 이동 시간 약 ${loc.travel}분`, 'cap', 4200);
     if (w.kind === 'fog') this.hud.toast('해무가 짙어요. 시야가 좁습니다.', 'warn');
     if (!this.save.tutorial) this.hud.tutStep = 0;
   }
@@ -149,7 +149,7 @@ class Game implements GameAPI {
       case 'hookset': if (e.kind === 'miss') { hud.cue('헛챔질', 'bad'); hud.toast(e.text!, 'warn', 2000); } break;
       case 'hooked': {
         sfx.thump(1.3); vibrate(vib, [60, 40, 90]); hud.cue('히트!', 'good', 1100);
-        const w = e.data.w; hud.toast(w > 4 ? '엄청 무겁다! 대물 예감!' : w > 1.2 ? '묵직한 손맛! 드랙을 확인하세요' : '걸었다! 천천히 감아 올리세요', 'good');
+        const w = e.data.w; if (w > 1.2 || Math.random() < .3) sfx.voice('v_hit', .5); hud.toast(w > 4 ? '엄청 무겁다! 대물 예감!' : w > 1.2 ? '묵직한 손맛! 드랙을 확인하세요' : '걸었다! 천천히 감아 올리세요', 'good');
         this.clearFish(); const f = s.fish[0]; const m = makeFishModel(f.sp, f.len); m.setPose('fight'); this.world.scene.add(m.group); this.fishM.push(m);
         this.trip!.revealed = false;
         if (this.hud.tutStep >= 0) this.hud.tutStep = 1; break;
@@ -185,12 +185,12 @@ class Game implements GameAPI {
       case 'splash': sfx.plop(); this.spawnSplash(s.rigPos.clone().setY(0), 10, 1.2); break;
       case 'captainmove': {
         if (this.trip!.ending) break;
-        sfx.horn(2); hud.toast('포인트 이동합니다! 채비 올려 주세요~', 'cap', 3500); this.trip!.pendingMove = true;
+        sfx.horn(2); sfx.voice('v_move', 1.6); hud.toast('포인트 이동합니다! 채비 올려 주세요~', 'cap', 3500); this.trip!.pendingMove = true;
         if (['fishing', 'dropping', 'biting'].includes(s.phase)) s.reup(); else if (s.phase === 'ready') this.startMove();
         break;
       }
       case 'arrived': {
-        sfx.horn(1); this.world.moving = 0;
+        sfx.horn(1); sfx.voice(Math.random() < .5 ? 'v_drop' : 'v_drop2', .9); this.world.moving = 0;
         const rec = s.recSinker();
         hud.toast(`자, 내리세요! 수심 <b>${s.spotDepth.toFixed(0)}m</b>. ${this.trip!.travelLeft > 0 ? s.loc.captain : ''} (권장 봉돌 ${rec}호)`, 'cap', 5200);
         this.trip!.travelLeft = 0;
@@ -205,11 +205,11 @@ class Game implements GameAPI {
     this.save.money = Math.max(0, this.save.money - c); persist(this.save); this.hud.toast(`채비 손실 −${won(c)}`, 'bad', 2400);
   }
   startMove() { const s = this.sim!; this.trip!.pendingMove = false; s.phase = 'moving'; s.moveT = 7; this.world.moving = 1; this.clearFish(); }
-  finishTrip() { this.hud.toast('입항합니다. 수고하셨습니다!', 'cap'); setTimeout(() => this.endTrip(), 1600); }
+  finishTrip() { sfx.voice('v_home'); this.hud.toast('입항합니다. 수고하셨습니다!', 'cap'); setTimeout(() => this.endTrip(), 1600); }
 
   // ── 랜딩 연출 ──
   startLanding(list: { sp: Species; len: number; w: number; trophy: boolean }[], method: string) {
-    const s = this.sim!; sfx.splash(1.1); if (method === 'net') sfx.net();
+    const s = this.sim!; sfx.splash(1.1); if (method === 'net') { sfx.net(); sfx.voice('v_net'); }
     const from = s.fish.map(f => f.pos.clone());
     const ceph = ['octopus', 'squid', 'cuttle'].includes(list[0].sp.body);
     this.land = { t: 0, list, models: this.fishM.slice(), from, method, stage: 0, ink: ceph && list[0].sp.fight.ink && Math.random() < .6 };
@@ -435,6 +435,15 @@ class Game implements GameAPI {
     });
     if (s.phase === 'surface' && lead && Math.random() < dt * 4) { this.spawnSplash(lead.pos, 4, 1.3); if (Math.random() < .25) sfx.splash(.5); }
     if (this.land) this.updateLanding(dt);
+    // 물보라: 달릴 때 뱃머리, 멈춰 있을 땐 파도가 선체를 칠 때
+    this.sprayT -= dt;
+    if (this.sprayT < 0) {
+      const wave = tr.env.weather.wave;
+      if (W.moving) { this.sprayT = .07; for (const sx of [-1, 1]) this.spawnSplash(new THREE.Vector3(sx * (.9 + Math.random() * .5), .1, -7.4 + Math.random() * 1.5), 2, 2.4); }
+      else { this.sprayT = (1.2 + Math.random() * 2.5) / (.4 + wave); if (wave > .5) { const z = -6 + Math.random() * 11; this.spawnSplash(new THREE.Vector3((Math.random() < .5 ? -1 : 1) * 2.05, .05, z), 3 + Math.floor(wave * 4), .8 + wave); } }
+    }
+    // 드랙이 풀리면 초릿대가 부르르
+    if (s.dragSlip > .05) W.tackle.vib = Math.max(W.tackle.vib, Math.min(.9, .25 + s.dragSlip * .35));
     // 소리
     const night = W.night;
     sfx.setEnv(tr.env.weather.wind, tr.env.weather.wave, W.moving ? 1 : .12, night, tr.env.weather.rain);
@@ -450,7 +459,7 @@ class Game implements GameAPI {
     // 동승객 · 시간
     if (run) this.updateNPC(dt);
     if (run && !tr.ending && tr.hour >= tr.endHour && !['fight', 'surface', 'landed', 'biting'].includes(s.phase) && !this.land) {
-      tr.ending = true; sfx.horn(3); this.hud.toast('오늘 낚시는 여기까지! 철수합니다~ 채비 올려 주세요.', 'cap', 4500);
+      tr.ending = true; sfx.horn(3); sfx.voice('v_end', 2.4); this.hud.toast('오늘 낚시는 여기까지! 철수합니다~ 채비 올려 주세요.', 'cap', 4500);
       if (['fishing', 'dropping'].includes(s.phase)) s.reup(); else if (s.phase === 'ready' || s.phase === 'moving') this.finishTrip();
     }
     if (!this.paused) { this.hud.update(dt, s, tr.env); this.hud.drawSonar(dt, s, tr.env); }

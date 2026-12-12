@@ -198,6 +198,7 @@ export class World {
     syncWaves(this.oceanU, this.wf);
     this.oceanU.uTime.value = t; this.skyU.uTime.value = t;
     this.oceanU.uFoamBoat.value = .45 + this.moving * .6 + (this.weather?.wave || .5) * .2;
+    this.oceanU.uMove.value += (this.moving - this.oceanU.uMove.value) * Math.min(1, dt * .5);
     // 배 흔들림 (선체 4점 파고)
     const h = (x: number, z: number) => this.wf.height(x, z);
     const hb = h(0, -7), hs = h(0, 5.5), hp = h(-1.9, 0), hst = h(1.9, 0);

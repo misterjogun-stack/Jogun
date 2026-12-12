@@ -179,7 +179,7 @@ const oceanFS = /* glsl */`
 ${SKY_GLSL}
 uniform sampler2D uNorm; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uFogCol; uniform float uFogD; uniform float uDayLight;
 uniform vec2 uDrift; uniform float uWaveH; uniform float uAlpha; uniform vec3 uLampP[4]; uniform vec3 uLampC[4]; uniform vec3 uBoat; uniform float uFoamBoat;
-uniform float uDetail; uniform vec3 uMoonCol;
+uniform float uDetail; uniform vec3 uMoonCol; uniform float uMove;
 varying vec3 vWorld; varying vec3 vNormal; varying float vCrest; varying float vDist;
 void main(){
   vec3 V = normalize(cameraPosition - vWorld);
@@ -230,7 +230,20 @@ void main(){
   vec2 bq = (vWorld.xz - uBoat.xz) / vec2(2.15, 8.6);
   float bl = length(bq);
   foam += (smoothstep(0.88, 1.0, bl) * (1.0 - smoothstep(1.0, 1.25, bl))) * smoothstep(0.35, 0.8, fn2) * 0.55 * uFoamBoat;
-  col = mix(col, vec3(0.9, 0.94, 0.96) * (0.12 + 0.88 * uDayLight) + uLampC[0] * 0.12, clamp(foam, 0.0, 0.7));
+  // 항적: 선미 뒤 V자 켈빈 파 + 프로펠러 물살 (배는 -z 방향으로 진행)
+  if (uMove > 0.01) {
+    float wz = vWorld.z - (uBoat.z + 7.0); float wx = abs(vWorld.x - uBoat.x);
+    if (wz > 0.0) {
+      float edge = 1.6 + wz * 0.36; float fall = exp(-wz * 0.012);
+      float vline = exp(-pow((wx - edge) * 0.55, 2.0)) * smoothstep(0.3, 0.7, fn2 + 0.2);
+      float prop = exp(-pow(wx * 0.75, 2.0)) * smoothstep(0.25, 0.65, fn + fn2 * 0.5) * exp(-wz * 0.02);
+      foam += (vline * 1.25 + prop * 1.5) * fall * uMove;
+    }
+    // 뱃머리 하얀 물결
+    float bz = vWorld.z - (uBoat.z - 8.0); float bx = abs(vWorld.x - uBoat.x);
+    if (bz < 1.0 && bz > -6.0) foam += exp(-pow((bx - (0.9 - bz * 0.55)) * 1.6, 2.0)) * smoothstep(0.3, 0.7, fn2) * uMove * 0.9;
+  }
+  col = mix(col, vec3(0.9, 0.94, 0.96) * (0.12 + 0.88 * uDayLight) + uLampC[0] * 0.12, clamp(foam, 0.0, 0.85));
   // 안개
   float fogF = 1.0 - exp(-dist * uFogD);
   col = mix(col, uFogCol, clamp(fogF, 0.0, 1.0));
@@ -248,7 +261,7 @@ export function makeOcean(skyU: any, quality: number) {
     uDeep: { value: new THREE.Color('#0e2f33') }, uShallow: { value: new THREE.Color('#2d6a68') }, uFogCol: { value: new THREE.Color() }, uFogD: { value: .0004 },
     uDayLight: { value: 1 }, uWaveH: { value: .6 }, uAlpha: { value: .85 }, uBoat: { value: new THREE.Vector3() }, uFoamBoat: { value: .6 },
     uLampP: { value: Array.from({ length: 4 }, () => new THREE.Vector3(0, -100, 0)) }, uLampC: { value: Array.from({ length: 4 }, () => new THREE.Color(0, 0, 0)) },
-    uDetail: { value: 1 }, uMoonCol: { value: new THREE.Color(.75, .8, .95) },
+    uDetail: { value: 1 }, uMoonCol: { value: new THREE.Color(.75, .8, .95) }, uMove: { value: 0 },
   };
   const mat = new THREE.ShaderMaterial({
     uniforms: U, vertexShader: oceanVS, fragmentShader: oceanFS, transparent: true, depthWrite: true,

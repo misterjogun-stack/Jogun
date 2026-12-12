@@ -195,6 +195,19 @@ export class Sound {
     if (this.has('gulls')) { this.play('gulls', this.rnd(.25, .5), this.rnd(.92, 1.08)); return; }
     for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) this.tone(1900 + Math.random() * 400, .22, .05, 'triangle', i * .26, -900);
   }
+  // 선장 확성기 음성 (파일이 있을 때만). 확성기처럼 중역만 살리고 살짝 찌그러뜨림
+  lastVoice = 0;
+  voice(nm: string, when = 0) {
+    const ctx = this.ctx, b = this.buf[nm]; if (!ctx || !b) return;
+    if (ctx.currentTime - this.lastVoice < 2.5) return; this.lastVoice = ctx.currentTime + when;
+    const t0 = ctx.currentTime + when; const s = ctx.createBufferSource(); s.buffer = b;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 320;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800;
+    const pk = ctx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 1700; pk.gain.value = 5; pk.Q.value = 1;
+    const ws = ctx.createWaveShaper(); const c = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; c[i] = Math.tanh(x * 1.8) / Math.tanh(1.8); } ws.curve = c;
+    const g = ctx.createGain(); g.gain.value = .9 * (this.man[nm]?.gain ?? 1);
+    s.connect(hp).connect(pk).connect(ws).connect(lp).connect(g).connect(this.fx); s.start(t0);
+  }
   mission() { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, .25, .18, 'triangle', i * .09)); }
 
   setReel(rate: number, load = 0) { this.reelRate = rate; this.reelLoad = load; }   // rate: 초당 클릭(손잡이 속도), load: 0~1 원줄 부하
