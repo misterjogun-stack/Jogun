@@ -56,7 +56,7 @@ export class Sound {
   async load() {
     const ctx = this.ctx!;
     try {
-      const r = await fetch(this.base + 'manifest.json', { cache: 'force-cache' }); if (r.ok) this.man = await r.json();
+      const r = await fetch(this.base + 'manifest.json', { cache: 'no-cache' }); if (r.ok) this.man = await r.json();
     } catch { /* 합성음 사용 */ }
     const names = Object.keys(this.man);
     await Promise.all(names.map(async nm => {
@@ -188,7 +188,7 @@ export class Sound {
   hookset() { if (!this.play('hookset', 1, this.rnd(.95, 1.08))) { this.burst(3500, 2, .12, .5, 'bandpass'); this.tone(240, .1, .3, 'sine', 0, -120); } }
   ink() { this.burst(500, 3, .4, .45, 'bandpass'); this.burst(200, 2, .3, .3, 'lowpass', .1); }
   horn(n = 1) {
-    if (this.has('horn')) { const d = Math.min(1.1, this.buf.horn.duration + .25); for (let i = 0; i < n; i++) this.play('horn', .75, 1, i * d); return; }
+    if (this.has('horn')) { for (let i = 0; i < n; i++) this.play('horn', .75, 1, i * 1.25, 0); return; }
     for (let i = 0; i < n; i++) { this.tone(392, .55, .28, 'square', i * .75); this.tone(196, .55, .2, 'sawtooth', i * .75); }
   }
   gull() {
@@ -261,7 +261,7 @@ export class Sound {
     const tickGr = this.man.drag_tick?.grains?.length || 0;
     let k = 0; while (this.dragPh >= 1 && k++ < 8) {
       this.dragPh -= 1;
-      if (tickGr) this.play('drag_tick', this.rnd(.55, .85), this.rnd(.92, 1.12), k * .012 + Math.random() * .01, Math.floor(Math.random() * tickGr));
+      if (tickGr) this.play('drag_tick', this.rnd(.95, 1.35), this.rnd(.92, 1.12), k * .012 + Math.random() * .01, Math.floor(Math.random() * tickGr));
       else this.burst(4200 + Math.random() * 800, 10, .02, .22);
     }
     if (dr <= 0) this.dragPh = 0;
