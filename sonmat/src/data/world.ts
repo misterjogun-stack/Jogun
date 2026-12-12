@@ -11,12 +11,29 @@ export interface Location {
   unlock: number; travel: number; // 해금 비용, 이동 시간(분)
   departures: ('dawn' | 'morning' | 'afternoon' | 'night')[];
   species: Record<string, number>;
-  scene: 'harbor' | 'west' | 'south' | 'east' | 'fleet' | 'reef' | 'flat' | 'ocean';
+  scene: 'harbor' | 'west' | 'south' | 'east' | 'fleet' | 'reef' | 'flat' | 'ocean' | 'pier' | 'pierin';
+  platform?: 'boat' | 'pier';  // 방파제는 걸어서 가는 포인트
   captain: string;          // 선장님 안내 멘트
   hint: string;
 }
 
 export const LOCATIONS: Location[] = [
+  {
+    id: 'pier_tip', name: '빨간등대 방파제 끝', cat: '방파제 낚시 · 외항', sea: 'south', platform: 'pier',
+    desc: '빨간 등대가 선 방파제 끝자리. 조류가 잘 흘러 감성돔과 볼락이 붙는다. 배 없이 걸어서 가는 무료 포인트.',
+    depth: [7, 13], rocky: .75, current: .65, clarity: 7, water: '#2a6a6a', deep: '#0d3034',
+    unlock: 0, travel: 0, departures: ['dawn', 'morning', 'afternoon', 'night'],
+    species: { gamseong: 1, bollak: .9, noraemi: .75, ureok: .4, jeongaeng: .6, godeungeo: .5, nongeo: .4, galchi: .25, muneo: .2, gapo: .2 },
+    scene: 'pier', captain: '', hint: '구멍찌 반유동 · 전자찌(밤) · 볼락 지그헤드'
+  },
+  {
+    id: 'pier_in', name: '등대항 방파제 안쪽', cat: '방파제 낚시 · 내항', sea: 'south', platform: 'pier',
+    desc: '배들이 묶여 있는 잔잔한 항구 안쪽. 물이 얕고 전갱이·고등어가 떼로 들어온다. 처음 낚시하기 가장 좋은 곳.',
+    depth: [4, 8], rocky: .3, current: .25, clarity: 5, water: '#2f6a62', deep: '#123832',
+    unlock: 0, travel: 0, departures: ['dawn', 'morning', 'afternoon', 'night'],
+    species: { jeongaeng: 1, godeungeo: 1, bollak: .7, noraemi: .5, jjukkumi: .3, gapo: .3, galchi: .2, gamseong: .25 },
+    scene: 'pierin', captain: '', hint: '막대찌 · 카드 채비 · 구멍찌'
+  },
   {
     id: 'harbor', name: '등대항 앞바다', cat: '항구 주변 낚시 포인트', sea: 'south',
     desc: '빨간 등대와 하얀 등대가 마주 선 작은 항구 바로 앞. 수심이 얕고 물이 잔잔해 처음 배를 타는 사람에게 좋다.',
@@ -90,7 +107,7 @@ export interface Rod extends Item { power: number; sens: number; len: number; so
 export interface Reel extends Item { drag: number; speed: number; cap: number; kind: 'spin' | 'bait' | 'electric'; counter: boolean; }
 export interface Line extends Item { str: number; ho: number; }
 export interface Leader extends Item { str: number; vis: number; wire?: boolean; }
-export interface Rig extends Item { tech: 'vertical' | 'cast' | 'both'; cat: string; hooks: number; sink: [number, number]; act: string; usesHook: boolean; }
+export interface Rig extends Item { tech: 'vertical' | 'cast' | 'both' | 'float'; cat: string; hooks: number; sink: [number, number]; act: string; usesHook: boolean; }
 export interface Bait extends Item { cat: string; color: string; }
 export interface Hook extends Item { size: number; } // 1 소 ~ 4 특대
 export interface Net extends Item { max: number; kind: 'net' | 'gaff'; }
@@ -98,6 +115,7 @@ export interface Cooler extends Item { cap: number; }
 export interface Light extends Item { boost: number; }
 
 export const RODS: Rod[] = [
+  { id: 'r_iso', name: '방파제 찌낚시대 1호 5.3m', price: 0, power: 2.6, sens: .92, len: 5.3, soft: .85, cast: true, color: '#3a2a1e', desc: '길고 부드러운 찌낚시 전용대. 찌를 멀리 띄우고 작은 입질도 잘 받아낸다.' },
   { id: 'r_multi', name: '다용도 선상 로드 M 1.9m', price: 0, power: 4.5, sens: .7, len: 1.9, soft: .5, cast: false, color: '#20262e', desc: '우럭·광어·쥐노래미까지 무난한 입문용 선상대.' },
   { id: 'r_light', name: '볼락 라이트 로드 7.6ft', price: 45000, power: 1.8, sens: .97, len: 2.3, soft: .8, cast: true, color: '#2a3a52', desc: '초릿대가 매우 예민해 작은 입질도 보인다. 볼락·전갱이 전용.' },
   { id: 'r_jjukku', name: '쭈꾸미·갑오징어 전용대 1.8m', price: 60000, power: 3.2, sens: .95, len: 1.8, soft: .45, cast: false, color: '#3c2433', desc: '단단한 허리와 예민한 솔리드 초릿대. 쭈꾸미의 묵직함을 잘 전달한다.' },
@@ -112,7 +130,7 @@ export const RODS: Rod[] = [
 ];
 export const REELS: Reel[] = [
   { id: 'l_bait_s', name: '소형 베이트릴', price: 0, drag: 5, speed: .72, cap: 160, kind: 'bait', counter: false, desc: '가볍고 다루기 쉬운 입문용 베이트릴.' },
-  { id: 'l_spin_25', name: '2500번 스피닝릴', price: 40000, drag: 4, speed: .78, cap: 150, kind: 'spin', counter: false, desc: '캐스팅이 쉬운 소형 스피닝. 라이트 게임용.' },
+  { id: 'l_spin_25', name: '2500번 스피닝릴', price: 0, drag: 4, speed: .78, cap: 150, kind: 'spin', counter: false, desc: '캐스팅이 쉬운 소형 스피닝. 라이트 게임용.' },
   { id: 'l_bait_c', name: '카운터 베이트릴', price: 95000, drag: 7, speed: .82, cap: 250, kind: 'bait', counter: true, desc: '풀려 나간 줄 길이가 숫자로 보인다. 수심 맞추기가 쉽다.' },
   { id: 'l_spin_40', name: '4000번 스피닝릴', price: 85000, drag: 9, speed: .95, cap: 220, kind: 'spin', counter: false, desc: '농어·삼치 캐스팅에 알맞은 중형 스피닝.' },
   { id: 'l_jig', name: '지깅 베이트릴', price: 170000, drag: 12, speed: 1.05, cap: 320, kind: 'bait', counter: true, desc: '강한 드랙과 빠른 회수. 지깅의 표준.' },
@@ -137,6 +155,9 @@ export const LEADERS: Leader[] = [
   { id: 'wire', name: '와이어 목줄', str: 24, vis: .85, wire: true, price: 15000, desc: '이빨에 끊기지 않는다. 대신 경계심 많은 고기는 덜 문다.' },
 ];
 export const RIGS: Rig[] = [
+  { id: 'float_bando', name: '구멍찌 반유동 채비', tech: 'float', cat: 'natural', hooks: 1, sink: [0, 3], act: 'still', usesHook: true, price: 0, desc: '던져서 찌가 서면 기다린다. 찌가 쑥 잠기면 챔질. 감성돔·볼락·노래미.' },
+  { id: 'float_stick', name: '막대찌 채비', tech: 'float', cat: 'natural', hooks: 1, sink: [0, 2], act: 'still', usesHook: true, price: 6000, desc: '가늘고 예민한 막대찌. 작은 입질까지 보인다. 전갱이·고등어·볼락.' },
+  { id: 'float_led', name: '전자찌 채비 (밤)', tech: 'float', cat: 'natural', hooks: 1, sink: [0, 3], act: 'still', usesHook: true, price: 9000, desc: '밤에 빛나는 전자찌. 밤 볼락·감성돔, 방파제 갈치.' },
   { id: 'downshot', name: '다운샷 채비', tech: 'vertical', cat: 'soft', hooks: 1, sink: [15, 40], act: 'lift', usesHook: true, price: 0, desc: '봉돌이 맨 아래, 바늘이 위에 달린 바닥 채비. 우럭·광어의 기본.' },
   { id: 'sabiki', name: '카드 채비 (6단)', tech: 'vertical', cat: 'natural', hooks: 6, sink: [10, 120], act: 'lift', usesHook: false, price: 0, desc: '작은 바늘 여러 개. 고등어·전갱이·열기를 줄줄이.' },
   { id: 'jjukku', name: '쭈꾸미 애기 채비 (2단)', tech: 'vertical', cat: 'egi', hooks: 2, sink: [10, 20], act: 'shake', usesHook: false, price: 0, desc: '봉돌 위로 애기 두 개. 바닥을 톡톡 두드리며 유혹한다.' },

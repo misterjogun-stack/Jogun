@@ -25,7 +25,7 @@ const SHOP_TABS = [['rod', '로드'], ['reel', '릴'], ['line', '원줄'], ['lea
 
 export class Menus {
   el = document.getElementById('screen')!; modal = document.getElementById('modal')!;
-  g: GameAPI; dateOff = 0; depart = 'dawn'; selLoc = ''; target = ''; slot = 'rig'; shopTab = 'rod'; dexSel = ''; cur = ''; back = 'title';
+  autoKey = ''; g: GameAPI; dateOff = 0; depart = 'dawn'; selLoc = ''; target = ''; slot = 'rig'; shopTab = 'rod'; dexSel = ''; cur = ''; back = 'title';
   constructor(g: GameAPI) {
     this.g = g;
     this.el.addEventListener('click', e => this.onClick(e));
@@ -52,10 +52,11 @@ export class Menus {
   r_title() {
     const lv = level(this.s.xp); const dexN = Object.keys(this.s.dex).length;
     return `<div class="wrap title">
-      <div><div class="logo">바다 손맛<small>한국 선상낚시 시뮬레이터</small></div></div>
+      <div><div class="logo">바다 손맛<small>한국 바다낚시 시뮬레이터 · 선상 · 방파제</small></div></div>
       <div>
         <div class="pbar"><span>낚시 레벨 <b>Lv.${lv.lv}</b></span><span>보유 <b>${won(this.s.money)}</b></span><span>도감 <b>${dexN}/23</b></span></div>
         <div class="tmenu">
+          <div class="seg mode"><button class="${this.s.settings.mode === 'easy' ? 'on' : ''}" data-act="mode_easy">🎣 초보 모드<small>채비 자동 · 쉬운 조작</small></button><button class="${this.s.settings.mode === 'pro' ? 'on' : ''}" data-act="mode_pro">🏆 선수 모드<small>채비·드랙 직접</small></button></div>
           <button class="big" data-go="map">낚시 시작</button>
           <div class="tgrid">
             <button class="tile" data-go="dex">어종 도감<small>${dexN}종 등록</small></button>
@@ -98,7 +99,7 @@ export class Menus {
     const warn = w.warn && l.id !== 'harbor';
     const td = tideAt(d, env.hour, env.tideStrength);
     return `<div class="card loc">
-      <div class="cat">${l.cat} · 이동 ${l.travel}분</div>
+      <div class="cat">${l.cat} · ${l.platform === 'pier' ? '걸어서 · 무료' : `배 이동 ${l.travel}분`}</div>
       <h3>${l.name}</h3>
       <div class="desc">${l.desc}</div>
       <div class="kv"><span>${w.label}</span><span>${w.windLabel} ${w.wind}m/s</span><span>파고 ${w.wave}m</span><span>수온 ${temp}℃</span><span>수심 ${l.depth[0]}~${l.depth[1]}m</span><span>조류 ${td.stage}</span></div>
@@ -117,6 +118,8 @@ export class Menus {
     const env = inTrip ? this.g.tripEnv()! : this.envFor(l, d, this.depart);
     const act = activeSpecies(env).slice(0, 10);
     if (!this.target || !act.find(a => a.s.id === this.target)) this.target = act[0]?.s.id || '';
+    const easy = this.s.settings.mode === 'easy';
+    if (easy && !inTrip && this.autoKey !== this.selLoc + this.target) { this.autoKey = this.selLoc + this.target; this.autoGear(true); }
     const e = this.s.equip as any;
     const slots = SLOT.map(sl => `<button class="slot ${this.slot === sl.key ? 'on' : ''}" data-slot="${sl.key}"><small>${sl.label}</small><b>${(ALL_ITEMS[e[sl.key]] || { name: '-' }).name}</b></button>`).join('')
       + `<button class="slot ${this.slot === 'sinker' ? 'on' : ''}" data-slot="sinker"><small>봉돌</small><b>${e.sinker}호 (${Math.round(e.sinker * 3.75)}g)</b></button>`;
@@ -129,7 +132,7 @@ export class Menus {
       list = items.map(i => `<button class="item ${e[this.slot] === i.id ? 'on' : ''}" data-eq="${this.slot}" data-id="${i.id}">${(i as any).color && this.slot === 'bait' ? `<span class="sw" style="background:${(i as any).color}"></span>` : ''}<div><div class="nm">${i.name}</div><div class="ds">${this.itemSpec(this.slot, i)}${i.desc ? ' · ' + i.desc : ''}</div></div></button>`).join('')
         || '<div class="muted">이 채비에 맞는 미끼가 없어요. 상점에서 구입하세요.</div>';
     }
-    const warns = this.gearWarnings(env);
+    const warns = easy && !inTrip ? '<div class="card" style="border-color:var(--sea)"><b>🎣 초보 모드</b> — 잡고 싶은 고기만 고르면 채비가 자동으로 맞춰져요. 바로 출발하세요!</div>' : this.gearWarnings(env);
     return `<div class="wrap">${this.head(inTrip ? '채비 변경' : '채비 준비', inTrip ? 'pause' : 'map')}
       <div class="card"><div class="cat" style="color:var(--sea);font-weight:800;font-size:12px">${l.cat}</div><h3>${l.name}</h3>
         <div class="muted">${inTrip ? '현재 조건 기준' : fmtDate(d) + ' · ' + DEPART_LABEL[this.depart]} · 권장 봉돌 약 ${recommendedSinker(l, (l.depth[0] + l.depth[1]) / 2, tideAt(env.date, env.hour, env.tideStrength).speed)}호</div>
@@ -182,10 +185,11 @@ export class Menus {
     } else if (!g.rod.cast) out.push('캐스팅 채비는 캐스팅이 되는 로드(볼락 로드·시바스 로드 등)를 쓰세요.');
     return out.map(t => `<div class="warnbox w">${t}</div>`).join('') + (out.length ? '' : ok.map(t => `<div class="warnbox o">${t}</div>`).join('') || '<div class="warnbox o">채비 점검 완료!</div>');
   }
-  autoGear() {
+  autoGear(quiet = false) {
     const t = SP[this.target]; if (!t) return; const e = this.s.equip as any; const own = (id: string) => this.s.owned.includes(id);
     const l = LOC[this.selLoc];
-    const rigs = RIGS.filter(r => own(r.id) && t.rigs[r.id]).sort((a, b) => t.rigs[b.id] - t.rigs[a.id]);
+    const pier = l.platform === 'pier'; const rs = (r: typeof RIGS[0]) => (t.rigs[r.id] || 0) * (pier ? (r.tech === 'float' ? 1.25 : r.tech === 'vertical' ? .7 : 1) : (r.tech === 'float' ? .8 : 1));
+    const rigs = RIGS.filter(r => own(r.id) && t.rigs[r.id]).sort((a, b) => rs(b) - rs(a));
     const best = RIGS.filter(r => t.rigs[r.id]).sort((a, b) => t.rigs[b.id] - t.rigs[a.id])[0];
     const missing: string[] = [];
     if (rigs[0]) e.rig = rigs[0].id; if (best && !own(best.id)) missing.push(best.name);
@@ -195,10 +199,10 @@ export class Menus {
     const bestBait = BAITS.filter(b => rigAccepts(rig, b) && t.baits[b.id]).sort((a, b) => t.baits[b.id] - t.baits[a.id])[0];
     if (bestBait && !own(bestBait.id) && (t.baits[bestBait.id] - (t.baits[e.bait] ?? 0)) > .15) missing.push(bestBait.name);
     const w = t.a * Math.pow(t.len[2] * 1.2, t.b) / 1000;
-    const rods = RODS.filter(r => own(r.id) && (rig.tech !== 'cast' || r.cast)).map(r => ({ r, sc: -Math.abs(r.power - Math.max(1.5, w * 1.6)) + r.sens * 3 + (r.id === 'r_jjukku' && rig.id === 'jjukku' ? 3 : 0) + (r.id === 'r_tai' && rig.id === 'tairaba' ? 3 : 0) + (r.id === 'r_galchi' && rig.id === 'galchi' ? 3 : 0) + (r.id === 'r_egi' && rig.id === 'ikametal' ? 3 : 0) + (r.id === 'r_octo' && rig.id === 'octo' ? 3 : 0) })).sort((a, b) => b.sc - a.sc);
+    const rods = RODS.filter(r => own(r.id) && (rig.tech !== 'cast' || r.cast) && (rig.tech !== 'float' || r.cast) && (rig.tech === 'float' || r.id !== 'r_iso')).map(r => ({ r, sc: -Math.abs(r.power - Math.max(1.5, w * 1.6)) + r.sens * 3 + (r.id === 'r_iso' && rig.tech === 'float' ? 6 : 0) + (r.id === 'r_jjukku' && rig.id === 'jjukku' ? 3 : 0) + (r.id === 'r_tai' && rig.id === 'tairaba' ? 3 : 0) + (r.id === 'r_galchi' && rig.id === 'galchi' ? 3 : 0) + (r.id === 'r_egi' && rig.id === 'ikametal' ? 3 : 0) + (r.id === 'r_octo' && rig.id === 'octo' ? 3 : 0) })).sort((a, b) => b.sc - a.sc);
     if (rods[0]) e.rod = rods[0].r.id;
     const depthNeed = l.depth[1] * 1.3;
-    const reels = REELS.filter(r => own(r.id) && (rig.tech !== 'cast' || r.kind === 'spin')).map(r => ({ r, sc: (r.cap >= depthNeed ? 10 : 0) + (r.drag >= w * .8 ? 5 : 0) - Math.abs(r.drag - w * 1.2) * .2 + (r.counter ? 1 : 0) + (l.depth[1] > 60 && r.kind === 'electric' ? 3 : 0) })).sort((a, b) => b.sc - a.sc);
+    const reels = REELS.filter(r => own(r.id) && ((rig.tech !== 'cast' && rig.tech !== 'float') || r.kind === 'spin')).map(r => ({ r, sc: (r.cap >= depthNeed ? 10 : 0) + (r.drag >= w * .8 ? 5 : 0) - Math.abs(r.drag - w * 1.2) * .2 + (r.counter ? 1 : 0) + (l.depth[1] > 60 && r.kind === 'electric' ? 3 : 0) })).sort((a, b) => b.sc - a.sc);
     if (reels[0]) e.reel = reels[0].r.id;
     const needStr = w * 1.6 + 2;
     const lines = LINES.filter(x => own(x.id)).sort((a, b) => Math.abs(a.str - needStr * 1.2) - Math.abs(b.str - needStr * 1.2)); if (lines[0]) e.line = lines[0].id;
@@ -208,14 +212,14 @@ export class Menus {
     const cls = t.len[2] < 28 ? 1 : t.len[2] < 45 ? 2 : t.len[2] < 75 ? 3 : 4;
     const hooks = HOOKS.filter(x => own(x.id)).sort((a, b) => Math.abs(a.size - cls) - Math.abs(b.size - cls)); if (hooks[0]) e.hook = hooks[0].id;
     const env = this.g.inTrip ? this.g.tripEnv()! : this.envFor(l, this.date(), this.depart);
-    const rec = rig.tech === 'cast' ? 8 : recommendedSinker(l, (l.depth[0] + l.depth[1]) / 2, tideAt(env.date, env.hour, env.tideStrength).speed);
+    const rec = rig.tech === 'cast' ? 8 : rig.tech === 'float' ? 2 : recommendedSinker(l, (l.depth[0] + l.depth[1]) / 2, tideAt(env.date, env.hour, env.tideStrength).speed);
     const target = Math.max(rig.sink[0], Math.min(rig.sink[1], rec));
     const sk = [...this.s.sinkers].sort((a, b) => Math.abs(a - target) - Math.abs(b - target)); if (sk[0]) e.sinker = sk[0];
     const big = t.len[2] > 70 || ['daegu', 'agwi', 'bangeo', 'busiri'].includes(t.id); const nets = NETS.filter(x => own(x.id)).sort((a, b) => big ? (b.kind === 'gaff' ? 1 : 0) - (a.kind === 'gaff' ? 1 : 0) || b.max - a.max : (b.kind === 'net' ? 1 : 0) - (a.kind === 'net' ? 1 : 0) || b.max - a.max); if (nets[0]) e.net = nets[0].id;
     const cool = COOLERS.filter(x => own(x.id)).sort((a, b) => b.cap - a.cap); if (cool[0]) e.cooler = cool[0].id;
     const li = LIGHTS.filter(x => own(x.id)).sort((a, b) => b.boost - a.boost); if (li[0]) e.light = li[0].id;
     persist(this.s);
-    if (missing.length) this.confirm('추천 장비 안내', `${t.name}에는 <b>${josa(missing.join(', '), '이/가')}</b> 가장 좋아요. 지금 가진 장비 중 가장 맞는 것으로 골랐습니다. 상점에서 구입할 수 있어요.`, [['ok', '확인', () => { }]]);
+    if (missing.length && !quiet) this.confirm('추천 장비 안내', `${t.name}에는 <b>${josa(missing.join(', '), '이/가')}</b> 가장 좋아요. 지금 가진 장비 중 가장 맞는 것으로 골랐습니다. 상점에서 구입할 수 있어요.`, [['ok', '확인', () => { }]]);
   }
   // ── 상점 ──
   r_shop() {
@@ -370,6 +374,8 @@ export class Menus {
       (s.settings as any)[d.set] = v; persist(s, true); this.g.applySettings(); return this.show('settings');
     }
     switch (d.act) {
+      case 'mode_easy': s.settings.mode = 'easy'; persist(s); return this.show(this.cur || 'title');
+      case 'mode_pro': s.settings.mode = 'pro'; persist(s); return this.show(this.cur || 'title');
       case 'dprev': this.dateOff--; return this.show('map');
       case 'dnext': this.dateOff++; return this.show('map');
       case 'dm-30': this.dateOff -= 30; return this.show('map');

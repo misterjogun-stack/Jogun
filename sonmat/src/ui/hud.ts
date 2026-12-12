@@ -6,7 +6,7 @@ import { sfx } from '../core/audio';
 
 const $ = (id: string) => document.getElementById(id)!;
 export interface Ctl {
-  sim(): FishingSim | null; assist(): boolean; lefty(): boolean;
+  sim(): FishingSim | null; assist(): boolean; lefty(): boolean; easy(): boolean;
   look(dx: number, dy: number): void; hookset(): void; menu(): void; landing(m: 'net' | 'lift' | 'gaff'): void;
   netKind(): string; isCounter(): boolean; coolerInfo(): [number, number];
 }
@@ -78,17 +78,17 @@ export class Hud {
   bindMain() {
     this.bMain.addEventListener('pointerdown', e => {
       const s = this.ctl.sim(); if (!s) return; sfx.init();
-      if (s.phase === 'ready' && s.isCastRig()) { e.preventDefault(); s.castStart(); this.mainHeld = true; }
+      if (s.phase === 'ready' && s.isCastRig()) { e.preventDefault(); s.castStart(); this.mainHeld = true; if (this.ctl.easy() && (s.phase as string) === 'charging') { s.castPower = .72; s.castRelease(); } }
     });
     this.bMain.addEventListener('click', () => {
       const s = this.ctl.sim(); if (!s) return;
-      if (this.mainHeld) { this.mainHeld = false; return; }
+      if (this.mainHeld) { this.mainHeld = false; if (['charging', 'flying', 'ready'].includes(s.phase)) return; }
       sfx.click();
       switch (s.phase) {
         case 'ready': case 'dropping': s.actDrop(); break;
         case 'fishing': case 'biting': this.ctl.hookset(); break;
         case 'fight': s.rodTarget = s.rodTarget > .5 ? .2 : .78; break;
-        case 'surface': this.ctl.landing(this.ctl.netKind() === 'gaff' ? 'gaff' : 'net'); break;
+        case 'surface': { const big = (s.fish[0]?.len || 0) > 35; this.ctl.landing(this.ctl.netKind() === 'gaff' ? 'gaff' : this.ctl.easy() && !big && this.ctl.netKind() !== 'net' ? 'lift' : 'net'); break; }
         case 'snag': s.rodTarget = 1; s.liftVel = 4; s.action(); setTimeout(() => { s.rodTarget = .35; }, 220); break;
       }
     });
@@ -102,6 +102,8 @@ export class Hud {
       case 'gaff': this.ctl.landing('gaff'); break;
       case 'net': this.ctl.landing('net'); break;
       case 'cut': s.cutLine(); break;
+      case 'fdeep': s.adjFloat(1); break;
+      case 'fshal': s.adjFloat(-1); break;
       case 'act': s.action(); s.rodTarget = .8; setTimeout(() => { if (!['fight', 'surface'].includes(s.phase)) s.rodTarget = .35; }, 260); break;
     }
   }
@@ -171,18 +173,18 @@ export class Hud {
   }
   updateButtons(sim: FishingSim) {
     const b = this.bMain; let label = '', cls = 'big', dis = false; let subs: [string, string, boolean?][] = [];
-    const cast = sim.isCastRig(), both = sim.gear.rig.tech === 'both';
+    const cast = sim.isCastRig(), both = sim.gear.rig.tech === 'both', easy = this.ctl.easy(), fl = sim.isFloat();
     switch (sim.phase) {
-      case 'ready': label = cast ? '캐스팅 (길게 눌렀다 떼기)' : '채비 내리기'; if (both) subs.push(['cast', '캐스팅 (길게)']); if (sim.reupT > 0) { dis = true; label = '채비 묶는 중…'; } break;
+      case 'ready': label = cast ? (easy ? (fl ? '찌 던지기' : '던지기') : (fl ? '찌 던지기 (길게 눌렀다 떼기)' : '캐스팅 (길게 눌렀다 떼기)')) : '채비 내리기'; if (both) subs.push(['cast', '캐스팅 (길게)']); if (sim.reupT > 0) { dis = true; label = '채비 묶는 중…'; } break;
       case 'charging': label = `힘 ${Math.round(sim.castPower * 100)}% — 손을 떼면 던져요`; cls += ' alt'; break;
       case 'flying': label = '날아가는 중…'; dis = true; break;
       case 'dropping': label = `멈춤 (클러치) · ${sim.rigDepth.toFixed(0)}m`; cls += ' alt'; subs.push(['reup', '회수']); break;
-      case 'fishing': label = '챔질'; subs = cast ? [['act', '트위치'], ['reup', '회수']] : [['drop', '더 내리기'], ['act', sim.gear.rig.act === 'jerk' ? '저킹' : '고패질'], ['reup', '회수']]; break;
+      case 'fishing': label = '챔질'; subs = easy ? [['reup', '회수']] : fl ? [['fshal', '찌밑 −1m'], ['fdeep', '찌밑 +1m'], ['reup', '회수']] : cast ? [['act', '트위치'], ['reup', '회수']] : [['drop', '더 내리기'], ['act', sim.gear.rig.act === 'jerk' ? '저킹' : '고패질'], ['reup', '회수']]; break;
       case 'biting': label = '챔질!'; if (this.ctl.assist() && sim.bite?.open) cls += ' pulse'; subs = [['reup', '회수']]; break;
-      case 'fight': label = sim.rodTarget > .5 ? '로드 숙이기' : '로드 세우기'; cls += ' alt'; break;
+      case 'fight': label = easy ? '릴을 감으세요 →' : sim.rodTarget > .5 ? '로드 숙이기' : '로드 세우기'; cls += ' alt'; if (easy) dis = true; break;
       case 'surface': {
-        const nk = this.ctl.netKind(); label = nk === 'gaff' ? '갸프로 찍기' : '뜰채 랜딩'; cls += ' pulse';
-        subs = [['lift', '들어뽕']]; break;
+        const nk = this.ctl.netKind(); label = easy ? '건져 올리기!' : nk === 'gaff' ? '갸프로 찍기' : '뜰채 랜딩'; cls += ' pulse';
+        subs = easy ? [] : [['lift', '들어뽕']]; break;
       }
       case 'snag': label = '털기 (툭툭)'; subs = [['cut', '줄 끊기']]; break;
       case 'tangle': label = '엉킨 줄 푸는 중…'; dis = true; break;

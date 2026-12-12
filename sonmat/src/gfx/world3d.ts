@@ -54,7 +54,7 @@ export class World {
   lookYaw = 0; lookPitch = -.12; yawS = 0; pitchS = -.12; camMode: 'title' | 'fp' = 'title'; titleT = 0;
   moving = 0; shake = 1; weather: Weather | null = null; t = 0;
   horizon = new THREE.Color(); deepCol = new THREE.Color(); waterCol = new THREE.Color();
-  composer: EffectComposer | null = null; bloom: UnrealBloomPass | null = null; grade: ShaderPass | null = null; pr = 1; postOK = false; shT = 0; mist: THREE.Sprite[] = [];
+  composer: EffectComposer | null = null; bloom: UnrealBloomPass | null = null; grade: ShaderPass | null = null; pr = 1; postOK = false; shT = 0; mist: THREE.Sprite[] = []; platform: 'boat' | 'pier' = 'boat'; pierRoot = new THREE.Object3D();
 
   constructor(canvas: HTMLCanvasElement, quality: number) {
     this.quality = quality;
@@ -75,8 +75,9 @@ export class World {
     // 1인칭 몸 — 좌현 7번 자리
     this.body.position.set(-1.22, 2.62, 1.55); this.body.rotation.y = Math.PI / 2;
     this.boat.group.add(this.body); this.body.add(this.head); this.body.add(this.tackle.root);
-    this.scene.add(this.tackle.line, this.tackle.rig, this.tackle.net);
+    this.scene.add(this.tackle.line, this.tackle.rig, this.tackle.net, this.tackle.float, this.tackle.floatLeader);
     this.body.add(this.tackle.board); this.tackle.board.position.set(.12, -1.56, -.24);
+    this.scene.add(this.pierRoot);
     this.wf.set(.6, 0);
     // 해무: 배 주변을 흘러가는 큰 안개 덩어리
     for (let i = 0; i < 16; i++) { const m = glowSprite('#dfe6ea', 1, 0); const a = Math.random() * 6.28, r = 18 + Math.random() * 140;
@@ -111,6 +112,15 @@ export class World {
       this.composer = c;
     }
     this.resize();
+  }
+  // 배 위 ↔ 방파제 위
+  setPlatform(p: 'boat' | 'pier') {
+    this.platform = p; const pier = p === 'pier';
+    this.boat.group.visible = !pier;
+    const parent = pier ? this.pierRoot : this.boat.group;
+    if (this.body.parent !== parent) parent.add(this.body);
+    if (pier) this.body.position.set(-1.05, 3.0 + 1.62, 0); else this.body.position.set(-1.22, 2.62, 1.55);
+    this.body.rotation.set(0, Math.PI / 2, 0);
   }
   buildOcean() {
     if (this.ocean) { this.scene.remove(this.ocean); this.ocean.geometry.dispose(); (this.ocean.material as THREE.Material).dispose(); }
@@ -234,7 +244,7 @@ export class World {
       this.camera.lookAt(0, 2.2, 0);
     }
     // 집어등 · 경관
-    this.boat.update(t, this.night, this.weather?.wind || 3);
+    if (this.platform === 'boat') this.boat.update(t, this.night, this.weather?.wind || 3);
     this.scenery?.update(t, this.night, (x, z) => this.wf.height(x, z));
     this.gulls.update(t, this.day * (this.weather?.kind === 'rain' ? 0 : 1));
     this.rain.U.uT.value = t; const cp = new THREE.Vector3(); this.camera.getWorldPosition(cp); this.rain.mesh.position.set(cp.x, cp.y - 6, cp.z);
@@ -248,7 +258,7 @@ export class World {
       (m.material as THREE.SpriteMaterial).opacity = (m.userData.a || 0) * near;
       m.visible = (m.userData.a || 0) > .01;
     }
-    this.oceanU.uBoat.value.set(0, 0, -1.2);
+    if (this.platform === 'pier') { this.oceanU.uBoat.value.set(0, 0, -9000); this.oceanU.uMove.value = 0; } else this.oceanU.uBoat.value.set(0, 0, -1.2);
     this.shT -= dt; if (this.shT <= 0) { this.shT = 1.2; this.shadowize(this.tackle.root); this.shadowize(this.tackle.board); }
     // 환경맵 (반사)
     this.envTimer -= dt;
@@ -258,7 +268,7 @@ export class World {
     // 태양 그림자 — 배 중심을 따라감
     if (this.sun.castShadow) {
       const d = this.sun.position.clone().sub(this.sun.target.position).normalize();
-      this.sun.target.position.set(-.4, this.heave + 1.4, -.2); this.sun.position.copy(this.sun.target.position).addScaledVector(d, 45);
+      if (this.platform === 'pier') this.sun.target.position.set(-1, 3.4, 0); else this.sun.target.position.set(-.4, this.heave + 1.4, -.2); this.sun.position.copy(this.sun.target.position).addScaledVector(d, 45);
       this.sun.target.updateMatrixWorld();
     }
     this.renderer.info.autoReset = false; this.renderer.info.reset();

@@ -81,7 +81,12 @@ export class FishingSim {
   }
   currentSpeed() { const td = tideAt(this.env.date, this.env.hour, this.env.tideStrength); return td.speed * this.loc.current; }
   recSinker() { return recommendedSinker(this.loc, this.spotDepth, this.currentSpeed()); }
-  isCastRig() { return this.gear.rig.tech === 'cast'; }
+  isCastRig() { return this.gear.rig.tech === 'cast' || this.gear.rig.tech === 'float'; }
+  isFloat() { return this.gear.rig.tech === 'float'; }
+  easy = false; floatDepth = 0; floatSet = false;
+  // 찌밑수심 자동: 바닥 고기는 바닥 바로 위, 그 외엔 중층
+  autoFloatDepth() { return Math.max(1.5, this.bottom - .7); }
+  adjFloat(d: number) { this.floatDepth = Math.max(1, Math.min(this.bottom - .2, (this.floatDepth || this.autoFloatDepth()) + d)); this.floatSet = true; this.msg(`찌밑수심 ${this.floatDepth.toFixed(1)}m`); }
 
   // ── 플레이어 동작 ──
   actDrop() {
@@ -98,7 +103,8 @@ export class FishingSim {
     if (this.phase !== 'charging') return;
     const p = Math.max(.15, this.castPower);
     const rodK = this.gear.rod.cast ? 1 : .45; const reelK = this.gear.reel.kind === 'spin' ? 1 : .8;
-    this.castDist = (10 + p * (this.gear.rod.len * 16 + 6)) * rodK * reelK;
+    this.castDist = this.isFloat() ? (6 + p * 30) * (this.gear.rod.cast ? 1 : .6) : (10 + p * (this.gear.rod.len * 16 + 6)) * rodK * reelK;
+    if (this.isFloat() && !this.floatSet) this.floatDepth = this.autoFloatDepth();
     this.phase = 'flying'; this.castT = 0; this.emit('cast', undefined, undefined, { dist: this.castDist });
   }
   hookset() {
@@ -161,7 +167,7 @@ export class FishingSim {
   zoneFactor(s: Species): number {
     const hab = this.bottom - this.rigDepth; // 바닥으로부터 높이
     const g = this.gear.rig;
-    if (this.isCastRig()) return s.zone === 'surface' ? 1 : s.zone === 'mid' ? (this.rigDepth < 12 ? .55 : .3) : .05;
+    if (this.isCastRig() && !this.isFloat()) return s.zone === 'surface' ? 1 : s.zone === 'mid' ? (this.rigDepth < 12 ? .55 : .3) : .05;
     if (s.zone === 'bottom') {
       if (s.body === 'octopus' || s.body === 'crab' || s.body === 'cuttle') return hab < .5 ? 1 : hab < 1.5 ? .35 : .06;
       if (s.id === 'gwangeo') return hab < .8 ? 1 : Math.exp(-(hab - .8) / 1.2);
@@ -234,13 +240,14 @@ export class FishingSim {
     const b = this.bite!; b.t += dt; const s = b.sp; const style = s.bite;
     const sens = this.gear.rod.sens * (this.gear.sinker > this.recSinker() * 2.2 ? .8 : 1);
     const reeling = this.reel > 0;
+    if (b.open && this.easy && !(b as any).ez) { (b as any).ez = true; b.windowT *= 2.2; }
     if (b.open) {
       b.windowT -= dt;
       if (b.windowT <= 0) {
         b.open = false;
         // 자동 걸림 확률
         const self = style === 'tairaba' ? (reeling ? .85 : .25) : style === 'sabiki' ? .7 : style === 'strike' ? .5 : s.id === 'ureok' ? .35 : style === 'ribbon' ? (reeling ? .35 : .15) : .08;
-        if (Math.random() < self) { this.hookFish(b, .62 + Math.random() * .15); return; }
+        if (Math.random() < Math.min(.9, self + (this.easy ? .35 : 0))) { this.hookFish(b, .62 + Math.random() * .15); return; }
         if (this.gear.bait.cat === 'natural' && Math.random() < .55) { this.baitOk = false; this.emit('baitgone'); }
         this.endBite(); return;
       }
@@ -383,7 +390,7 @@ export class FishingSim {
       }
     }
     // 동승객 이동 신호
-    if (!['moving'].includes(this.phase)) {
+    if (!['moving'].includes(this.phase) && this.loc.platform !== 'pier') {
       this.nextMove -= dt;
       if (this.nextMove < 0 && ['ready', 'fishing', 'dropping'].includes(this.phase)) {
         this.nextMove = 170 + Math.random() * 120;
@@ -423,6 +430,14 @@ export class FishingSim {
       this.lineOut = Math.hypot(this.rigH, this.rigDepth + 2.5);
       this.onBottom = this.rigDepth >= this.bottom - .35;
       this.tension = this.reel > 0 ? .15 + reelV * .3 : .05;
+      if (this.rigH < 2.5) { this.msg('채비를 다 감았습니다.'); this.resetRig(); this.castDist = 0; return; }
+    } else if (this.isFloat()) {
+      // 찌낚시: 찌는 수면에서 조류 따라 흐르고, 미끼는 찌밑수심까지 천천히 내려간다
+      const target = Math.min(this.floatDepth || this.autoFloatDepth(), this.bottom - .2);
+      if (this.reel > 0) { this.rigH = Math.max(0, this.rigH - reelV * dt * 1.05); this.rigDepth = Math.max(.4, this.rigDepth - reelV * dt * .25); }
+      else { this.rigDepth = Math.min(target, this.rigDepth + 1.1 * dt); this.rigH = Math.min(this.castDist + 18, this.rigH + cur * .1 * dt); }
+      this.lineOut = this.rigH + 3; this.onBottom = false; this.slackLen = 0;
+      this.tension = this.reel > 0 ? .08 + reelV * .22 : .03;
       if (this.rigH < 2.5) { this.msg('채비를 다 감았습니다.'); this.resetRig(); this.castDist = 0; return; }
     } else {
       const fall = Math.min(3.6, .9 + g.sinker * .028) * (1 - this.lineAngle * .4);
@@ -526,8 +541,8 @@ export class FishingSim {
     // 원줄 소진
     if (this.lineOut > g.reel.cap) return this.breakLine('릴의 원줄이 바닥나 터졌습니다! 드랙을 조금 더 조이세요.');
     // 줄 터짐
-    if (this.tension > lineStr * 1.12) return this.breakLine('원줄이 터졌습니다! 드랙이 너무 강했어요.');
-    if (this.tension > lineStr * .93) { this.stress += dt * (this.tension / lineStr - .9) * 9; if (this.stress > 1) return this.breakLine('줄이 버티지 못하고 끊어졌습니다…'); }
+    if (this.tension > lineStr * (this.easy ? 1.7 : 1.12)) return this.breakLine('원줄이 터졌습니다! 드랙이 너무 강했어요.');
+    if (this.tension > lineStr * (this.easy ? 1.3 : .93)) { this.stress += dt * (this.tension / lineStr - .9) * (this.easy ? 3 : 9); if (this.stress > 1) return this.breakLine('줄이 버티지 못하고 끊어졌습니다…'); }
     else this.stress = Math.max(0, this.stress - dt * .4);
     // 이빨에 목줄 절단
     if (lead.sp.fight.teeth > 0 && !g.leader.wire) {
@@ -545,7 +560,7 @@ export class FishingSim {
     const shaking = lead.behavior === 'shake' || lead.jumpT > 0 ? 2.2 : 1;
     if (lead.slackT > (lead.sp.fight.barbless ? .8 : 1.5)) {
       const calm = lead.behavior === 'tired' || lead.behavior === 'rest' ? .2 : 1;
-      const p = (1 - lead.hold * .9) * .6 * barb * shaking * calm;
+      const p = (1 - lead.hold * .9) * .6 * barb * shaking * calm * (this.easy ? .35 : 1);
       if (Math.random() < p * dt) return this.escape(lead.sp.fight.barbless ? '줄이 늘어져 에기에서 빠졌어요! 일정하게 감아야 해요.' : '줄이 늘어진 사이 바늘이 빠졌습니다!');
     }
     // 점프 중 로드를 높이 세우면 바늘털이

@@ -45,6 +45,8 @@ export class Tackle {
   line: Line2; lineGeo: LineGeometry; lineMat: LineMaterial; NL = 40;
   rig = new THREE.Group(); sinker!: THREE.Mesh; lure!: THREE.Mesh; baitMesh!: THREE.Mesh; lureMat: THREE.MeshStandardMaterial;
   net = new THREE.Group(); board = new THREE.Group();
+  // 찌 (구멍찌: 주황 머리 + 흰 몸통 + 안테나) / 전자찌 발광 / 찌→미끼 목줄
+  float = new THREE.Group(); floatGlow!: THREE.Sprite; floatLeader!: THREE.Line;
   tipWorld = new THREE.Vector3(); bendLocal = new THREE.Vector3(); bendAmt = 0;
   crank = 0; reelKind = 'bait';
   rodMat: THREE.MeshPhysicalMaterial = new THREE.MeshPhysicalMaterial({ color: '#20262e', roughness: .32, metalness: .25, clearcoat: 1, clearcoatRoughness: .12 }); tipMat = S('#ff6a2b', .4, 0, { emissive: '#000' });
@@ -65,6 +67,20 @@ export class Tackle {
       }
     }
     for (let i = 0; i <= this.N; i++) this.pts.push(new THREE.Vector3());
+    {
+      const top = new THREE.Mesh(new THREE.SphereGeometry(.065, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ff5a14', roughness: .35, emissive: '#3a0e00' }));
+      const bot = new THREE.Mesh(new THREE.ConeGeometry(.065, .13, 18), new THREE.MeshStandardMaterial({ color: '#f4f2ea', roughness: .4 })); bot.rotation.x = Math.PI; bot.position.y = -.065;
+      const band = new THREE.Mesh(new THREE.TorusGeometry(.064, .006, 6, 20), new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: .5 })); band.rotation.x = Math.PI / 2;
+      const ant = new THREE.Mesh(new THREE.CylinderGeometry(.006, .008, .22, 6), new THREE.MeshStandardMaterial({ color: '#ffd23a', roughness: .4 })); ant.position.y = .14;
+      const tipm = new THREE.Mesh(new THREE.SphereGeometry(.012, 8, 6), new THREE.MeshStandardMaterial({ color: '#ff2a2a', emissive: '#ff2a2a', emissiveIntensity: .6 })); tipm.position.y = .255;
+      this.float.add(top, bot, band, ant, tipm);
+      const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!; const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      this.floatGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: '#ff3020', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+      this.floatGlow.scale.setScalar(.9); this.floatGlow.position.y = .26; this.float.add(this.floatGlow);
+      this.float.visible = false; this.float.scale.setScalar(1.3);
+      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(6), 3));
+      this.floatLeader = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: '#d8e8e4', transparent: true, opacity: .35 })); this.floatLeader.frustumCulled = false; this.floatLeader.visible = false;
+    }
     // 손잡이
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(.0165, .0175, .4, 16), S('#ffffff', .92, 0, { map: evaTex() })); grip.position.y = -.25; this.rodRoot.add(grip);
     const fore = new THREE.Mesh(new THREE.CylinderGeometry(.0145, .0155, .14, 16), S('#ffffff', .85, 0, { map: corkTex() })); fore.position.y = .11; this.rodRoot.add(fore);

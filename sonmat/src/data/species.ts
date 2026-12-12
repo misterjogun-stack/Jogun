@@ -371,3 +371,12 @@ export function legalLimit(s: Species): number | undefined {
   return s.legal;
 }
 export function galchiJi(L: number): number { return Math.max(1.5, 1 + (L - 50) / 18); }
+
+// 찌낚시 채비 효율 (방파제·선상 찌낚시)
+const FLOAT_RIGS: Record<string, Record<string, number>> = {
+  gamseong: { float_bando: 1.05, float_led: .95, float_stick: .55 }, bollak: { float_stick: 1, float_led: 1.05, float_bando: .75 },
+  jeongaeng: { float_stick: 1.05, float_bando: .75, float_led: .75 }, godeungeo: { float_stick: .95, float_bando: .75, float_led: .6 },
+  nongeo: { float_bando: .5, float_led: .7 }, noraemi: { float_bando: .55, float_stick: .45 }, ureok: { float_bando: .3, float_led: .35 },
+  galchi: { float_led: .85 }, yeolgi: { float_stick: .3 }, chamdom: { float_bando: .35 },
+};
+for (const s of SPECIES) Object.assign(s.rigs, FLOAT_RIGS[s.id] || {});
