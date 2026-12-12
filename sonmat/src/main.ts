@@ -58,11 +58,12 @@ class Game implements GameAPI {
     window.addEventListener('resize', () => this.world.resize());
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.inTrip && !this.paused) this.openPause(); sfx.ctx?.suspend(); } else sfx.ctx?.resume(); });
     for (const ev of ['pointerdown', 'touchend', 'click']) window.addEventListener(ev, () => sfx.init(), { once: true });
-    (window as any).__game = this; (window as any).__species = SP;
+    (window as any).__game = this; (window as any).__species = SP; (window as any).__THREE = THREE; (window as any).__sfx = sfx;
     const boot = document.getElementById('boot')!; (document.getElementById('bootBar') as HTMLElement).style.width = '100%';
     setTimeout(() => { boot.style.opacity = '0'; setTimeout(() => boot.remove(), 650); }, 250);
     requestAnimationFrame(() => this.loop());
   }
+  slowN = 0;
   qualityLevel() { const q = this.save.settings.quality; return q === 'low' ? 0 : q === 'mid' ? 1 : q === 'high' ? 2 : isMobile ? 1 : 2; }
   applyPR() {
     const q = this.save.settings.quality; const dpr = window.devicePixelRatio || 1;
@@ -73,7 +74,7 @@ class Game implements GameAPI {
   applySettings() {
     const st = this.save.settings; sfx.setVolume(st.volume); this.world.shake = st.shake;
     document.body.classList.toggle('lefty', st.lefty);
-    const q = this.qualityLevel(); if (q !== this.world.quality) { this.world.quality = q; this.world.buildOcean(); if (this.world.loc) this.world.setLocation(this.world.loc, 3); }
+    const q = this.qualityLevel(); if (q !== this.world.quality) { this.world.quality = q; this.world.buildOcean(); this.world.applyQuality(); if (this.world.loc) this.world.setLocation(this.world.loc, 3); }
     this.applyPR();
   }
   thumb(sp: Species, sil: boolean) {
@@ -137,8 +138,8 @@ class Game implements GameAPI {
     const s = this.sim!; const hud = this.hud; const vib = this.save.settings.vibrate; const assist = this.save.settings.assist;
     switch (e.type) {
       case 'msg': hud.toast(e.text!, e.kind); break;
-      case 'drop': sfx.click(); break;
-      case 'clutch': sfx.burst(1800, 5, .05, .3); break;
+      case 'drop': sfx.clutch(); break;
+      case 'clutch': sfx.clutch(); break;
       case 'bottom': sfx.bottom(); vibrate(vib, 25); hud.toast(`바닥! 수심 ${s.rigDepth.toFixed(1)}m — 살짝 감아 띄우세요`, 'info', 2200); this.world.tackle.vib = .5; break;
       case 'tap': { const str = e.data.str; sfx.tick(Math.min(1.2, str)); vibrate(vib, 15 + str * 15); this.world.tackle.vib = Math.max(this.world.tackle.vib, .4 + str * .6); if (assist) hud.cue('툭', '', 350); break; }
       case 'pull': sfx.thump(1); vibrate(vib, 45); this.world.tackle.vib = 1.2; if (assist) hud.cue(e.data?.squid ? '멈칫! 챔질!' : e.data?.strike ? '쾅! 챔질!' : '끌고 간다! 챔질!', 'warn', 900); break;
@@ -180,8 +181,8 @@ class Game implements GameAPI {
       case 'baitgone': hud.toast('미끼가 따였어요. <b>회수</b>해서 새 미끼를 다세요.', 'warn', 3200); break;
       case 'rebait': hud.toast('새 미끼를 끼웠습니다.', 'info', 1500); break;
       case 'upready': if (this.trip?.pendingMove) this.startMove(); else if (this.trip?.ending) this.finishTrip(); break;
-      case 'cast': sfx.burst(1500, 1, .5, .25, 'bandpass'); sfx.setSpool(4); setTimeout(() => sfx.setSpool(0), 900); break;
-      case 'splash': sfx.splash(.4); this.spawnSplash(s.rigPos.clone().setY(0), 10, 1.2); break;
+      case 'cast': sfx.cast(); sfx.setSpool(4); setTimeout(() => sfx.setSpool(0), 900); break;
+      case 'splash': sfx.plop(); this.spawnSplash(s.rigPos.clone().setY(0), 10, 1.2); break;
       case 'captainmove': {
         if (this.trip!.ending) break;
         sfx.horn(2); hud.toast('포인트 이동합니다! 채비 올려 주세요~', 'cap', 3500); this.trip!.pendingMove = true;
@@ -252,7 +253,7 @@ class Game implements GameAPI {
         m.group.position.copy(p); if (L.kind === 'keep') m.group.scale.setScalar(1 - k * .7); m.update(dt, W.t);
       });
       if (k >= 1) {
-        if (L.kind === 'release') { sfx.splash(.9); this.spawnSplash(L.to!, 14, 1.4); } else sfx.thump(.5);
+        if (L.kind === 'release') { sfx.splash(.9); this.spawnSplash(L.to!, 14, 1.4); } else sfx.cooler();
         for (const m of L.models) { W.scene.remove(m.group); m.dispose(); }
         this.land = null; W.tackle.board.visible = false; W.lookPitch = -.12;
         this.sim!.resetRig(); this.checkMissions();
@@ -362,7 +363,11 @@ class Game implements GameAPI {
       const fps = this.frames / this.frameT; this.frameT = 0; this.frames = 0;
       if (this.save.settings.quality === 'auto') {
         if (fps < 40 && this.pr > .7) { this.pr = Math.max(.7, this.pr - .15); this.world.setPixelRatio(this.pr); }
-        else if (fps > 57 && this.pr < this.prMax) { this.pr = Math.min(this.prMax, this.pr + .1); this.world.setPixelRatio(this.pr); }
+        else if (fps < 28 && this.world.quality > 0 && document.visibilityState === 'visible' && now > 12000) {
+          // 해상도를 최저로 내려도 느리면(2회 연속) 후처리·그림자 단계를 낮춘다
+          if (++this.slowN >= 2) { this.slowN = 0; const W = this.world; const a = W.oceanU.uAlpha.value; W.quality--; W.buildOcean(); W.oceanU.uAlpha.value = a; W.applyQuality(); this.pr = Math.min(this.prMax, 1.1); W.setPixelRatio(this.pr); }
+        } else if (fps > 57 && this.pr < this.prMax) { this.slowN = 0; this.pr = Math.min(this.prMax, this.pr + .1); this.world.setPixelRatio(this.pr); }
+        else this.slowN = 0;
       }
       (window as any).__fps = Math.round(fps);
     }
@@ -433,10 +438,15 @@ class Game implements GameAPI {
     // 소리
     const night = W.night;
     sfx.setEnv(tr.env.weather.wind, tr.env.weather.wave, W.moving ? 1 : .12, night, tr.env.weather.rain);
-    sfx.setReel(s.reel > 0 ? (s.gear.reel.kind === 'electric' ? 0 : 10 + s.reel * 14) : 0);
-    if (s.gear.reel.kind === 'electric' && s.reel > 0 && Math.random() < dt * 8) sfx.tone(900, .1, .015, 'sawtooth');
-    sfx.setDrag(s.dragSlip > .05 ? Math.min(60, s.dragSlip * 25) : 0);
-    sfx.setSpool(s.phase === 'dropping' && s.spoolFree ? 2.5 : 0);
+    // 릴: 손잡이 속도 + 원줄 부하(드랙 대비 장력) → 감는 소리가 무거워짐
+    const elec = s.gear.reel.kind === 'electric';
+    const rload = ['fight', 'surface', 'snag'].includes(s.phase) ? Math.min(1, s.tension / Math.max(.8, s.drag)) : Math.min(.35, s.tension * .15);
+    sfx.setReel(s.reel > 0 && !elec ? 10 + s.reel * 14 : 0, rload);
+    sfx.setElectric(elec && s.reel > 0 ? Math.min(1, .35 + s.reel * .45 + rload * .25) : 0);
+    // 드랙: 실제로 미끄러진 원줄 속도(m/s) → 딸깍 수 (스풀 한 바퀴 ≈ 0.25m, 바퀴당 약 10클릭)
+    sfx.setDrag(s.dragSlip > .03 ? Math.min(80, s.dragSlip * 40) : 0);
+    // 스풀 프리: 봉돌 무게만큼 빨리 풀림
+    sfx.setSpool(s.phase === 'dropping' && s.spoolFree ? Math.min(3.6, .9 + s.gear.sinker * .028) : 0);
     // 동승객 · 시간
     if (run) this.updateNPC(dt);
     if (run && !tr.ending && tr.hour >= tr.endHour && !['fight', 'surface', 'landed', 'biting'].includes(s.phase) && !this.land) {

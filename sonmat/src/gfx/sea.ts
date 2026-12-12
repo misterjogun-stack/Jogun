@@ -43,12 +43,19 @@ vec3 skyBase(vec3 d){
 vec4 clouds(vec3 d, int oct){
   if (d.y < 0.01) return vec4(0.0);
   vec2 p = d.xz / (d.y + 0.08) * 0.55 + uWindV * uTime;
+  vec2 q = vec2(fbm(p * 0.45 + 3.1, 3), fbm(p * 0.45 + 7.7, 3));
+  p += (q - 0.5) * 0.9;
   float n = fbm(p, oct);
-  float cov = smoothstep(1.0 - uCloud * 0.95 - 0.05, 1.05 - uCloud * 0.7, n + uCloud * 0.25);
-  float lit = clamp(0.55 + (fbm(p + uSunDir.xz * 0.12, max(oct - 1, 1)) - n) * 2.5, 0.0, 1.0);
-  vec3 col = mix(uCloudShade, uCloudCol, lit);
-  col += uSunGlow * pow(max(dot(d, uSunDir), 0.0), 8.0) * 0.6;
-  float fade = smoothstep(0.0, 0.18, d.y);
+  float th = 1.0 - uCloud * 0.95 - 0.02;
+  float cov = smoothstep(th, th + 0.16 - uCloud * 0.06, n + uCloud * 0.25);
+  float thick = clamp((n + uCloud * 0.25 - th) * 3.0, 0.0, 1.0);
+  float ns = fbm(p + uSunDir.xz * 0.16, max(oct - 1, 1));
+  float lit = clamp(0.62 + (ns - n) * 3.2, 0.0, 1.0);
+  float sd = max(dot(d, uSunDir), 0.0);
+  vec3 col = mix(uCloudShade * (1.0 - thick * 0.28), uCloudCol * 1.08, lit);
+  col += uSunGlow * pow(sd, 7.0) * (0.35 + 0.9 * (1.0 - cov)) ;
+  col += uCloudCol * pow(sd, 22.0) * (1.0 - thick) * 0.8;
+  float fade = smoothstep(0.0, 0.14, d.y);
   return vec4(col, cov * fade);
 }
 `;
@@ -195,11 +202,17 @@ void main(){
   float sunUp = clamp(uSunDir.y * 3.0 + 0.2, 0.0, 1.0);
   vec3 body = uDeep * (0.35 + 0.65 * uDayLight) + uShallow * (0.08 + 0.22 * crest) * uDayLight;
   float sss = pow(max(dot(V, -uSunDir) * 0.6 + 0.4, 0.0), 4.0) * crest * sunUp;
-  body += uShallow * sss * 0.55;
+  vec3 tq = uShallow * vec3(0.75, 1.25, 1.12);
+  body += tq * sss * 0.9;
+  body += tq * pow(crest, 3.0) * 0.18 * uDayLight * (1.0 - NdV * 0.5);
   vec3 col = mix(body, refl, fres);
   // 태양·달 반짝임
   float sp = max(dot(R, uSunDir), 0.0);
   col += uSunCol * (pow(sp, 900.0) * 9.0 + pow(sp, 90.0) * 0.35) * sunUp * (1.0 - uCloud * 0.85);
+  // 반짝이는 윤슬(블룸 대상)
+  vec3 Rg = reflect(-V, normalize(N + vec3(n3.x, 0.0, n3.y) * 0.25));
+  float gl = pow(max(dot(Rg, uSunDir), 0.0), 2400.0);
+  col += uSunCol * gl * 26.0 * sunUp * (1.0 - uCloud * 0.9) * exp(-dist * 0.002);
   float mp = max(dot(R, uMoonDir), 0.0);
   col += uMoonCol * (pow(mp, 500.0) * 5.0 + pow(mp, 40.0) * 0.12) * uMoonVis * (1.0 - uCloud * 0.8);
   // 집어등 반사·수중광
@@ -239,7 +252,7 @@ export function makeOcean(skyU: any, quality: number) {
   };
   const mat = new THREE.ShaderMaterial({
     uniforms: U, vertexShader: oceanVS, fragmentShader: oceanFS, transparent: true, depthWrite: true,
-    defines: quality >= 2 ? { REFL_CLOUDS: 1 } : {},
+    defines: quality >= 1 ? { REFL_CLOUDS: 1 } : {},
   });
   const rings = quality >= 2 ? 120 : quality >= 1 ? 90 : 64, segs = quality >= 2 ? 160 : quality >= 1 ? 120 : 84;
   const mesh = new THREE.Mesh(ringGeometry(rings, segs, 7000), mat);

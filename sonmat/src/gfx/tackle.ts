@@ -3,32 +3,42 @@ import * as THREE from 'three';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import { fabricTex, corkTex, evaTex, knurlTex, lineSpoolTex, bakeStatic } from './details';
 
 const S = (c: string, r = .5, m = 0, x: any = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...x });
 export const PE_COLORS = ['#ff6d1f', '#2f7bff', '#2fd36a', '#ff2f6d', '#ffd23a'];
 
 function glovedHand(side: number, grip = .8): THREE.Group {
   const g = new THREE.Group();
-  const glove = S('#2b2e34', .85), cuff = S('#ff6a2b', .7), sleeve = S('#33414f', .9);
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(.085, .03, .095), glove); palm.geometry.translate(0, 0, -.02); g.add(palm);
-  const pg = palm.geometry as THREE.BufferGeometry; pg.computeVertexNormals();
+  const glove = S('#ffffff', .92, 0, { color: '#30343b', map: fabricTex('#9a9a9a', 'glove') }), skin = S('#d6a585', .6), cuff = S('#ff6a2b', .75, 0, { map: fabricTex('#ffffff', 'cuff') });
+  const pad = S('#1b1d21', .7);
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(.05, 16, 12), glove); palm.scale.set(.92, .38, 1.05); palm.position.z = -.022; g.add(palm);
+  const grip2 = new THREE.Mesh(new THREE.SphereGeometry(.03, 10, 8), pad); grip2.scale.set(1.2, .25, 1); grip2.position.set(0, -.016, -.03); g.add(grip2);
   for (let i = 0; i < 4; i++) {
-    const f = new THREE.Group(); f.position.set(-.032 + i * .021, 0, -.07); g.add(f);
-    const a = new THREE.Mesh(new THREE.CapsuleGeometry(.0095, .028, 3, 6), glove); a.rotation.x = Math.PI / 2; a.position.z = -.018; f.add(a);
-    const j = new THREE.Group(); j.position.z = -.036; f.add(j); f.rotation.x = -grip * 1.1;
-    const b = new THREE.Mesh(new THREE.CapsuleGeometry(.009, .024, 3, 6), glove); b.rotation.x = Math.PI / 2; b.position.z = -.014; j.add(b); j.rotation.x = -grip * 1.3;
+    const cut = i < 2; // 검지·중지 끝 노출
+    const f = new THREE.Group(); f.position.set(-.03 + i * .02, .002, -.068); g.add(f);
+    const L1 = [.026, .03, .028, .022][i], L2 = [.02, .023, .021, .017][i];
+    const a = new THREE.Mesh(new THREE.CapsuleGeometry(.0092, L1, 4, 8), glove); a.rotation.x = Math.PI / 2; a.position.z = -L1 / 2 - .004; f.add(a);
+    const kn = new THREE.Mesh(new THREE.SphereGeometry(.0098, 8, 6), glove); kn.position.z = -.002; f.add(kn);
+    const j = new THREE.Group(); j.position.z = -L1 - .008; f.add(j); f.rotation.x = -grip * 1.05 - i * .04;
+    const b = new THREE.Mesh(new THREE.CapsuleGeometry(.0086, L2, 4, 8), cut ? skin : glove); b.rotation.x = Math.PI / 2; b.position.z = -L2 / 2 - .003; j.add(b); j.rotation.x = -grip * 1.25;
+    if (cut) { const hem = new THREE.Mesh(new THREE.TorusGeometry(.0092, .0022, 4, 10), glove); hem.position.z = -.001; j.add(hem); const nail = new THREE.Mesh(new THREE.SphereGeometry(.005, 6, 4), S('#f0c8b8', .3)); nail.scale.set(1, .4, 1.3); nail.position.set(0, .007, -L2 - .002); j.add(nail); }
   }
-  const th = new THREE.Group(); th.position.set(.045 * side, 0, -.01); g.add(th);
-  const tm = new THREE.Mesh(new THREE.CapsuleGeometry(.011, .04, 3, 6), glove); tm.rotation.set(Math.PI / 2, 0, 0); tm.position.z = -.025; th.add(tm); th.rotation.set(-.5, side * .7, 0);
-  const c = new THREE.Mesh(new THREE.CylinderGeometry(.036, .038, .03, 12), cuff); c.rotation.x = Math.PI / 2; c.position.z = .045; c.scale.x = 1.1; g.add(c);
+  const th = new THREE.Group(); th.position.set(.044 * side, -.004, -.012); g.add(th);
+  const tm = new THREE.Mesh(new THREE.CapsuleGeometry(.0105, .03, 4, 8), glove); tm.rotation.set(Math.PI / 2, 0, 0); tm.position.z = -.02; th.add(tm);
+  const tt = new THREE.Mesh(new THREE.CapsuleGeometry(.0098, .016, 4, 8), skin); tt.rotation.set(Math.PI / 2, 0, 0); tt.position.z = -.046; th.add(tt);
+  th.rotation.set(-.5, side * .7, 0);
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(.034, .037, .034, 16), cuff); c.rotation.x = Math.PI / 2; c.position.z = .042; c.scale.x = 1.12; g.add(c);
+  const strap = new THREE.Mesh(new THREE.BoxGeometry(.03, .012, .03), S('#1b1d21', .8)); strap.position.set(.02 * side, .036, .042); g.add(strap);
   const wr = new THREE.Object3D(); wr.position.z = .06; g.add(wr); g.userData.wrist = wr;
+  bakeStatic(g);
   return g;
 }
 
 export class Tackle {
   root = new THREE.Group();        // 몸 기준 (카메라 근처)
   rodRoot = new THREE.Group();     // 릴시트 위치, +Y = 로드 방향
-  segs: THREE.Mesh[] = []; guides: THREE.Mesh[] = []; pts: THREE.Vector3[] = [];
+  segs: THREE.Mesh[] = []; guides: THREE.Object3D[] = []; pts: THREE.Vector3[] = []; lcd: { c: HTMLCanvasElement; t: THREE.CanvasTexture; v: string } | null = null;
   N = 16; rodLen = 1.9;
   reel = new THREE.Group(); handle = new THREE.Group(); spool!: THREE.Mesh;
   handL!: THREE.Group; handR!: THREE.Group;
@@ -37,28 +47,58 @@ export class Tackle {
   net = new THREE.Group(); board = new THREE.Group();
   tipWorld = new THREE.Vector3(); bendLocal = new THREE.Vector3(); bendAmt = 0;
   crank = 0; reelKind = 'bait';
-  rodMat = S('#20262e', .35, .35); tipMat = S('#ff6a2b', .4, 0, { emissive: '#000' });
+  rodMat: THREE.MeshPhysicalMaterial = new THREE.MeshPhysicalMaterial({ color: '#20262e', roughness: .32, metalness: .25, clearcoat: 1, clearcoatRoughness: .12 }); tipMat = S('#ff6a2b', .4, 0, { emissive: '#000' });
   vib = 0; pitch = .55; yaw = 0;
-  armL: THREE.Mesh; armR: THREE.Mesh;
+  armL: THREE.Object3D; armR: THREE.Object3D;
 
   constructor() {
     this.root.add(this.rodRoot);
     for (let i = 0; i < this.N; i++) {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), i >= this.N - 2 ? this.tipMat : this.rodMat); this.segs.push(m); this.rodRoot.add(m);
-      if (i % 3 === 2) { const gd = new THREE.Mesh(new THREE.TorusGeometry(.01, .0018, 4, 10), S('#c9d0d6', .2, .9)); this.guides.push(gd); this.rodRoot.add(gd); }
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 12, 1, true), i >= this.N - 2 ? this.tipMat : this.rodMat); this.segs.push(m); this.rodRoot.add(m);
+      if (i % 3 === 2) {
+        const k = 1 - i / this.N; const gd = new THREE.Group();
+        const fr = new THREE.Mesh(new THREE.TorusGeometry(.006 + k * .01, .0014 + k * .0008, 6, 16), S('#c9d0d6', .18, .95)); fr.position.y = .014 + k * .012; gd.add(fr);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(.0045 + k * .0085, .0011 + k * .0006, 6, 16), S('#15171a', .15, .3)); ring.position.y = fr.position.y; gd.add(ring);
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(.0016, .014 + k * .012, .01), S('#c9d0d6', .2, .95)); foot.position.y = (.014 + k * .012) / 2 - .003; gd.add(foot);
+        const wrap = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 12, 1, true), new THREE.MeshPhysicalMaterial({ color: '#b8923a', roughness: .35, metalness: .6, clearcoat: 1 }));
+        gd.add(wrap); gd.userData.wrap = wrap; wrap.userData.dynamic = true; bakeStatic(gd, true, true); this.guides.push(gd); this.rodRoot.add(gd);
+      }
     }
     for (let i = 0; i <= this.N; i++) this.pts.push(new THREE.Vector3());
     // 손잡이
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(.016, .017, .42, 10), S('#1a1a1c', .95)); grip.position.y = -.24; this.rodRoot.add(grip);
-    const fore = new THREE.Mesh(new THREE.CylinderGeometry(.014, .015, .14, 10), S('#1a1a1c', .95)); fore.position.y = .1; this.rodRoot.add(fore);
-    const seat = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .09, 10), S('#9aa3ab', .3, .8)); this.rodRoot.add(seat);
-    const butt = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .03, 10), S('#ff6a2b', .5)); butt.position.y = -.46; this.rodRoot.add(butt);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(.0165, .0175, .4, 16), S('#ffffff', .92, 0, { map: evaTex() })); grip.position.y = -.25; this.rodRoot.add(grip);
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(.0145, .0155, .14, 16), S('#ffffff', .85, 0, { map: corkTex() })); fore.position.y = .11; this.rodRoot.add(fore);
+    const seat = new THREE.Mesh(new THREE.CylinderGeometry(.0185, .0185, .1, 16), S('#ffffff', .3, .85, { map: knurlTex() })); this.rodRoot.add(seat);
+    for (const y of [-.055, .055]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .012, 16), S('#c9a24a', .25, .95)); r.position.y = y; this.rodRoot.add(r); }
+    const check = new THREE.Mesh(new THREE.CylinderGeometry(.009, .0145, .018, 16), S('#c9a24a', .25, .95)); check.position.y = .19; this.rodRoot.add(check);
+    const keeper = new THREE.Mesh(new THREE.TorusGeometry(.006, .0012, 4, 10, Math.PI), S('#d0d6dc', .2, .95)); keeper.position.set(0, .23, -.012); keeper.rotation.y = Math.PI / 2; this.rodRoot.add(keeper);
+    const butt = new THREE.Mesh(new THREE.CylinderGeometry(.02, .019, .028, 16), S('#ff6a2b', .45)); butt.position.y = -.464; this.rodRoot.add(butt);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(.019, 12, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), S('#151719', .6)); cap.position.y = -.478; this.rodRoot.add(cap);
     this.rodRoot.add(this.reel);
     this.buildReel('bait');
     this.handL = glovedHand(-1, .9); this.handR = glovedHand(1, .7); this.handL.scale.setScalar(.86); this.handR.scale.setScalar(.86);
     this.rodRoot.add(this.handL); this.reel.add(this.handR);
-    const slv = S('#2f3d4b', .9); const ag = new THREE.CylinderGeometry(.03, .042, 1, 12, 1, true); ag.translate(0, .5, 0);
-    this.armL = new THREE.Mesh(ag, slv); this.armR = new THREE.Mesh(ag, slv); this.root.add(this.armL, this.armR);
+    for (const o of [...this.segs, ...this.guides, this.reel, this.handL]) o.userData.dynamic = true;
+    bakeStatic(this.rodRoot);
+    // 전완: 맨살(손목~중간) + 걷어 올린 소매 + 접힌 소맷단
+    const skin = new THREE.MeshPhysicalMaterial({ color: '#c08a68', roughness: .58, sheen: .4, sheenColor: new THREE.Color('#ffb08a'), sheenRoughness: .6 });
+    const slv = S('#ffffff', .95, 0, { color: '#34485c', map: fabricTex('#a8a8a8', 'sleeve') });
+    const mkArm = () => {
+      const g = new THREE.Group();
+      const sg = new THREE.CylinderGeometry(.027, .036, .62, 16, 1, true); sg.translate(0, .31, 0);
+      const sk = new THREE.Mesh(sg, skin); g.add(sk);
+      const cuffG = new THREE.CylinderGeometry(.045, .043, .07, 16, 1, false); cuffG.translate(0, .655, 0);
+      g.add(new THREE.Mesh(cuffG, slv));
+      const sl = new THREE.CylinderGeometry(.044, .05, .4, 16, 1, true); sl.translate(0, .89, 0); g.add(new THREE.Mesh(sl, slv));
+      return g;
+    };
+    this.armL = mkArm(); this.armR = mkArm(); this.root.add(this.armL, this.armR);
+    // 왼손목 시계
+    const watch = new THREE.Group();
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(.034, .034, .022, 20, 1, true), S('#161719', .7)); band.rotation.x = Math.PI / 2; watch.add(band);
+    const face = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .01, 20), new THREE.MeshPhysicalMaterial({ color: '#202428', roughness: .25, metalness: .6, clearcoat: 1 })); face.position.y = .034; watch.add(face);
+    const glass = new THREE.Mesh(new THREE.CircleGeometry(.014, 20), new THREE.MeshBasicMaterial({ color: '#7fd0a8', transparent: true, opacity: .35 })); glass.rotation.x = -Math.PI / 2; glass.position.y = .0395; watch.add(glass);
+    watch.position.set(0, 0, .1); this.handL.add(watch);
     // 원줄
     this.lineGeo = new LineGeometry();
     const p = new Float32Array(this.NL * 3), c = new Float32Array(this.NL * 3).fill(1);
@@ -89,34 +129,79 @@ export class Tackle {
   }
 
   buildReel(kind: string) {
-    this.reelKind = kind;
+    this.reelKind = kind; this.lcd = null;
     while (this.reel.children.length) this.reel.remove(this.reel.children[0]);
-    const body = S(kind === 'electric' ? '#c42b2b' : kind === 'spin' ? '#3a4048' : '#2d3138', .32, .7), gold = S('#c9a24a', .3, .9);
+    const bodyCol = kind === 'electric' ? '#b8262a' : kind === 'spin' ? '#2f343a' : '#262a30';
+    const body = new THREE.MeshPhysicalMaterial({ color: bodyCol, roughness: .28, metalness: .75, clearcoat: .8, clearcoatRoughness: .2 });
+    const gold = S('#c9a24a', .25, .95), steelM = S('#cfd5da', .18, .95), dark = S('#141518', .6, .2);
+    const lineM = S('#ffffff', .7, 0, { map: lineSpoolTex('#ff6d1f') });
+    const lathe = (pts: number[][], seg = 32) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
     if (kind === 'spin') {
-      this.reel.position.set(0, -.02, .0); this.reel.rotation.set(0, 0, 0);
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(.012, .04, .07), body); foot.position.set(0, 0, .05); this.reel.add(foot);
-      const housing = new THREE.Mesh(new THREE.SphereGeometry(.04, 14, 10), body); housing.scale.set(.85, 1.25, 1); housing.position.set(0, -.02, .11); this.reel.add(housing);
-      this.spool = new THREE.Mesh(new THREE.CylinderGeometry(.034, .034, .03, 16), S('#c9ced4', .25, .9)); this.spool.position.set(0, .045, .11); this.reel.add(this.spool);
-      const lineOn = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .022, 16), S('#ff6d1f', .7)); lineOn.position.copy(this.spool.position); this.reel.add(lineOn);
-      this.handle.position.set(-.045, -.02, .11); this.handle.rotation.set(0, 0, Math.PI / 2);
+      this.reel.position.set(0, -.02, 0); this.reel.rotation.set(0, 0, 0);
+      const stem = new THREE.Mesh(new THREE.BoxGeometry(.01, .045, .016), body); stem.position.set(0, -.02, .0); this.reel.add(stem);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(.012, .006, .07), body); foot.position.set(0, .002, 0); this.reel.add(foot);
+      // 본체: 축이 로드 방향(+Y)과 평행
+      const housing = new THREE.Mesh(lathe([[0, -.035], [.022, -.033], [.03, -.02], [.031, .0], [.027, .018], [.016, .028], [0, .03]]), body);
+      housing.position.set(0, -.05, .0); this.reel.add(housing);
+      const rotor = new THREE.Mesh(lathe([[.012, -.012], [.026, -.008], [.028, .008], [.02, .014], [.012, .016]]), body); rotor.position.set(0, -.012, 0); this.reel.add(rotor);
+      this.spool = new THREE.Mesh(lathe([[.017, -.014], [.024, -.014], [.024, .012], [.028, .014], [.028, .018], [.012, .02]]), steelM); this.spool.position.set(0, .006, 0); this.reel.add(this.spool);
+      const lineOn = new THREE.Mesh(new THREE.CylinderGeometry(.0225, .0225, .024, 24, 1, true), lineM); lineOn.position.set(0, .005, 0); this.reel.add(lineOn);
+      const knobT = new THREE.Mesh(new THREE.CylinderGeometry(.009, .011, .008, 12), dark); knobT.position.set(0, .026, 0); this.reel.add(knobT);
+      const bail = new THREE.Mesh(new THREE.TorusGeometry(.03, .0016, 6, 24, Math.PI), steelM); bail.rotation.set(0, Math.PI / 2, 0); bail.position.set(0, -.006, 0); this.reel.add(bail);
+      const roller = new THREE.Mesh(new THREE.CylinderGeometry(.003, .003, .008, 8), gold); roller.position.set(.03, -.006, 0); this.reel.add(roller);
+      this.handle.position.set(-.034, -.05, 0); this.handle.rotation.set(0, 0, Math.PI / 2);
     } else {
       this.reel.position.set(0, .02, -.02); this.reel.rotation.set(0, 0, 0);
-      const side1 = new THREE.Mesh(new THREE.CylinderGeometry(.038, .038, .02, 18), body); side1.rotation.z = Math.PI / 2; side1.position.set(-.032, .03, -.035); this.reel.add(side1);
-      const side2 = side1.clone(); side2.position.x = .032; this.reel.add(side2);
-      this.spool = new THREE.Mesh(new THREE.CylinderGeometry(.028, .028, .05, 16), S('#ff6d1f', .7)); this.spool.rotation.z = Math.PI / 2; this.spool.position.set(0, .03, -.035); this.reel.add(this.spool);
-      const top = new THREE.Mesh(new THREE.BoxGeometry(.07, .014, .06), body); top.position.set(0, .068, -.035); this.reel.add(top);
-      if (kind === 'electric') {
-        const box = new THREE.Mesh(new THREE.BoxGeometry(.085, .05, .09), body); box.position.set(0, .03, -.035); this.reel.add(box);
-        const scr = new THREE.Mesh(new THREE.PlaneGeometry(.05, .03), new THREE.MeshBasicMaterial({ color: '#7cf0a0' })); scr.position.set(0, .057, -.035); scr.rotation.x = -Math.PI / 2; this.reel.add(scr);
+      const plate = lathe([[0, -.011], [.036, -.011], [.04, -.007], [.041, .0], [.039, .007], [.032, .011], [0, .011]], 36);
+      const sp = new THREE.Mesh(plate, body); sp.rotation.z = Math.PI / 2; sp.position.set(-.034, .03, -.035); this.reel.add(sp);
+      const sp2 = new THREE.Mesh(plate, body); sp2.rotation.z = Math.PI / 2; sp2.position.set(.034, .03, -.035); this.reel.add(sp2);
+      for (const x of [-.046, .046]) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(.012, .014, .006, 20), x > 0 ? gold : steelM); cap.rotation.z = Math.PI / 2; cap.position.set(x, .03, -.035); this.reel.add(cap); }
+      this.spool = new THREE.Mesh(new THREE.CylinderGeometry(.027, .027, .052, 28, 1, true), lineM); this.spool.rotation.z = Math.PI / 2; this.spool.position.set(0, .03, -.035); this.reel.add(this.spool);
+      for (const x of [-.026, .026]) { const fl = new THREE.Mesh(new THREE.CylinderGeometry(.031, .031, .003, 28), steelM); fl.rotation.z = Math.PI / 2; fl.position.set(x, .03, -.035); this.reel.add(fl); }
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(.064, .012, .014), body); bar.position.set(0, .03, -.075); this.reel.add(bar);
+      const lw = new THREE.Mesh(new THREE.BoxGeometry(.012, .016, .01), steelM); lw.position.set(0, .03, -.082); this.reel.add(lw); this.reel.userData.lw = lw;
+      const thumb = new THREE.Mesh(new THREE.BoxGeometry(.06, .008, .022), dark); thumb.position.set(0, .052, -.005); thumb.rotation.x = -.35; this.reel.add(thumb);
+      for (const z of [-.06, -.01]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, .066, 8), body); post.rotation.z = Math.PI / 2; post.position.set(0, .058, z); this.reel.add(post); }
+      if (kind === 'electric' || this.reelKind === 'electric') {
+        const box = new THREE.Mesh(new THREE.BoxGeometry(.088, .034, .086), body); box.position.set(0, .07, -.035); this.reel.add(box);
+        const btn = new THREE.Mesh(new THREE.CylinderGeometry(.006, .006, .006, 12), S('#ffd23a', .4)); btn.position.set(.03, .089, -.07); this.reel.add(btn);
+        const jog = new THREE.Mesh(new THREE.CylinderGeometry(.011, .011, .012, 16), dark); jog.rotation.z = Math.PI / 2; jog.position.set(.05, .07, -.05); this.reel.add(jog);
       }
-      this.handle.position.set(.05, .03, -.035); this.handle.rotation.set(0, 0, -Math.PI / 2);
+      // 카운터·전동릴 액정
+      if (kind === 'electric' || this.counter) {
+        const c = document.createElement('canvas'); c.width = 128; c.height = 64; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+        const y = kind === 'electric' ? .0875 : .068;
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(.046, .023), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); scr.position.set(-.008, y, -.04); scr.rotation.x = -Math.PI / 2 + .25; this.reel.add(scr);
+        const bez = new THREE.Mesh(new THREE.BoxGeometry(.052, .004, .029), dark); bez.position.set(-.008, y - .0025, -.04); bez.rotation.x = .25; this.reel.add(bez);
+        this.lcd = { c, t, v: '' }; this.setCounter(0);
+      }
+      // 스타 드랙
+      const star = new THREE.Shape(); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r = i % 2 ? .009 : .018; star[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
+      const sg = new THREE.ExtrudeGeometry(star, { depth: .005, bevelEnabled: false }); const sm = new THREE.Mesh(sg, gold); sm.rotation.y = Math.PI / 2; sm.position.set(.049, .03, -.035); this.reel.add(sm);
+      this.handle.position.set(.056, .03, -.035); this.handle.rotation.set(0, 0, -Math.PI / 2);
     }
     while (this.handle.children.length) this.handle.remove(this.handle.children[0]);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(.008, .085, .012), gold); arm.position.y = .0; this.handle.add(arm);
-    const knob = new THREE.Mesh(new THREE.CylinderGeometry(.011, .011, .026, 10), S('#151515', .7)); knob.rotation.x = Math.PI / 2; knob.position.set(0, .04, .016); this.handle.add(knob);
-    const knob2 = knob.clone(); knob2.position.y = -.04; this.handle.add(knob2);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(.008, .09, .01), new THREE.MeshPhysicalMaterial({ color: '#2a2d32', roughness: .25, metalness: .9, clearcoat: 1 })); this.handle.add(arm);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .012, 16), gold); hub.rotation.x = Math.PI / 2; this.handle.add(hub);
+    for (const sgn of [1, -1]) {
+      const knob = new THREE.Mesh(new THREE.CapsuleGeometry(.0085, .016, 4, 12), S('#ffffff', .7, 0, { map: corkTex() })); knob.rotation.x = Math.PI / 2; knob.scale.set(1, 1, 1.35); knob.position.set(0, .044 * sgn, .016); this.handle.add(knob);
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(.003, .003, .012, 8), gold); pin.rotation.x = Math.PI / 2; pin.position.set(0, .044 * sgn, .005); this.handle.add(pin);
+    }
+    bakeStatic(this.handle, true, true);
     this.reel.add(this.handle);
+    this.handle.userData.dynamic = true; if (this.spool) this.spool.userData.dynamic = true; if (this.reel.userData.lw) this.reel.userData.lw.userData.dynamic = true;
+    if (this.handR) { this.handR.userData.dynamic = true; this.reel.remove(this.handR); }
+    bakeStatic(this.reel);
     if (this.handR) this.reel.add(this.handR);
+  }
+  counter = false;
+  setCounter(m: number) {
+    if (!this.lcd) return; const v = m.toFixed(1); if (v === this.lcd.v) return; this.lcd.v = v;
+    const g = this.lcd.c.getContext('2d')!; g.fillStyle = '#9fd8a6'; g.fillRect(0, 0, 128, 64);
+    g.fillStyle = 'rgba(0,40,10,.12)'; for (let x = 0; x < 128; x += 4) g.fillRect(x, 0, 1, 64);
+    g.fillStyle = '#10261a'; g.font = 'bold 40px monospace'; g.textAlign = 'right'; g.fillText(v, 112, 48);
+    g.font = 'bold 14px sans-serif'; g.textAlign = 'left'; g.fillText('m', 113, 48); g.fillText(this.reelKind === 'electric' ? 'AUTO' : 'DEPTH', 6, 16);
+    this.lcd.t.needsUpdate = true;
   }
   setRod(len: number, color: string) { this.rodLen = len; this.rodMat.color.set(color); }
   setLure(kind: string, color: string) {
@@ -162,7 +247,10 @@ export class Tackle {
       m.quaternion.setFromUnitVectors(up, d.normalize());
       const r0 = .0105 * (1 - i / this.N) + .0022, r1 = .0105 * (1 - (i + 1) / this.N) + .0022;
       m.scale.set((r0 + r1) / 2, l, (r0 + r1) / 2);
-      if (i % 3 === 2) { const g = this.guides[gi++]; g.position.copy(b).add(new THREE.Vector3(.012, 0, 0).applyQuaternion(m.quaternion)); g.quaternion.copy(m.quaternion); g.rotateY(Math.PI / 2); }
+      if (i % 3 === 2) {
+        const g = this.guides[gi++]; g.position.copy(b); g.quaternion.copy(m.quaternion); g.rotateX(-Math.PI / 2);
+        const w = g.userData.wrap as THREE.Mesh; const rr = r1 + .0012; w.scale.set(rr, .022, rr); w.rotation.x = Math.PI / 2; w.position.set(0, 0, 0);
+      }
     }
     this.rodRoot.localToWorld(this.tipWorld.copy(this.pts[this.N]));
     // 릴 핸들 회전
@@ -176,9 +264,9 @@ export class Tackle {
     this.handR.rotation.set(-1.1 + Math.sin(this.crank) * .25, -.6, .3);
     // 전완: 손목 → 팔꿈치
     this.root.updateMatrixWorld(true);
-    const arm = (m: THREE.Mesh, hand: THREE.Group, elbow: THREE.Vector3) => {
+    const arm = (m: THREE.Object3D, hand: THREE.Group, elbow: THREE.Vector3) => {
       const w = new THREE.Vector3(); (hand.userData.wrist as THREE.Object3D).getWorldPosition(w); this.root.worldToLocal(w);
-      const d = elbow.clone().sub(w); const l = d.length(); m.position.copy(w); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      const d = elbow.clone().sub(w); const l = d.length(); m.position.copy(w); m.scale.set(1, l / .92, 1); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
     };
     arm(this.armL, this.handL, new THREE.Vector3(-.16, -.78, -.02)); arm(this.armR, this.handR, new THREE.Vector3(.3, -.74, .02));
   }

@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { glowSprite } from './sea';
+import { addBoatDetails, deckMaps, fabricTex, bakeStatic } from './details';
 
 const STATIONS = [ // z, 반폭, 뱃전 높이, 용골 깊이
   [6.3, 1.72, 1.88, -.38], [5.2, 1.8, 1.86, -.5], [3.5, 1.86, 1.86, -.62], [1.2, 1.9, 1.88, -.7], [-1.2, 1.9, 1.92, -.72],
   [-3.4, 1.84, 2.0, -.7], [-5.2, 1.66, 2.12, -.62], [-6.6, 1.36, 2.28, -.48], [-7.7, .92, 2.45, -.2], [-8.4, .42, 2.58, .25], [-8.8, .02, 2.7, .9],
 ];
-function hullGeometry(): THREE.BufferGeometry {
+export function hullGeometry(): THREE.BufferGeometry {
   const pos: number[] = [], col: number[] = [], idx: number[] = [];
   const NP = 7; const white = new THREE.Color('#f1f2ef'), blue = new THREE.Color('#1d4f9c'), red = new THREE.Color('#8f2b22'), cap = new THREE.Color('#2a5fae');
   const prof = (b: number, sh: number, k: number) => [[0, k], [b * .45, k * .85], [b * .82, k * .35], [b * .98, .12], [b, .55], [b * 1.02, sh - .25], [b * 1.03, sh]];
@@ -84,8 +85,8 @@ function makeAngler(vest: string, cap: string, jacket: string, pants = '#2b2f36'
   const legG = new THREE.CapsuleGeometry(.09, .7, 4, 8);
   for (const x of [-.11, .11]) { const l = new THREE.Mesh(legG, S(pants, .8)); l.position.set(x, .45, 0); g.add(l); }
   for (const x of [-.11, .11]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.14, .12, .28), S('#1c1c1c', .9)); b.position.set(x, .06, -.04); g.add(b); } // 장화
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.2, .45, 4, 10), S(jacket, .85)); torso.position.y = 1.15; torso.scale.set(1.05, 1, .75); g.add(torso);
-  const v = new THREE.Mesh(new THREE.CapsuleGeometry(.215, .3, 4, 10), S(vest, .6)); v.position.y = 1.2; v.scale.set(1.08, 1, .82); g.add(v); // 구명조끼
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.2, .45, 4, 10), S('#ffffff', .9, 0, { color: jacket, map: fabricTex('#c8c8c8', 'jk') })); torso.position.y = 1.15; torso.scale.set(1.05, 1, .75); g.add(torso);
+  const v = new THREE.Mesh(new THREE.CapsuleGeometry(.215, .3, 4, 10), S(vest, .55, 0, { map: fabricTex('#e0e0e0', 'vest') })); v.position.y = 1.2; v.scale.set(1.08, 1, .82); g.add(v); // 구명조끼
   const strip = new THREE.Mesh(new THREE.BoxGeometry(.44, .03, .34), S('#d9dde0', .3, .3, { emissive: '#222' })); strip.position.y = 1.08; g.add(strip);
   const head = new THREE.Mesh(new THREE.SphereGeometry(.13, 14, 12), skin); head.position.y = 1.68; g.add(head);
   const capM = new THREE.Mesh(new THREE.SphereGeometry(.14, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), S(cap, .7)); capM.position.y = 1.7; g.add(capM);
@@ -104,6 +105,8 @@ function makeAngler(vest: string, cap: string, jacket: string, pants = '#2b2f36'
   const tipEnd = new THREE.Object3D(); tipEnd.position.y = .34; tip.add(tipEnd);
   rodPivot.rotation.x = -1.05;
   const reel = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .07, 12), S('#30343a', .35, .6)); reel.rotation.z = Math.PI / 2; reel.position.set(0, .08, .03); rodPivot.add(reel);
+  rodPivot.userData.dynamic = true;
+  bakeStatic(arm, true, true); arm.userData.dynamic = true; bakeStatic(g, true, true); arm.userData.dynamic = false;
   return { g, rodPivot, tip: tipEnd, arm, facing: 0, state: 0, t: Math.random() * 10, catchT: 0 };
 }
 
@@ -115,17 +118,21 @@ export interface Boat {
 
 export function makeBoat(): Boat {
   const group = new THREE.Group();
-  const hull = new THREE.Mesh(hullGeometry(), S('#ffffff', .45, .05, { vertexColors: true, side: THREE.DoubleSide }));
-  group.add(hull);
+  const hg = hullGeometry();
+  const hull = new THREE.Mesh(hg, S('#ffffff', .38, .05, { vertexColors: true, side: THREE.FrontSide }));
+  const lining = new THREE.Mesh(hg, S('#dfe3e4', .7, 0, { side: THREE.BackSide }));
+  hull.name = 'hullOuter'; lining.name = 'hullInner';
+  group.add(hull, lining);
   // 갑판
   const shape = new THREE.Shape();
   const zs = STATIONS.map(s => s[0]).filter(z => z > -8.4);
-  shape.moveTo(-halfBeamAt(zs[0]), zs[0]);
-  for (const z of zs) shape.lineTo(-halfBeamAt(z) * 1.025, z);
-  for (const z of [...zs].reverse()) shape.lineTo(halfBeamAt(z) * 1.025, z);
-  const deckG = new THREE.ShapeGeometry(shape); deckG.rotateX(Math.PI / 2);
+  shape.moveTo(-halfBeamAt(zs[0]), -zs[0]);
+  for (const z of zs) shape.lineTo(-halfBeamAt(z) * 1.025, -z);
+  for (const z of [...zs].reverse()) shape.lineTo(halfBeamAt(z) * 1.025, -z);
+  const deckG = new THREE.ShapeGeometry(shape); deckG.rotateX(-Math.PI / 2);
   const uv = deckG.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3.8, uv.getY(i) / 15);
-  const deck = new THREE.Mesh(deckG, S('#ffffff', .85, 0, { map: deckTexture() })); deck.position.y = 1.0; group.add(deck);
+  const dm = deckMaps(); dm.map.repeat.set(1.2, 4.5); dm.rough.repeat.set(1, 3);
+  const deck = new THREE.Mesh(deckG, S('#ffffff', .9, 0, { map: dm.map, roughnessMap: dm.rough })); deck.position.y = 1.0; deck.name = 'deck'; group.add(deck);
   // 뱃전 캡 + 난간
   const capPts = (side: number, dy: number) => STATIONS.filter(s => s[0] > -8.6).map(([z, b, sh]) => new THREE.Vector3(b * 1.03 * side, sh + dy, z));
   const stain = S('#cfd6db', .25, .9);
@@ -182,6 +189,8 @@ export function makeBoat(): Boat {
   const cooler = new THREE.Group(); cooler.position.set(-.65, 1.0, 2.15); group.add(cooler);
   const cb = new THREE.Mesh(new THREE.BoxGeometry(.62, .42, .4), S('#2d6fb8', .5)); cb.position.y = .21; cooler.add(cb);
   const cl = new THREE.Mesh(new THREE.BoxGeometry(.66, .08, .44), S('#f2f2ee', .5)); cl.position.y = .46; cooler.add(cl);
+  for (const s of [-1, 1]) { const h = new THREE.Mesh(new THREE.TorusGeometry(.06, .012, 6, 12, Math.PI), S('#e9eae6', .5)); h.position.set(s * .33, .3, 0); h.rotation.y = Math.PI / 2; h.rotation.z = Math.PI; cooler.add(h); const lt = new THREE.Mesh(new THREE.BoxGeometry(.06, .08, .03), S('#1e3f73', .5)); lt.position.set(s * .2, .38, .215); cooler.add(lt); }
+  const lbl = new THREE.Mesh(new THREE.PlaneGeometry(.4, .07), S('#ffd23a', .6)); lbl.position.set(0, .2, .201); cooler.add(lbl);
   const bucket = new THREE.Mesh(new THREE.CylinderGeometry(.2, .17, .36, 14, 1, true), S('#e8b020', .6, 0, { side: THREE.DoubleSide })); bucket.position.set(-.9, 1.18, .55); group.add(bucket);
   const water = new THREE.Mesh(new THREE.CircleGeometry(.18, 14), S('#4a5a40', .2)); water.rotation.x = -Math.PI / 2; water.position.set(-.9, 1.3, .55); group.add(water);
   const tray = new THREE.Mesh(new THREE.BoxGeometry(.34, .06, .24), S('#e04a2a', .6)); tray.position.set(-1.7, gunwaleAt(1.0) + .06, 1.0); group.add(tray);
@@ -195,6 +204,7 @@ export function makeBoat(): Boat {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(.18, .18), new THREE.MeshLambertMaterial({ map: t }));
     p.position.set(x * .985, gunwaleAt(z) - .18, z); p.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; group.add(p);
   }
+  addBoatDetails(group, gunwaleAt, z => halfBeamAt(z) / .99 * 1.028);
   // 동승 낚시인
   const anglers: Angler[] = [];
   const spots: [number, number, number, string, string, string][] = [
@@ -206,6 +216,11 @@ export function makeBoat(): Boat {
   }
   const lampWorld = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   const tmp = new THREE.Vector3();
+  // 정적 부품 굽기 (움직이는 것 제외)
+  glass.userData.dyn = true; bulbMat.userData.dyn = true;
+  radar.userData.dynamic = true; flag.userData.dynamic = true; cooler.userData.dynamic = true;
+  for (const b of bulbs) b.userData.dynamic = true; for (const a of anglers) a.g.userData.dynamic = true;
+  bakeStatic(group, true, true);
   const boat: Boat = {
     group, anglers, lampL, lampSprites, bulbs, radar, flag, cabinGlow, lampWorld, deckY: 1.0, seats: { cooler },
     update(t: number, night: number, wind: number) {

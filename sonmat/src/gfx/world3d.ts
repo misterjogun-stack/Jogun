@@ -6,6 +6,29 @@ import { makeScenery, Scenery, makeGulls, makeRain } from './scenery';
 import { Tackle } from './tackle';
 import { Location } from '../data/world';
 import { Weather } from '../core/conditions';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+
+// 컬러 그레이딩 — 채도·대비·스플릿 톤·비네팅 (톤매핑 전, 선형 HDR)
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, uSat: { value: 1.12 }, uCon: { value: 1.06 }, uVig: { value: .32 }, uLift: { value: new THREE.Vector3(.97, 1.0, 1.04) }, uGain: { value: new THREE.Vector3(1.04, 1.0, .96) } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat; uniform float uCon; uniform float uVig; uniform vec3 uLift; uniform vec3 uGain; varying vec2 vUv;
+  void main(){
+    vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.0);
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = max(mix(vec3(l), c, uSat), 0.0);
+    c = 0.18 * pow(c / 0.18 + 1e-5, vec3(uCon));
+    c *= mix(uLift, uGain, smoothstep(0.02, 0.9, l));
+    vec2 d = (vUv - 0.5) * vec2(1.0, 1.15);
+    c *= clamp(1.0 - uVig * dot(d, d) * 2.4, 0.0, 1.0);
+    if (!(c.r == c.r && c.g == c.g && c.b == c.b)) c = vec3(0.0);
+    gl_FragColor = vec4(min(c, vec3(64.0)), 1.0);
+  }`,
+};
 
 const FACING: Record<string, number> = { west: 265, south: 200, far: 210, jeju: 195, east: 95 };
 const D2R = Math.PI / 180;
@@ -31,11 +54,16 @@ export class World {
   lookYaw = 0; lookPitch = -.12; yawS = 0; pitchS = -.12; camMode: 'title' | 'fp' = 'title'; titleT = 0;
   moving = 0; shake = 1; weather: Weather | null = null; t = 0;
   horizon = new THREE.Color(); deepCol = new THREE.Color(); waterCol = new THREE.Color();
+  composer: EffectComposer | null = null; bloom: UnrealBloomPass | null = null; grade: ShaderPass | null = null; pr = 1; postOK = false; shT = 0;
 
   constructor(canvas: HTMLCanvasElement, quality: number) {
     this.quality = quality;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: quality >= 2, powerPreference: 'high-performance', alpha: false });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const ex = this.renderer.extensions; this.postOK = this.renderer.capabilities.isWebGL2 && (ex.has('EXT_color_buffer_float') || ex.has('EXT_color_buffer_half_float'));
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const sc = this.sun.shadow.camera as THREE.OrthographicCamera; sc.left = -8.5; sc.right = 8.5; sc.top = 8.5; sc.bottom = -8.5; sc.near = 1; sc.far = 90;
+    this.sun.shadow.bias = -.0004; this.sun.shadow.normalBias = .03;
     this.camera = new THREE.PerspectiveCamera(65, 1, .03, 14000);
     this.scene.fog = new THREE.FogExp2('#9fb6c8', .00025);
     this.sky = makeSky(this.skyU); this.scene.add(this.sky);
@@ -50,6 +78,34 @@ export class World {
     this.scene.add(this.tackle.line, this.tackle.rig, this.tackle.net);
     this.body.add(this.tackle.board); this.tackle.board.position.set(.12, -1.56, -.24);
     this.wf.set(.6, 0);
+    this.shadowize();
+    this.applyQuality();
+  }
+  // 그림자 받기/드리우기 지정 (발광·스프라이트·투명 유리 제외)
+  shadowize(root: THREE.Object3D = this.boat.group) {
+    root.traverse((o: any) => {
+      if (!o.isMesh || o.isSprite) return; const m = o.material; if (!m || m.isMeshBasicMaterial || m.isShaderMaterial || m.isLineMaterial) return;
+      o.receiveShadow = true; o.castShadow = o.name !== 'hullInner' && !(m.transparent && m.opacity < .5);
+    });
+  }
+  applyQuality() {
+    const q = this.quality;
+    const sh = q >= 1; const sz = q >= 2 ? 2048 : 1024;
+    if (this.renderer.shadowMap.enabled !== sh || this.sun.shadow.mapSize.x !== sz) {
+      this.renderer.shadowMap.enabled = sh; this.sun.castShadow = sh; this.sun.shadow.mapSize.set(sz, sz);
+      this.sun.shadow.map?.dispose(); (this.sun.shadow as any).map = null;
+      this.scene.traverse((o: any) => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach((x: any) => x.needsUpdate = true); });
+    }
+    this.composer?.dispose(); this.composer = null; this.bloom = null; this.grade = null;
+    if (q >= 1 && this.postOK) {
+      const rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: q >= 2 ? 4 : 2 });
+      const c = new EffectComposer(this.renderer, rt);
+      c.addPass(new RenderPass(this.scene, this.camera));
+      this.grade = new ShaderPass(GradeShader); c.addPass(this.grade);
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .32, .55, 1.0); c.addPass(this.bloom);
+      c.addPass(new OutputPass());
+      this.composer = c;
+    }
     this.resize();
   }
   buildOcean() {
@@ -98,12 +154,14 @@ export class World {
     else { this.sun.position.copy(moonDir).multiplyScalar(100); this.sun.color.set('#9fb4e0'); this.sun.intensity = moonI; }
     this.hemi.color.copy(pal.zen).lerp(new THREE.Color('#ffffff'), .3); this.hemi.groundColor.copy(this.deepCol).multiplyScalar(.6 + this.day * .4);
     this.hemi.intensity = .12 + this.day * 1.15 + moonLight * this.night * .15;
-    (this.scene.fog as THREE.FogExp2).color.copy(pal.hor); (this.scene.fog as THREE.FogExp2).density = .00011 + w.fog * .0019 + (w.kind === 'rain' ? .0004 : 0);
+    (this.scene.fog as THREE.FogExp2).color.copy(pal.hor); (this.scene.fog as THREE.FogExp2).density = .00028 + w.fog * .0019 + (w.kind === 'rain' ? .0004 : 0);
     this.renderer.toneMappingExposure = .92 + this.night * .5;
+    if (this.bloom) { this.bloom.strength = .26 + this.night * .45; this.bloom.threshold = this.night > .5 ? .55 : 1.0; }
+    if (this.grade) { const g = this.grade.uniforms; g.uSat.value = 1.12 - gray * .12 + this.night * .05; g.uVig.value = .3 + this.night * .15; }
     // 바다
     const O = this.oceanU;
     O.uDeep.value.copy(this.deepCol).multiplyScalar(.2 + .8 * this.day); O.uShallow.value.copy(this.waterCol);
-    O.uDayLight.value = Math.max(.03, this.day); O.uFogCol.value.copy(pal.hor); O.uFogD.value = .00016 + w.fog * .0016 + (w.kind === 'rain' ? .0003 : 0);
+    O.uDayLight.value = Math.max(.03, this.day); O.uFogCol.value.copy(pal.hor); O.uFogD.value = .00012 + w.fog * .0016 + (w.kind === 'rain' ? .0003 : 0);
     O.uDetail.value = .7 + Math.min(1, w.wind / 8) * .6;
     if (Math.abs(this.wf.h - w.wave) > .01 || this.wf.dir !== w.windDir) this.wf.set(w.wave, w.windDir);
     this.rain.U.uOp.value = w.rain;
@@ -115,6 +173,7 @@ export class World {
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
     this.renderer.setSize(w, h, false);
+    if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
     this.camera.aspect = w / h;
     this.camera.fov = w < h ? Math.min(86, 66 + (1 - w / h) * 34) : 58;
     this.camera.updateProjectionMatrix();
@@ -171,9 +230,19 @@ export class World {
     this.rain.U.uT.value = t; const cp = new THREE.Vector3(); this.camera.getWorldPosition(cp); this.rain.mesh.position.set(cp.x, cp.y - 6, cp.z);
     this.rain.mesh.visible = (this.weather?.rain || 0) > 0;
     this.oceanU.uBoat.value.set(0, 0, -1.2);
+    this.shT -= dt; if (this.shT <= 0) { this.shT = 1.2; this.shadowize(this.tackle.root); this.shadowize(this.tackle.board); }
     // 환경맵 (반사)
     this.envTimer -= dt;
     if (this.envTimer <= 0) { this.envTimer = 6; this.envRT?.dispose(); this.envRT = this.pmrem.fromScene(this.envScene, .04); this.scene.environment = this.envRT.texture; this.scene.environmentIntensity = .25 + this.day * .75; }
   }
-  render() { this.renderer.render(this.scene, this.camera); }
+  render() {
+    // 태양 그림자 — 배 중심을 따라감
+    if (this.sun.castShadow) {
+      const d = this.sun.position.clone().sub(this.sun.target.position).normalize();
+      this.sun.target.position.set(-.4, this.heave + 1.4, -.2); this.sun.position.copy(this.sun.target.position).addScaledVector(d, 45);
+      this.sun.target.updateMatrixWorld();
+    }
+    this.renderer.info.autoReset = false; this.renderer.info.reset();
+    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+  }
 }

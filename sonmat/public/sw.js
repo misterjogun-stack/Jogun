@@ -1,5 +1,5 @@
 // 바다 손맛 — 오프라인 캐시 (한 번 열면 바다 위에서도 실행)
-const CACHE = 'sonmat-v1';
+const CACHE = 'sonmat-v2';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
