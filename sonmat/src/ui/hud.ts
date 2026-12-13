@@ -21,6 +21,7 @@ export class Hud {
   reelHeld = false; reelAng = 0; reelSpeed = 0; lastAng = 0; angVel = 0; reelVisual = 0;
   rodT0 = 0; rodHeld = false; rodStartY = 0; rodStart = .35; rodLastY = 0; rodLastT = 0; rodVel = 0;
   uw: Underwater; uwOn = true; simple = false; swY = 0; swT = 0; swOn = false; dangerT = 0; autoLand = 0;
+  joy = { x: 0, y: 0 }; jumpQ = false; diveHeld = false; climbQ = false; swimming = false;
   mainHeld = false; lastKey = ''; uiT = 0; sonarT = 0; cueT = 0; tutStep = -1; tutEl: HTMLDivElement | null = null;
   constructor(ctl: Ctl) {
     this.ctl = ctl; this.sctx = this.sonar.getContext('2d')!;
@@ -28,6 +29,7 @@ export class Hud {
     this.uw = new Underwater($('uw') as HTMLCanvasElement);
     $('sonarBox').addEventListener('click', () => { if (this.simple) return; this.uwOn = !this.uwOn; $('sonarBox').classList.toggle('uw', this.uwOn); sfx.click(); });
     $('bMore').addEventListener('click', () => { sfx.click(); $('tools').classList.toggle('open'); });
+    this.bindJoy();
     this.bindPads(); this.bindMain();
     $('bMenu').addEventListener('click', () => { sfx.click(); ctl.menu(); });
     $('bView').addEventListener('click', () => { sfx.click(); ctl.view(); });
@@ -95,6 +97,20 @@ export class Hud {
     s.castStart(); if ((s.phase as string) !== 'charging') return;
     const flick = dy / Math.max(60, dt) * 1000; // px/s
     s.castPower = dy < 20 ? .72 : Math.max(.45, Math.min(1, .42 + dy / 380 + flick / 6000)); s.castRelease();
+  }
+  bindJoy() {
+    const wrap = document.createElement('div'); wrap.id = 'move';
+    wrap.innerHTML = `<div id="joy"><div id="joyK"></div><span>이동</span></div><button id="bJump" class="act">⤴<small>점프</small></button><button id="bDive" class="act">⬇<small>잠수</small></button><button id="bClimb" class="act">🪜<small>올라가기</small></button>`;
+    this.el.appendChild(wrap);
+    const joy = $('joy'), k = $('joyK'); let id = -1, cx = 0, cy = 0;
+    const set = (e: PointerEvent) => { const R = 46; let dx = e.clientX - cx, dy = e.clientY - cy; const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; } k.style.transform = `translate(${dx}px,${dy}px)`; this.joy.x = dx / R; this.joy.y = -dy / R; };
+    joy.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); id = e.pointerId; joy.setPointerCapture(id); const r = joy.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; set(e); sfx.init(); });
+    joy.addEventListener('pointermove', e => { if (e.pointerId === id) set(e); });
+    const up = (e: PointerEvent) => { if (e.pointerId !== id) return; id = -1; this.joy.x = this.joy.y = 0; k.style.transform = ''; };
+    joy.addEventListener('pointerup', up); joy.addEventListener('pointercancel', up);
+    $('bJump').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.jumpQ = true; });
+    const dv = $('bDive'); dv.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.diveHeld = true; }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => dv.addEventListener(t, () => { this.diveHeld = false; }));
+    $('bClimb').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.climbQ = true; });
   }
   bindMain() {
     // 간단 모드: 위로 쓸어 던지기 · 꾹 눌러 감기
@@ -268,7 +284,7 @@ export class Hud {
   simpleButtons(sim: FishingSim) {
     const b = this.bMain; let label = '', cls = 'big', dis = false; const cast = sim.isCastRig();
     switch (sim.phase) {
-      case 'ready': label = sim.reupT > 0 ? '채비 준비 중…' : cast ? '⬆ 위로 쓸어서 던지기' : '⬇ 탭해서 채비 내리기'; dis = sim.reupT > 0; break;
+      case 'ready': label = this.swimming ? '🏊 헤엄치는 중 · 🪜로 올라가기' : sim.reupT > 0 ? '채비 준비 중…' : cast ? '⬆ 위로 쓸어서 던지기' : '⬇ 탭해서 채비 내리기'; dis = sim.reupT > 0 || this.swimming; break;
       case 'charging': case 'flying': label = '휘익~'; cls += ' wait'; break;
       case 'dropping': label = `가라앉는 중… ${sim.rigDepth.toFixed(0)}m`; cls += ' wait'; break;
       case 'fishing': label = sim.approach ? '👀 물고기가 다가와요…' : '🎣 입질 기다리는 중'; cls += ' wait'; break;

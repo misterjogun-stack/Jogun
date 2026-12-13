@@ -12,9 +12,9 @@ import { todayMission, dayKey, DAILY_REWARD } from '../core/daily';
 // 간단 모드 장소: 잡은 마릿수로 열림
 export const SPOTS = [
   { id: 'pier_tip', icon: '🗼', name: '빨간등대 방파제', sub: '걸어서 바로 · 찌낚시', need: 0, grad: 'linear-gradient(160deg,#ff8a4f,#c2410c)' },
-  { id: 'rock_shore', icon: '🪨', name: '거북바위 갯바위', sub: '걸어서 · 깊은 물 · 큰 고기', need: 10, grad: 'linear-gradient(160deg,#64748b,#1e293b)' },
-  { id: 'harbor', icon: '🚤', name: '등대항 앞바다', sub: '작은 배 · 바닥 낚시', need: 20, grad: 'linear-gradient(160deg,#38bdf8,#1e40af)' },
-  { id: 'reef', icon: '⚓', name: '검은여 암초', sub: '배 낚시 · 대물', need: 35, grad: 'linear-gradient(160deg,#a78bfa,#4c1d95)' },
+  { id: 'rock_shore', icon: '🪨', name: '거북바위 갯바위', sub: '걸어서 · 깊은 물 · 큰 고기', need: 0, grad: 'linear-gradient(160deg,#64748b,#1e293b)' },
+  { id: 'harbor', icon: '🚤', name: '등대항 앞바다', sub: '작은 배 · 바닥 낚시', need: 0, grad: 'linear-gradient(160deg,#38bdf8,#1e40af)' },
+  { id: 'reef', icon: '⚓', name: '검은여 암초', sub: '배 낚시 · 대물', need: 0, grad: 'linear-gradient(160deg,#a78bfa,#4c1d95)' },
 ];
 export const rodCost = (lv: number) => 20000 * lv;
 
@@ -113,8 +113,11 @@ export class Menus {
   }
   r_spots() {
     const n = this.s.stats.fish;
+    const ICON: Record<string, [string, string]> = { pier: ['🗼', '#c2410c'], pierin: ['⚓', '#0f766e'], rock: ['🪨', '#334155'], harbor: ['🚤', '#1e40af'], reef: ['⚓', '#4c1d95'], west: ['🌅', '#9a3412'], flat: ['🦑', '#7c2d12'], south: ['🏝', '#0e7490'], fleet: ['🎣', '#1e3a8a'], east: ['🏔', '#164e63'], ocean: ['🌊', '#0c4a6e'] };
+    const extra = LOCATIONS.filter(l => !SPOTS.find(p => p.id === l.id)).map(l => { const [ic, c] = ICON[l.scene] || ['🎣', '#334155']; return { id: l.id, icon: ic, name: l.name, sub: (l.platform === 'pier' ? '걸어서 · ' : '배 낚시 · ') + l.cat.split('·')[0].trim(), need: 0, grad: `linear-gradient(160deg,${c}cc,${c})` }; });
+    const ALL = [...SPOTS, ...extra];
     return `<div class="wrap">${this.head('어디서 낚을까요?')}
-      ${SPOTS.map(p => { const lock = n < p.need; return `<button class="spotc ${lock ? 'locked' : ''}" style="background:${p.grad}" ${lock ? 'disabled' : `data-spot="${p.id}"`}>
+      ${ALL.map(p => { const lock = n < p.need; return `<button class="spotc ${lock ? 'locked' : ''}" style="background:${p.grad}" ${lock ? 'disabled' : `data-spot="${p.id}"`}>
         <span class="si">${p.icon}</span><span class="st"><b>${p.name}</b><small>${lock ? `🔒 물고기 ${p.need}마리 잡으면 열려요 (${n}/${p.need})` : p.sub}</small></span><span class="sg">${lock ? '' : '▶'}</span></button>`; }).join('')}
       <p class="muted" style="text-align:center">잡을수록 새 낚시터가 열려요</p></div>`;
   }

@@ -326,3 +326,25 @@ body.simple #reelPad{transition:transform .25s,opacity .25s}
 #reveal .ch{display:flex;gap:8px;margin-top:10px}
 #reveal .ch button{flex:1;min-height:48px;border:0;border-radius:14px;font-size:16px;font-weight:900;color:#fff}
 #reveal .ch .rel{background:linear-gradient(180deg,#38bdf8,#0369a1)}#reveal .ch .keep{background:linear-gradient(180deg,#fb923c,#c2410c)}
+
+/* ── 이동 스틱 · 점프 · 잠수 · 올라가기 (간단 모드) ── */
+#move{display:none}
+body.simple.canwalk #move,body.simple.candrive #move,body.simple.swimming #move{display:block}
+#joy{position:absolute;left:calc(var(--sl) + 18px);bottom:calc(var(--sb) + 120px);width:118px;height:118px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.10),rgba(255,255,255,.04));border:2px solid rgba(255,255,255,.28);pointer-events:auto;touch-action:none;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#joyK{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#cfe8f5);box-shadow:0 3px 10px rgba(0,0,0,.4);pointer-events:none}
+#joy span{position:absolute;left:0;right:0;bottom:-20px;text-align:center;font-size:12px;font-weight:800;text-shadow:0 1px 4px #000;pointer-events:none}
+body.candrive #joy span::after{content:' · 배 운전'}
+#move .act{position:absolute;right:calc(var(--sr) + 16px);width:66px;height:66px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(10,30,50,.45);color:#fff;font-size:24px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#move .act small{font-size:10px;margin-top:-2px}
+#bJump{bottom:calc(var(--sb) + 130px)}
+#bDive{bottom:calc(var(--sb) + 210px);display:none!important}#bClimb{bottom:calc(var(--sb) + 130px);display:none!important}
+body.swimming #bDive,body.swimming #bClimb{display:flex!important}body.swimming #bJump,body.candrive #bJump{display:none}
+body.simple.canwalk #reelPad,body.simple.candrive #reelPad,body.simple.swimming #reelPad{display:none!important}
+/* 물속 화면 */
+#uwfx{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;z-index:3;background:radial-gradient(ellipse at 50% 0%,rgba(120,220,255,.35),rgba(10,70,110,.55) 45%,rgba(3,25,45,.85));mix-blend-mode:normal}
+#uwfx.on{opacity:1}
+#uwfx::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(100deg,rgba(255,255,255,.06) 0 14px,transparent 14px 46px);animation:caus 6s linear infinite}
+@keyframes caus{from{background-position:0 0}to{background-position:240px 0}}
+
+#hud{z-index:2}#uwfx{z-index:1}
+#bJump,#bClimb{bottom:calc(var(--sb) + 300px)!important}#bDive{bottom:calc(var(--sb) + 380px)!important}

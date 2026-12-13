@@ -50,7 +50,7 @@ export class World {
   body = new THREE.Object3D(); head = new THREE.Object3D(); tackle = new Tackle();
   pmrem: THREE.PMREMGenerator; envScene = new THREE.Scene(); envRT: THREE.WebGLRenderTarget | null = null; envTimer = 0;
   roll = 0; pitch = 0; heave = 0; rollV = 0; pitchV = 0;
-  vivid = 0; facing = 0; night = 0; day = 1; sunEl = 0; quality = 1; loc: Location | null = null;
+  underwater = false; turn = 0; vivid = 0; facing = 0; night = 0; day = 1; sunEl = 0; quality = 1; loc: Location | null = null;
   lookYaw = 0; lookPitch = -.12; yawS = 0; pitchS = -.12; camMode: 'title' | 'fp' | 'tp' | 'wide' = 'title'; view: 'fp' | 'tp' | 'wide' = 'fp'; playerModel!: THREE.Group; pierLamp!: THREE.Group; pierLampOn = 0; camPos = new THREE.Vector3(); titleT = 0;
   moving = 0; shake = 1; weather: Weather | null = null; t = 0;
   horizon = new THREE.Color(); deepCol = new THREE.Color(); waterCol = new THREE.Color();
@@ -181,6 +181,7 @@ export class World {
     this.hemi.color.copy(pal.zen).lerp(new THREE.Color('#ffffff'), .3); this.hemi.groundColor.copy(this.deepCol).multiplyScalar(.6 + this.day * .4);
     this.hemi.intensity = .12 + this.day * 1.15 + moonLight * this.night * .15;
     (this.scene.fog as THREE.FogExp2).color.copy(pal.hor); (this.scene.fog as THREE.FogExp2).density = .00028 + w.fog * .0019 + (w.kind === 'rain' ? .0004 : 0);
+    if (this.underwater) { (this.scene.fog as THREE.FogExp2).color.set(this.night > .5 ? '#04182a' : '#145a78'); (this.scene.fog as THREE.FogExp2).density = .085; } // 물속: 10m 앞이 뿌옇게
     this.renderer.toneMappingExposure = .92 + this.night * .5;
     if (this.bloom) { this.bloom.strength = .26 + this.night * .45; this.bloom.threshold = this.night > .5 ? .55 : 1.0; }
     if (this.grade) { const g = this.grade.uniforms; g.uSat.value = 1.12 - gray * .12 + this.night * .05 + this.vivid * .14; g.uCon.value = 1.06 + this.vivid * .04; g.uVig.value = .3 + this.night * .15; }
@@ -234,6 +235,7 @@ export class World {
     const dr = .25 + (this.weather?.wind || 3) * .04;
     this.wf.drift.x += Math.sin(this.facing * D2R) * dr * dt * .2; this.wf.drift.y -= this.moving * 9 * dt;
     if (this.scenery && this.moving > 0) this.scenery.group.position.z += this.moving * 9 * dt;
+    if (this.scenery && Math.abs(this.turn) > .001) { const a = -this.turn * dt; this.scenery.group.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), a); this.scenery.group.rotation.y += a; } // 배 운전: 배가 돌면 바깥 세상이 반대로 돈다
     syncWaves(this.oceanU, this.wf);
     this.oceanU.uTime.value = t; this.skyU.uTime.value = t;
     this.oceanU.uFoamBoat.value = .45 + this.moving * .6 + (this.weather?.wave || .5) * .2;
