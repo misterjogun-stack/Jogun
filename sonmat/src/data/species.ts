@@ -166,6 +166,32 @@ export const SPECIES: Species[] = [
     value: 50000, xp: 26, rarity: 3, sound: 'thud'
   },
   {
+    id: 'bengeo', name: '벵에돔', alias: '흑벵에', sci: 'Girella punctata',
+    desc: '검푸른 몸에 눈만 반짝이는 갯바위의 터줏대감. 밑밥에 몰려 떠오르지만 눈치가 빨라 찌를 조금만 이상하게 흘려도 뱉어 버린다.',
+    tip: '밑밥을 자주 뿌려 고기를 띄우고, 찌를 밑밥 띠와 같이 흘리세요. 걸리면 바로 바위 틈으로 파고드니 처음 몇 초가 승부입니다.',
+    body: 'deep', pattern: 1, col: ['#16222b', '#33444f', '#5f6e78', '#0b1116'], metal: .35, rough: .35,
+    len: [18, 50, 28], a: 0.025, b: 2.95, lenLabel: '전장',
+    months: [.4, .4, .5, .7, .9, 1, 1, 1, 1, .9, .7, .5],
+    temp: [14, 27, 20], depth: [1, 20], zone: 'mid', rocky: .95, time: [1, .9, .8, .2], murky: -.3,
+    rigs: { float_bando: 1.1, float_stick: .7, float_led: .3, drift: .3 }, baits: { krill: 1, shrimp: .6 },
+    bite: 'cautious', window: .8,
+    fight: F({ power: 3.0, stamina: 10, speed: 2.6, run: .5, dive: .9, shake: .3 }),
+    value: 45000, xp: 28, rarity: 3, sound: 'thud'
+  },
+  {
+    id: 'doldom', name: '돌돔', alias: '갯바위의 제왕', sci: 'Oplegnathus fasciatus',
+    desc: '은회색 몸에 굵은 검은 줄무늬 일곱 개. 새부리 같은 이빨로 성게·소라를 깨 먹는 힘센 고기라, 갯바위 꾼들이 "제왕"이라 부른다.',
+    tip: '바닥 가까이 미끼를 두고 기다리세요. 툭툭 건드리다 한 번에 쭉 가져갈 때 챔질! 걸리면 엄청난 힘으로 바위로 처박습니다.',
+    body: 'deep', pattern: 10, col: ['#2b2e2f', '#c4c6bf', '#e6e6de', '#141516'], metal: .3, rough: .4,
+    len: [20, 65, 35], a: 0.028, b: 2.95, lenLabel: '전장',
+    months: [.3, .3, .4, .6, .9, 1, 1, 1, 1, .8, .5, .3],
+    temp: [15, 28, 22], depth: [3, 30], zone: 'bottom', rocky: 1, time: [.9, 1, .8, .3], murky: -.2,
+    rigs: { drift: .6, pyeondae: .5, bottom: .5, float_bando: .45 }, baits: { shrimp: 1, worm: .7, krill: .5 },
+    bite: 'weight', window: 1,
+    fight: F({ power: 4.2, stamina: 14, speed: 2.4, run: .5, dive: 1, shake: .4 }),
+    value: 80000, xp: 40, rarity: 4, sound: 'thud'
+  },
+  {
     id: 'nongeo', name: '농어', alias: '농에', sci: 'Lateolabrax japonicus',
     desc: '여름 갯바위 포말 속의 사냥꾼. 걸리면 수면 위로 솟구쳐 머리를 흔드는 "바늘털이"로 유명하다.',
     tip: '여밭이나 물살이 부딪히는 곳으로 미노우를 캐스팅해 감아 오세요. 점프할 때는 로드를 낮춰 줄을 늦추지 말아야 바늘이 빠지지 않습니다.',

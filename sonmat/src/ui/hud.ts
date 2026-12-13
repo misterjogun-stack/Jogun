@@ -191,9 +191,9 @@ export class Hud {
       const rs = document.querySelector('#reelPad span') as HTMLElement; if (rs && rs.dataset.t !== rl) { rs.dataset.t = rl; rs.textContent = rl; }
       document.getElementById('reelPad')!.classList.toggle('idle', sim.phase === 'ready' || sim.phase === 'biting');
       // 물고기가 다가오면 물속 카메라를 크게
-      $('sonarBox').classList.toggle('big', this.uwOn && (!!sim.approach || ['biting', 'fight', 'surface'].includes(sim.phase)));
+      $('sonarBox').classList.toggle('big', this.uwOn && (!!sim.approach || sim.phase === 'biting')); // 파이팅 땐 낚싯대가 보이게 원래 크기
       // 수면에 뜨면 자동으로 건져 올림
-      if (sim.phase === 'surface') { this.autoLand += dt; if (this.autoLand > .7) { this.autoLand = -99; this.reelHeld = false; this.ctl.landing('lift'); } } else this.autoLand = 0;
+      if (sim.phase === 'surface') { this.autoLand += dt; if (this.autoLand > 1.3) { this.autoLand = -99; this.reelHeld = false; this.ctl.landing('lift'); } } else this.autoLand = 0;
       const lineStr = Math.min(sim.gear.line.str, sim.gear.leader.str);
       const danger = sim.phase === 'fight' && sim.tension / lineStr > .86 * (1 + ((sim as any).rodLv - 1) * .08) * 1.2;
       $('edge').classList.toggle('on', danger);
@@ -298,7 +298,7 @@ export class Hud {
     setTimeout(close, o.rank === 2 ? 4200 : 3000);
   }
   tutorial(sim: FishingSim) {
-    if (this.tutStep < 0) return;
+    if (this.tutStep < 0) { if (this.tutEl) this.tutEl.style.display = 'none'; return; }
     const steps: Record<string, string> = {
       ready: sim.isCastRig() ? '① 가운데 버튼을 <b>길게 눌렀다 떼면</b> 캐스팅! 오래 누를수록 멀리 날아가요.' : '① <b>채비 내리기</b>를 누르세요. 봉돌이 바닥에 닿으면 "툭" 하고 멈춰요.',
       dropping: '줄이 풀리는 중… 중층 고기를 노린다면 원하는 수심에서 <b>멈춤</b>을 누르세요.',

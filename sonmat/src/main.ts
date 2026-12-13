@@ -60,7 +60,7 @@ class Game implements GameAPI {
     window.addEventListener('resize', () => this.world.resize());
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.inTrip && !this.paused) this.openPause(); sfx.ctx?.suspend(); } else sfx.ctx?.resume(); });
     for (const ev of ['pointerdown', 'touchend', 'click']) window.addEventListener(ev, () => sfx.init(), { once: true });
-    (window as any).__game = this; (window as any).__species = SP; (window as any).__THREE = THREE; (window as any).__sfx = sfx;
+    (window as any).__game = this; (window as any).__species = SP; (window as any).__THREE = THREE; (window as any).__sfx = sfx; (window as any).__mkFish = makeFishModel;
     const boot = document.getElementById('boot')!; (document.getElementById('bootBar') as HTMLElement).style.width = '100%';
     setTimeout(() => { boot.style.opacity = '0'; setTimeout(() => boot.remove(), 650); }, 250);
     requestAnimationFrame(() => this.loop());
@@ -369,7 +369,8 @@ class Game implements GameAPI {
     if (rank === 2) { const fl = document.getElementById('flash')!; fl.className = 'gold'; fl.style.opacity = '1'; setTimeout(() => { fl.style.opacity = '0'; setTimeout(() => fl.className = '', 500); }, 450); sfx.mission(); vibrate(s.settings.vibrate, [60, 40, 60, 40, 120] as any); this.spawnSplash(this.world.tackle.tipWorld.clone().setY(0), 30, 2); }
     this.checkDaily();
     const sp = f.sp; const img = `<img src="${this.thumb(sp, false)}" alt="">`;
-    this.hud.reveal({ name: sp.name + (items.length > 1 ? ` ×${items.length}` : ''), img, len: f.len, rank, isNew: f.isNew, combo: tr.combo, points: pts, legal: f.legal }, () => this.resolveCatch(items, true));
+    // 먼저 줄자 위의 고기를 보여주고, 잠시 뒤 결과 카드 (카드는 위쪽에 작게)
+    setTimeout(() => this.hud.reveal({ name: sp.name + (items.length > 1 ? ` ×${items.length}` : ''), img, len: f.len, rank, isNew: f.isNew, combo: tr.combo, points: pts, legal: f.legal }, () => this.resolveCatch(items, true)), 1500);
   }
   checkDaily() {
     const tr = this.trip!; const k = 'daily_' + dayKey(); if (this.save.counters[k]) return;
@@ -594,6 +595,8 @@ class Game implements GameAPI {
       m.setPose(s.phase === 'surface' ? 'fight' : f.behavior === 'tired' || f.behavior === 'rest' ? 'swim' : 'fight'); m.update(dt, W.t);
       if (i === 0 && !tr.revealed && depth < vis * .7) { tr.revealed = true; this.hud.toast(`보인다… <b>${f.sp.name}</b>!`, 'good', 2000); }
     });
+    // 간단 모드: 수면에 뜬 고기 쪽으로 시선을 내려 준다
+    if (tr.simple && s.phase === 'surface' && lead && !this.land) { const cp = W.camera.position; const d = Math.hypot(lead.pos.x - cp.x, lead.pos.z - cp.z); const want = Math.max(-1.2, Math.atan2(lead.pos.y - cp.y, Math.max(.5, d)) + .06); W.lookPitch += (want - W.lookPitch) * Math.min(1, dt * 3); }
     if (s.phase === 'surface' && lead && Math.random() < dt * 4) { this.spawnSplash(lead.pos, 4, 1.3); if (Math.random() < .25) sfx.splash(.5); }
     if (this.land) this.updateLanding(dt);
     // 물보라: 달릴 때 뱃머리, 멈춰 있을 땐 파도가 선체를 칠 때

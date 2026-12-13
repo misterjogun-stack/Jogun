@@ -286,3 +286,10 @@ body.simple.reeling #reelPad.idle{opacity:.45}
 #reelRing{transition:border-color .2s}
 #reelRing.shk{animation:shk .09s infinite alternate}
 @keyframes shk{from{transform:translate(-2px,1px) rotate(-1.5deg)}to{transform:translate(2px,-1px) rotate(1.5deg)}}
+
+/* 결과 카드: 줄자 위 고기가 보이도록 위쪽에 작게, 배경 흐림 없음 */
+#reveal{align-items:flex-start;padding-top:calc(env(safe-area-inset-top,0px) + 58px);background:linear-gradient(180deg,rgba(2,10,20,.55),rgba(2,10,20,0) 45%);backdrop-filter:none;-webkit-backdrop-filter:none}
+#reveal .rv{padding:12px 14px 10px;width:min(82vw,330px)}
+#reveal .img{height:62px;margin:6px 0 2px}#reveal .img img{max-height:62px}
+#reveal .nm{font-size:28px}#reveal .ln{font-size:34px}#reveal .ln small{font-size:15px}
+#reveal .tags{margin-top:5px}#reveal .tap{margin-top:6px}

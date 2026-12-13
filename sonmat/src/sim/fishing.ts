@@ -29,7 +29,7 @@ export interface SimEvent { type: string; text?: string; kind?: string; data?: a
 
 function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 
-const CHUM_K: Record<string, number> = { gamseong: 1.4, bollak: 1, jeongaeng: 1.3, godeungeo: 1.3, noraemi: .8, chamdom: .9, ureok: .5, nongeo: .5, galchi: .4, gapo: .3, muneo: .1, jjukkumi: 0, hongeo: 0 };
+const CHUM_K: Record<string, number> = { gamseong: 1.4, bengeo: 1.6, doldom: .35, bollak: 1, jeongaeng: 1.3, godeungeo: 1.3, noraemi: .8, chamdom: .9, ureok: .5, nongeo: .5, galchi: .4, gapo: .3, muneo: .1, jjukkumi: 0, hongeo: 0 };
 
 export class FishingSim {
   phase: Phase = 'ready'; env!: Env; gear!: Gear; loc!: Location;

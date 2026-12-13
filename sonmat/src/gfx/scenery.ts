@@ -139,6 +139,18 @@ function concreteTex() {
   for (let i = 0; i < 5; i++) { g.strokeStyle = 'rgba(55,55,52,.35)'; g.lineWidth = 1; g.beginPath(); let x = r() * 256, y = r() * 256; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (r() - .5) * 40; y += (r() - .5) * 40; g.lineTo(x, y); } g.stroke(); }
   _conc = new THREE.CanvasTexture(c); _conc.colorSpace = THREE.SRGBColorSpace; _conc.wrapS = _conc.wrapT = THREE.RepeatWrapping; _conc.anisotropy = 8; return _conc;
 }
+// 갯바위 질감: 거친 알갱이, 갈라진 틈, 노란 지의류, 하얀 소금 얼룩
+let _rockT: THREE.CanvasTexture | null = null;
+function rockTex() {
+  if (_rockT) return _rockT;
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d')!;
+  g.fillStyle = '#b4aca2'; g.fillRect(0, 0, 512, 512); let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 26; i++) { const x = r() * 512, y = r() * 512, rr = 30 + r() * 110; const gr = g.createRadialGradient(x, y, 0, x, y, rr); const d = r() < .5; gr.addColorStop(0, d ? 'rgba(60,55,50,.35)' : 'rgba(235,228,215,.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512); }
+  for (let i = 0; i < 16000; i++) { g.fillStyle = `rgba(${r() < .55 ? '40,36,32' : '240,235,225'},${r() * .22})`; g.fillRect(r() * 512, r() * 512, 1 + r() * 2.5, 1 + r() * 2.5); }
+  for (let i = 0; i < 40; i++) { const x = r() * 512, y = r() * 512; g.fillStyle = `rgba(${200 + r() * 40},${170 + r() * 40},${60 + r() * 30},${.35 + r() * .3})`; for (let k = 0; k < 8; k++) { g.beginPath(); g.arc(x + (r() - .5) * 18, y + (r() - .5) * 18, 1.5 + r() * 4, 0, 7); g.fill(); } }
+  for (let i = 0; i < 22; i++) { g.strokeStyle = `rgba(25,22,20,${.4 + r() * .35})`; g.lineWidth = 1 + r() * 2; g.beginPath(); let x = r() * 512, y = r() * 512; g.moveTo(x, y); for (let k = 0; k < 9; k++) { x += (r() - .5) * 46; y += (r() - .5) * 46; g.lineTo(x, y); } g.stroke(); }
+  _rockT = new THREE.CanvasTexture(c); _rockT.colorSpace = THREE.SRGBColorSpace; _rockT.wrapS = _rockT.wrapT = THREE.RepeatWrapping; _rockT.anisotropy = 8; _rockT.repeat.set(3, 3); return _rockT;
+}
 // 테트라포드: 중심에서 정사면체 방향으로 뻗은 다리 4개
 function tetrapodGeo() {
   const parts: THREE.BufferGeometry[] = []; const dirs = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]];
@@ -271,11 +283,11 @@ export function makeScenery(kind: string, seed: number): Scenery {
       col.push(c.r, c.g, c.b);
     }
     shelf.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); shelf.computeVertexNormals();
-    const rockM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .97, flatShading: true });
+    const rockM = new THREE.MeshStandardMaterial({ vertexColors: true, map: rockTex(), roughness: .95, flatShading: true });
     const sh = new THREE.Mesh(shelf, rockM); sh.position.set(3.6, -1.5, 20); sh.castShadow = sh.receiveShadow = true; near.add(sh);
     // 바위 덩어리들: 물속에 반쯤 잠긴 것(바다 쪽) + 뒤쪽 언덕
     const bg = new THREE.IcosahedronGeometry(1, 1); { const bp = bg.attributes.position as THREE.BufferAttribute; for (let i = 0; i < bp.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(bp, i); v.multiplyScalar(1 + nz(v.x * 3, v.y * 3, v.z * 3) * .22); bp.setXYZ(i, v.x, v.y, v.z); } bg.computeVertexNormals(); }
-    const n = 140; const im = new THREE.InstancedMesh(bg, new THREE.MeshStandardMaterial({ color: '#5e564d', roughness: .95, flatShading: true }), n);
+    const n = 140; const im = new THREE.InstancedMesh(bg, new THREE.MeshStandardMaterial({ color: '#8f857a', map: rockTex(), roughness: .95, flatShading: true }), n);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(); let k = 0;
     for (let i = 0; i < n * 3 && k < n; i++) {
       const sea = k < 70; const z = (rnd() - .5) * 120; let x: number, y: number, sc: number;
@@ -284,6 +296,24 @@ export function makeScenery(kind: string, seed: number): Scenery {
       e.set(rnd() * 6, rnd() * 6, rnd() * 6); q.setFromEuler(e); m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sc, sc * (.6 + rnd() * .5), sc)); im.setMatrixAt(k++, m4);
     }
     im.count = k; im.castShadow = im.receiveShadow = true; near.add(im);
+    // 따개비: 물에 젖는 높이(0.2~1.6m)의 바다 쪽 바위 벽과 잠긴 바위에 다닥다닥
+    { const bgeo = new THREE.ConeGeometry(1, 1.2, 7, 1, true); bgeo.translate(0, .6, 0);
+      const nb = 900; const bim = new THREE.InstancedMesh(bgeo, new THREE.MeshStandardMaterial({ color: '#d9d3c4', roughness: .8, side: THREE.DoubleSide }), nb); let kb = 0;
+      const up = new THREE.Vector3(0, 1, 0);
+      for (let i = 0; i < nb * 2 && kb < nb; i++) {
+        let pos: THREE.Vector3, nrm: THREE.Vector3;
+        if (i % 3 !== 2) { const z = -6 + rnd() * 40; if (Math.abs(z) < 1.2) continue; pos = new THREE.Vector3(-1.95 - rnd() * .35, .15 + rnd() * 1.5, z); nrm = new THREE.Vector3(-1, (rnd() - .5) * .6, (rnd() - .5) * .6).normalize(); }
+        else { const z = (rnd() - .5) * 60; if (Math.abs(z) < 5) continue; pos = new THREE.Vector3(-3 - rnd() * 6, .2 + rnd() * .7, z); nrm = new THREE.Vector3((rnd() - .5), 1, (rnd() - .5)).normalize(); }
+        const sc = .035 + rnd() * .07; q.setFromUnitVectors(up, nrm); m4.compose(pos, q, new THREE.Vector3(sc, sc * (.6 + rnd() * .6), sc)); bim.setMatrixAt(kb++, m4);
+      }
+      bim.count = kb; near.add(bim); }
+    // 파도가 바위에 부딪혀 튀는 물보라
+    { const pts = [[-4.5, -9], [-6, 7], [-3.2, 14], [-8, -16], [-2.4, -5.5], [-9.5, 3], [-5, 22]];
+      const sprays: { g: THREE.Group; t: number; dur: number; s: THREE.Sprite[]; v: THREE.Vector3[] }[] = [];
+      for (const [x, z] of pts) { const g = new THREE.Group(); g.position.set(x, 0, z); g.userData.dynamic = true; const ss: THREE.Sprite[] = []; const vv: THREE.Vector3[] = [];
+        for (let k = 0; k < 9; k++) { const sp = glowSprite('#ffffff', 1, 0); (sp.material as THREE.SpriteMaterial).depthWrite = false; g.add(sp); ss.push(sp); vv.push(new THREE.Vector3()); }
+        near.add(g); sprays.push({ g, t: -rnd() * 4, dur: 1.4 + rnd() * .6, s: ss, v: vv }); }
+      group.userData.sprays = sprays; }
     // 뒤쪽 해안 절벽 (멀리, 등 뒤 육지 쪽)
     for (let i = 0; i < 5; i++) { const m = makeIsland(40 + rnd() * 25, 35 + rnd() * 25, rnd() * 50, i % 2 ? 'green' : 'rock', 1.3); m.position.set(190 + rnd() * 60, -2, -260 + i * 130); add(m); }
     // 바다 쪽 바위섬 (여)
@@ -329,6 +359,16 @@ export function makeScenery(kind: string, seed: number): Scenery {
       else m.opacity = night * (l.type === 'Points' ? .75 : 1);
     }
     if (group.userData.pl) (group.userData.pl as THREE.PointLight).intensity = night * 10;
+    const sprays = group.userData.sprays as any[] | undefined;
+    if (sprays) { const dt = Math.min(.1, t - (group.userData.lt ?? t)); group.userData.lt = t;
+      for (const sp of sprays) {
+        sp.t += dt;
+        if (sp.t > sp.dur + 1.5 + Math.random() * 3) { sp.t = 0; const big = .7 + Math.random() * .8; sp.v.forEach((v: THREE.Vector3) => v.set((Math.random() - .5) * 2.2 * big, (2.8 + Math.random() * 3.2) * big, (Math.random() - .5) * 2.2 * big)); sp.s.forEach((s: THREE.Sprite, i: number) => { s.position.set((Math.random() - .5) * .8, .3, (Math.random() - .5) * .8); s.userData.sz = (.6 + Math.random() * 1.2) * big; }); }
+        const k = sp.t / sp.dur;
+        sp.s.forEach((s: THREE.Sprite, i: number) => { const v = sp.v[i];
+          if (k >= 0 && k < 1) { v.y -= 9.8 * dt; s.position.addScaledVector(v, dt); if (s.position.y < .1) s.position.y = .1; const sz = (s.userData.sz || 1) * (1 + k * 2.2); s.scale.set(sz, sz, 1); (s.material as THREE.SpriteMaterial).opacity = (1 - k) * .75 * (1 - night * .5); }
+          else (s.material as THREE.SpriteMaterial).opacity = 0; });
+      } }
     for (const b of boats) {
       b.position.y = wave(b.position.x, b.position.z) * .7 - .2;
       b.rotation.z = Math.sin(t * .8 + b.position.x) * .04; b.rotation.x = Math.sin(t * .6 + b.position.z) * .03;

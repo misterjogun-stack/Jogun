@@ -31,7 +31,7 @@ export const LOCATIONS: Location[] = [
     desc: '검은 바위가 바다로 툭 튀어나온 갯바위. 발밑부터 물살이 세고 수심이 깊어 감성돔·참돔 같은 큰 고기가 붙는다.',
     depth: [10, 18], rocky: .95, current: .75, clarity: 9, water: '#1f6470', deep: '#082a33',
     unlock: 0, travel: 0, departures: ['dawn', 'morning', 'afternoon', 'night'],
-    species: { gamseong: 1, noraemi: .85, bollak: .8, ureok: .55, chamdom: .35, nongeo: .45, jeongaeng: .4, godeungeo: .35, muneo: .3, gapo: .2 },
+    species: { gamseong: 1, bengeo: 1, doldom: .45, noraemi: .85, bollak: .8, ureok: .55, chamdom: .35, nongeo: .45, jeongaeng: .4, godeungeo: .35, muneo: .3, gapo: .2 },
     scene: 'rock', captain: '', hint: '구멍찌 반유동 · 감성돔 · 전자찌(밤)'
   },
   {
