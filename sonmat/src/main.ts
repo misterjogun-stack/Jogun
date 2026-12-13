@@ -184,6 +184,7 @@ class Game implements GameAPI {
     if (w.kind === 'fog') this.hud.toast('해무가 짙어요. 시야가 좁습니다.', 'warn');
     if (!this.save.tutorial || (this.trip.simple && !this.save.counters.simpleTut)) this.hud.tutStep = 0;
     if (this.trip.simple) setTimeout(() => this.hud.toast(`🎯 오늘의 미션: <b>${todayMission().label}</b>`, 'info', 3600), 900);
+    if (!this.landLight) { this.landLight = new THREE.PointLight('#fff1dc', 0, 4, 1.4); this.world.scene.add(this.landLight); } // 미리 만들어 둬서 랜딩 때 멈칫하지 않게
     // 갯바위: 파도가 바위에 부딪히는 소리, 갈매기 더 자주
     const rockLoc = this.trip?.loc.scene === 'rock'; (this as any).lastCrash = 0; sfx.gullK = rockLoc ? 2.2 : 1;
     if (this.world.scenery) this.world.scenery.group.userData.onSpray = (p: THREE.Vector3, big: number) => {
@@ -202,7 +203,7 @@ class Game implements GameAPI {
   openPause() { if (!this.inTrip) return; this.paused = true; this.hud.show(false); this.menus.show('pause'); }
   resume() { this.paused = false; this.hud.show(true); }
   endTrip() {
-    if (this.land) { const L: any = this.land; this.world.tackle.board.position.x = L.bx0; this.world.camera.fov = L.fov0; this.world.camera.updateProjectionMatrix(); (this.splash.pts.material as THREE.PointsMaterial).size = .07; }
+    if (this.land) { const L: any = this.land; this.resetBoard(); this.world.camera.fov = L.fov0; this.world.camera.updateProjectionMatrix(); (this.splash.pts.material as THREE.PointsMaterial).size = .07; }
     if (!this.trip) return;
     const st = this.trip.stats; this.save.counters.maxTripKg = Math.max(this.save.counters.maxTripKg || 0, st.kg);
     this.checkMissions(); persist(this.save, true);
@@ -307,13 +308,28 @@ class Game implements GameAPI {
     this.fishM = [];
     if (method === 'net') { this.world.tackle.net.visible = true; }
     this.world.tackle.board.visible = true; (this.land as any).fov0 = this.world.camera.fov; (this.land as any).dripT = 0;
-    { const B = this.world.tackle.board; (this.land as any).bx0 = B.position.x; const L0 = list[0].len; B.position.x = (this.land as any).bx0 + Math.max(0, .63 - L0 * 1.1 / 200); (this.land as any).zk = Math.max(.66, Math.min(.92, .5 + L0 / 160)); }
+    { const W = this.world, B = W.tackle.board, L0 = list[0].len; const LA: any = this.land;
+      LA.bx0 = B.position.x; LA.zk = 1;
+      // 보이는 가로 폭이 고기 길이의 1.5배쯤 되도록 줄자까지의 거리를 정한다
+      const wantW = Math.max(.24, L0 / 100 * 1.55); const half = THREE.MathUtils.degToRad(W.camera.fov / 2);
+      LA.bd = THREE.MathUtils.clamp(1.5 * wantW / (2 * Math.tan(half) * W.camera.aspect), .45, 2.2); LA.fc = -.63 + L0 / 200; W.scene.attach(B); }
     (this.splash.pts.material as THREE.PointsMaterial).size = .028;
     setTimeout(() => sfx.drip(), 350);
     if (this.hud.tutStep >= 0) { this.hud.endTutorial(); this.save.tutorial = true; this.save.counters.simpleTut = 1; persist(this.save); }
   }
+  landLight: THREE.PointLight | null = null;
+  resetBoard() { if (this.landLight) this.landLight.intensity = 0; const B = this.world.tackle.board; this.world.body.add(B); B.position.set(.12, -1.56, -.24); B.quaternion.identity(); B.visible = false; }
   updateLanding(dt: number) {
     const L = this.land!; L.t += dt; const W = this.world; const board = W.tackle.board;
+    if (!this.landLight) { this.landLight = new THREE.PointLight('#fff1dc', 0, 4, 1.4); W.scene.add(this.landLight); }
+    { const ll = this.landLight; ll.position.copy(W.camera.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3(0, .25, 0)); const want = L.stage < 2 ? .6 + W.night * 3.2 : 0; ll.intensity += (want - ll.intensity) * Math.min(1, dt * 6); }
+    if (L.stage < 2) { // 줄자를 카메라 정면 아래에 수평으로 (몸 방향과 상관없이)
+      const LA: any = L; const cp = W.camera.getWorldPosition(new THREE.Vector3()); const f = W.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
+      const up = new THREE.Vector3(0, 1, 0); const right = new THREE.Vector3().crossVectors(f, up).normalize();
+      const dir = W.camera.getWorldDirection(new THREE.Vector3()); // 지금 보고 있는 방향 정중앙, 화면 가운데보다 살짝 아래
+      board.position.copy(cp).addScaledVector(dir, LA.bd).addScaledVector(right, -LA.fc).addScaledVector(f, -.08 * LA.bd);
+      board.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, new THREE.Vector3().crossVectors(right, up)));
+    }
     const bw = new THREE.Vector3(); board.getWorldPosition(bw); const bq = new THREE.Quaternion(); board.getWorldQuaternion(bq);
     const bx = new THREE.Vector3(1, 0, 0).applyQuaternion(bq);
     // 클로즈업: 줄자 쪽으로 화각을 좁혔다가, 쿨러로 갈 때 원래대로
@@ -355,7 +371,7 @@ class Game implements GameAPI {
       if (k >= 1) {
         if (L.kind === 'release') { sfx.splash(.9); this.spawnSplash(L.to!, 14, 1.4); } else sfx.cooler();
         for (const m of L.models) { W.scene.remove(m.group); m.dispose(); }
-        W.camera.fov = (L as any).fov0; W.camera.updateProjectionMatrix(); W.tackle.board.position.x = (L as any).bx0; (this.splash.pts.material as THREE.PointsMaterial).size = .07;
+        W.camera.fov = (L as any).fov0; W.camera.updateProjectionMatrix(); this.resetBoard(); (this.splash.pts.material as THREE.PointsMaterial).size = .07;
         this.land = null; W.tackle.board.visible = false; W.lookPitch = -.12;
         this.sim!.resetRig(); this.checkMissions();
       }
@@ -653,7 +669,7 @@ class Game implements GameAPI {
     }
     if (tr.simple) {
       const busy = ['fight', 'surface', 'landed', 'biting'].includes(s.phase) || !!this.land || !!document.querySelector('#reveal.on');
-      if (run && s.phase !== 'moving' && !tr.ending) tr.left = Math.max(0, tr.left - dt);
+      if (run && s.phase !== 'moving' && !tr.ending && !this.land) tr.left = Math.max(0, tr.left - dt);
       const m = Math.floor(tr.left / 60), sec = Math.floor(tr.left % 60);
       this.hud.line(`<span style="color:${tr.left < 30 ? '#ff6b5b' : '#fff'}">⏱ ${m}:${String(sec).padStart(2, '0')}</span> · 🐟 ${tr.run.count} · ${tr.combo > 1 && performance.now() / 1000 - tr.lastCatch < 75 ? `🔥x${tr.combo} · ` : ''}⭐ ${tr.run.score}`);
       if (run && tr.left <= 0 && !tr.ending && !busy) {

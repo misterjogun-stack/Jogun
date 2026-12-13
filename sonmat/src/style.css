@@ -293,3 +293,16 @@ body.simple.reeling #reelPad.idle{opacity:.45}
 #reveal .img{height:62px;margin:6px 0 2px}#reveal .img img{max-height:62px}
 #reveal .nm{font-size:28px}#reveal .ln{font-size:34px}#reveal .ln small{font-size:15px}
 #reveal .tags{margin-top:5px}#reveal .tap{margin-top:6px}
+
+/* ── 간단 모드: 낚싯대(화면 오른쪽)를 가리지 않게 물속 카메라·릴을 왼쪽으로 ── */
+body.simple #cond{flex:none;align-self:flex-start}
+body.simple #sonarBox.uw{position:absolute;left:58px;top:50px;transform-origin:0 0}
+body.simple #sonarBox.uw.big{transform:scale(1.7)}
+body.simple.reeling #reelPad{right:auto;left:calc(var(--sl) + 14px)}
+#reveal .tap{font-size:14px;font-weight:800;opacity:.9;animation:pls .8s infinite alternate}
+
+/* 간단 모드 정리: 메시지는 물속 카메라 아래, 긴장 막대는 파이팅 때만, 릴은 막대 위로 */
+body.simple #toast{top:calc(var(--st) + 284px);width:min(86vw,420px)}
+body.simple #toast .tm{font-size:13px;padding:7px 12px}
+body.simple:not(.fighting) #meter{visibility:hidden}
+body.simple.reeling #reelPad{bottom:calc(var(--sb) + 150px)}

@@ -173,10 +173,13 @@ export class Hud {
     this.turnAcc += this.angVel * dt;
     if (this.turnAcc > Math.PI) { this.turnAcc -= Math.PI; if (this.angVel > 2) { sfx.tick(.12 + load * .35); try { navigator.vibrate?.(load > .3 ? 14 : 6); } catch { } } }
     this.reelSpeed = turns > .3 ? Math.min(2.2, 1 + (turns - .3) * .8) : 1;
+    if (this.simple && this.lastPct > 86) this.reelSpeed *= Math.max(0, (96 - this.lastPct) / 10); // 간단 모드: 한계 가까우면 릴이 헛돌아 줄을 지켜 준다
     this.angVel *= Math.pow(.15, dt);
     return this.reelSpeed;
   }
   toast(text: string, kind = 'info', ms = 3200) {
+    if (this.simple && !/미션|도감|첫|끊|놓쳤|도망|빠졌|시간|일찍|레벨|열렸/.test(text)) return; // 간단 모드: 꼭 필요한 알림만
+    if (this.simple) { while (this.toastEl.children.length) this.toastEl.lastChild!.remove(); }
     const d = document.createElement('div'); d.className = 'tm ' + kind; d.innerHTML = text; this.toastEl.prepend(d);
     while (this.toastEl.children.length > 3) this.toastEl.lastChild!.remove();
     setTimeout(() => { d.style.transition = 'opacity .4s'; d.style.opacity = '0'; setTimeout(() => d.remove(), 450); }, ms);
@@ -187,6 +190,7 @@ export class Hud {
     const simple = this.ctl.easy(); if (simple !== this.simple) { this.simple = simple; document.body.classList.toggle('simple', simple); this.lastKey = '?'; }
     if (simple) {
       document.body.classList.toggle('reeling', sim.phase !== 'moving' && sim.phase !== 'landed');
+      document.body.classList.toggle('fighting', ['fight', 'surface'].includes(sim.phase));
       const rl = ({ ready: '던진 뒤에 돌려요', charging: '', flying: '', dropping: '내려가는 중…', fishing: '돌리면 채비 거두기', biting: '먼저 탭!', fight: '돌려서 감기!', surface: '거의 다 왔다!', reup: '돌리면 빨리 거두기', snag: '밑걸림', tangle: '' } as any)[sim.phase] ?? '';
       const rs = document.querySelector('#reelPad span') as HTMLElement; if (rs && rs.dataset.t !== rl) { rs.dataset.t = rl; rs.textContent = rl; }
       document.getElementById('reelPad')!.classList.toggle('idle', sim.phase === 'ready' || sim.phase === 'biting');
@@ -295,7 +299,6 @@ export class Hud {
     let closed = false; const close = () => { if (closed) return; closed = true; el.className = ''; el.innerHTML = ''; done(); };
     setTimeout(() => { el.querySelector('.img')?.classList.remove('sil'); el.querySelectorAll('.hide').forEach(x => x.classList.replace('hide', 'show')); sfx.coin(); }, 650);
     setTimeout(() => { el.onclick = close; }, 700);
-    setTimeout(close, o.rank === 2 ? 4200 : 3000);
   }
   tutorial(sim: FishingSim) {
     if (this.tutStep < 0) { if (this.tutEl) this.tutEl.style.display = 'none'; return; }
