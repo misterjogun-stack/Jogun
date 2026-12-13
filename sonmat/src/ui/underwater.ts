@@ -11,7 +11,7 @@ export class Underwater {
   drawT = 0; lastCnt = 0;
   constructor(c: HTMLCanvasElement) {
     this.c = c; this.x = c.getContext('2d')!;
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = Math.min(2, window.devicePixelRatio || 1) * 1.9; // 크게 볼 때도 선명하게
     c.width = this.W * this.dpr; c.height = this.H * this.dpr;
   }
   maxD(sim: FishingSim) { return Math.max(8, sim.bottom + 1.2); }

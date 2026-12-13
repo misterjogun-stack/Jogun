@@ -181,6 +181,9 @@ export class Hud {
   update(dt: number, sim: FishingSim, env: Env) {
     const simple = this.ctl.easy(); if (simple !== this.simple) { this.simple = simple; document.body.classList.toggle('simple', simple); this.lastKey = '?'; }
     if (simple) {
+      document.body.classList.toggle('reeling', ['fight', 'surface', 'reup'].includes(sim.phase));
+      // 물고기가 다가오면 물속 카메라를 크게
+      $('sonarBox').classList.toggle('big', this.uwOn && (!!sim.approach || ['biting', 'fight', 'surface'].includes(sim.phase)));
       // 수면에 뜨면 자동으로 건져 올림
       if (sim.phase === 'surface') { this.autoLand += dt; if (this.autoLand > .7) { this.autoLand = -99; this.reelHeld = false; this.ctl.landing('lift'); } } else this.autoLand = 0;
       const lineStr = Math.min(sim.gear.line.str, sim.gear.leader.str);
@@ -252,7 +255,7 @@ export class Hud {
       case 'dropping': label = `가라앉는 중… ${sim.rigDepth.toFixed(0)}m`; cls += ' wait'; break;
       case 'fishing': label = sim.approach ? '👀 물고기가 다가와요…' : '🎣 입질 기다리는 중'; cls += ' wait'; break;
       case 'biting': label = '지금! 탭!'; cls += ' hot'; break;
-      case 'fight': label = this.reelHeld ? '🔄 감는 중… (빨개지면 떼기)' : '꾹 누르고 있으면 감기'; cls += ' hold'; break;
+      case 'fight': label = this.reelHeld ? (this.reelSpeed > 1.2 ? '🔄🔄 빠르게 감는 중!' : '🔄 감는 중… (빨개지면 멈추기)') : '릴 돌리기 · 또는 꾹 누르기'; cls += ' hold'; break;
       case 'surface': label = '건져 올린다!'; cls += ' hot'; break;
       case 'snag': label = '밑걸림! 탭해서 털기'; cls += ' alt'; break;
       case 'tangle': label = '엉킨 줄 푸는 중…'; dis = true; break;
@@ -297,7 +300,7 @@ export class Hud {
         dropping: '채비가 가라앉는 중… 오른쪽 위 <b>물속 카메라</b>에서 바늘 🪝 이 보여요.',
         fishing: sim.approach ? '물고기가 다가와요! <b>!!</b> 가 뜨면 바로 탭!' : '<b>물속 카메라</b>를 보세요. 물고기가 바늘 쪽으로 오면 준비!',
         biting: '<b>지금 탭!</b> 화면 아무 데나 눌러도 돼요.',
-        fight: '버튼을 <b>꾹 누르면</b> 감겨요. 화면이 빨개지면 <b>손을 떼세요!</b>',
+        fight: '오른쪽 <b>릴을 빙글빙글 돌리면</b> 빨리 감겨요! (버튼을 꾹 눌러도 감겨요) 화면이 빨개지면 <b>멈추세요!</b>',
         surface: '거의 다 왔어요!',
       });
     }
