@@ -87,6 +87,7 @@ export class FishingSim {
   isFloat() { return this.gear.rig.tech === 'float'; }
   easy = false; floatDepth = 0; floatSet = false;
   // 집어등(켜짐/세기) · 밑밥(농도 0~1, 90초에 걸쳐 흩어짐)
+  approach: { sp: Species; t: number; dur: number } | null = null; rodLv = 1; boost = 1;
   lampOn = true; lampBoost = 1; chum = 0;
   throwChum() { this.chum = Math.min(1, this.chum + .45); }
   // 찌밑수심 자동: 바닥 고기는 바닥 바로 위, 그 외엔 중층
@@ -117,6 +118,7 @@ export class FishingSim {
     if (this.phase === 'biting' && this.bite) return this.resolveHookset();
     if (this.phase === 'fight' || this.phase === 'surface') return;
     if (this.phase === 'fishing' || this.phase === 'dropping') {
+      if (this.approach) { this.approach = null; this.biteCooldown = 3; this.msg('너무 일찍 챔질해서 고기가 도망갔어요!', 'warn'); }
       this.emit('hookset', '헛챔질', 'miss');
       if (this.gear.bait.cat === 'natural' && Math.random() < .25) { this.baitOk = false; }
       this.lastAction = this.t;
@@ -130,8 +132,9 @@ export class FishingSim {
     this.emit('break', '줄을 끊었습니다. 새 채비를 묶는 중…', 'bad', { rigLost: true });
     this.resetRig(true);
   }
-  reup() { if (['fishing', 'dropping', 'biting'].includes(this.phase)) { this.phase = 'reup'; this.bite = null; this.spoolFree = false; } }
+  reup() { this.approach = null; if (['fishing', 'dropping', 'biting'].includes(this.phase)) { this.phase = 'reup'; this.bite = null; this.spoolFree = false; } }
   resetRig(lost = false) {
+    this.approach = null;
     this.phase = 'ready'; this.lineOut = 0; this.rigDepth = 0; this.rigH = 0; this.fish = []; this.bite = null; this.onBottom = false;
     this.tension = 0; this.stress = 0; this.spoolFree = false; this.baitOk = true; this.reupT = lost ? 3 : 0;
   }
@@ -318,6 +321,7 @@ export class FishingSim {
       p = s.bite === 'flounder' ? .18 : s.bite === 'cautious' ? .15 : s.bite === 'tairaba' ? .2 : s.bite === 'ribbon' ? .3 : s.bite === 'sabiki' ? .55 : .4;
     }
     p = Math.min(.97, p + this.skill * .006);
+    if (this.easy) p = b.open ? .97 : Math.min(.8, p + .3);
     if (Math.random() < p) { this.hookFish(b, b.open ? .78 + Math.random() * .2 : .5 + Math.random() * .2); this.emit('hookset', '챔질 성공!', 'good'); }
     else {
       this.emit('hookset', b.open ? '아깝다! 헛챔질' : '너무 일렀어요 — 헛챔질', 'miss');
@@ -489,13 +493,19 @@ export class FishingSim {
       this.biteCooldown -= dt; if (this.biteCooldown > 0) return;
       let total = 0; const rates: [Species, number][] = [];
       for (const s of SPECIES) { const r = this.biteRate(s); if (r > 0) { rates.push([s, r]); total += r; } }
+      if (this.approach) { // 물고기가 다가오는 중 → 잠시 뒤 입질
+        this.approach.t += dt; if (this.approach.t >= this.approach.dur) { const sp = this.approach.sp; this.approach = null; this.startBite(sp); }
+        return;
+      }
+      total *= this.boost * (1 + (this.rodLv - 1) * .04);
       if (total > 0 && Math.random() < 1 - Math.exp(-total * dt)) {
-        let x = Math.random() * total; for (const [s, r] of rates) { x -= r; if (x <= 0) { this.startBite(s); break; } }
+        let x = Math.random() * total; for (const [s, r] of rates) { x -= r; if (x <= 0) { this.approach = { sp: s, t: 0, dur: 1.6 + Math.random() * 1.4 }; this.emit('approach', undefined, undefined, { sp: s.id }); break; } }
       }
     }
   }
 
   updateFight(dt: number, reelV: number) {
+    if (this.easy) reelV *= 2.3; // 간단 모드: 한 판 3분에 맞게 빠른 파이팅
     this.fightT += dt; const g = this.gear;
     const lineStr = Math.min(g.line.str, g.leader.str) * .92;
     const N = 4; const h = dt / N;
@@ -519,7 +529,8 @@ export class FishingSim {
       // 드랙
       if (T > this.drag) { const ex = stretch - this.drag / kEff; this.lineOut += ex; slip += ex; T = this.drag; }
       // 릴
-      if (this.reel > 0 && T < this.drag * .97) this.lineOut = Math.max(.8, this.lineOut - reelV * h);
+      const tiredEz = this.easy && (this.fish[0]?.stamina ?? 1) < .25;
+      if (this.reel > 0 && (T < this.drag * .97 || tiredEz)) this.lineOut = Math.max(.8, this.lineOut - reelV * (tiredEz ? 4 : 1) * h);
       // 물고기 운동
       const v = lead.vel;
       const cw = lead.fMax / (lead.vMax * lead.vMax);
@@ -539,7 +550,7 @@ export class FishingSim {
       // 체력
       for (const f of this.fish) {
         const exert = this.behaviorMul(f) * (.5 + .5 * Math.min(1.5, T / f.fMax)) + (T >= this.drag * .97 ? .35 : 0) + Math.min(.4, T / f.fMax * .25);
-        f.stamina = Math.max(0, Math.min(1, f.stamina - h * exert / f.staminaMax + (f.behavior === 'rest' && T < f.fMax * .3 ? h * .01 : 0)));
+        f.stamina = Math.max(0, Math.min(1, f.stamina - h * exert / (f.staminaMax * (this.easy ? .35 : 1)) + (f.behavior === 'rest' && T < f.fMax * .3 ? h * .01 : 0)));
       }
       stretch = D - this.lineOut;
       this.slack = Math.max(0, -stretch);
@@ -549,8 +560,9 @@ export class FishingSim {
     // 원줄 소진
     if (this.lineOut > g.reel.cap) return this.breakLine('릴의 원줄이 바닥나 터졌습니다! 드랙을 조금 더 조이세요.');
     // 줄 터짐
-    if (this.tension > lineStr * (this.easy ? 1.7 : 1.12)) return this.breakLine('원줄이 터졌습니다! 드랙이 너무 강했어요.');
-    if (this.tension > lineStr * (this.easy ? 1.3 : .93)) { this.stress += dt * (this.tension / lineStr - .9) * (this.easy ? 3 : 9); if (this.stress > 1) return this.breakLine('줄이 버티지 못하고 끊어졌습니다…'); }
+    const lvK = 1 + (this.rodLv - 1) * .08;
+    if (this.tension > lineStr * lvK * (this.easy ? 1.7 : 1.12)) return this.breakLine('원줄이 터졌습니다! 드랙이 너무 강했어요.');
+    if (this.tension > lineStr * lvK * (this.easy ? 1.3 : .93)) { this.stress += dt * (this.tension / lineStr - .9) * (this.easy ? 3 : 9); if (this.stress > 1) return this.breakLine('줄이 버티지 못하고 끊어졌습니다…'); }
     else this.stress = Math.max(0, this.stress - dt * .4);
     // 이빨에 목줄 절단
     if (lead.sp.fight.teeth > 0 && !g.leader.wire) {
@@ -579,9 +591,16 @@ export class FishingSim {
       const nf = this.makeFish(s, Math.round(L * 10) / 10, weightOf(s, L), lead.pos.clone()); nf.hold = .7;
       this.fish.push(nf); this.multiLeft--; this.emit('multi', `한 마리 더! (${this.fish.length}마리)`, 'good');
     }
+    // 간단 모드: 지친 고기는 감는 만큼 곧장 끌려온다
+    if (this.easy && this.phase === 'fight' && this.reel > 0 && lead.stamina < .25) {
+      const v = new THREE.Vector3(this.tipPos.x - lead.pos.x, 0, this.tipPos.z - lead.pos.z); const d = v.length();
+      if (d > 1) { v.multiplyScalar(Math.min(d - 1, 3.2 * dt) / d); for (const f of this.fish) f.pos.add(v); }
+      for (const f of this.fish) f.pos.y += (-.6 - f.pos.y) * Math.min(1, dt * .8);
+      this.lineOut = Math.min(this.lineOut, Math.hypot(lead.pos.x - this.tipPos.x, lead.pos.z - this.tipPos.z, lead.pos.y - this.tipPos.y) + 1);
+    }
     // 수면 도달
     const horiz = Math.hypot(lead.pos.x - this.tipPos.x, lead.pos.z - this.tipPos.z);
-    if (this.phase === 'fight' && lead.pos.y > -2.2 && horiz < 6 && this.lineOut < 9 && (lead.stamina < .38 || lead.w < .6 && lead.stamina < .7)) {
+    if (this.phase === 'fight' && lead.pos.y > -2.2 && horiz < 6 && this.lineOut < (this.easy ? 12 : 9) && (lead.stamina < .38 || lead.w < .6 && lead.stamina < .7)) {
       this.phase = 'surface'; this.emit('surface');
     }
     if (this.phase === 'surface') {

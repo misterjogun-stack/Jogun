@@ -7,6 +7,15 @@ import { rigAccepts, resolveGear } from '../sim/fishing';
 import { sfx } from '../core/audio';
 import { josa } from '../core/josa';
 import { isInstalled, platform, canPrompt, promptInstall } from '../core/pwa';
+import { todayMission, dayKey, DAILY_REWARD } from '../core/daily';
+
+// 간단 모드 장소: 잡은 마릿수로 열림
+export const SPOTS = [
+  { id: 'pier_tip', icon: '🗼', name: '빨간등대 방파제', sub: '걸어서 바로 · 찌낚시', need: 0, grad: 'linear-gradient(160deg,#ff8a4f,#c2410c)' },
+  { id: 'harbor', icon: '🚤', name: '등대항 앞바다', sub: '작은 배 · 바닥 낚시', need: 10, grad: 'linear-gradient(160deg,#38bdf8,#1e40af)' },
+  { id: 'reef', icon: '🪨', name: '검은여 암초', sub: '배 낚시 · 큰 고기', need: 25, grad: 'linear-gradient(160deg,#a78bfa,#4c1d95)' },
+];
+export const rodCost = (lv: number) => 20000 * lv;
 
 export interface GameAPI {
   save: SaveData; inTrip: boolean;
@@ -14,6 +23,7 @@ export interface GameAPI {
   thumb(sp: Species, sil: boolean): string;
   gearChanged(): void; resume(): void; endTrip(): void; applySettings(): void; resetAll(): void;
   tripEnv(): Env | null; tripStats(): any;
+  quickStart(locId: string): void;
 }
 const won = (n: number) => n.toLocaleString('ko-KR') + '원';
 const SLOT: { key: string; label: string; list: Item[] }[] = [
@@ -57,13 +67,14 @@ export class Menus {
 
   // ── 타이틀 ──
   r_title() {
+    if (this.s.settings.mode === 'easy') return this.r_simpleTitle();
     const lv = level(this.s.xp); const dexN = Object.keys(this.s.dex).length;
     return `<div class="wrap title">
       <div><div class="logo">바다 손맛<small>한국 바다낚시 시뮬레이터 · 선상 · 방파제</small></div></div>
       <div>
         <div class="pbar"><span>낚시 레벨 <b>Lv.${lv.lv}</b></span><span>보유 <b>${won(this.s.money)}</b></span><span>도감 <b>${dexN}/23</b></span></div>
         <div class="tmenu">
-          <div class="seg mode"><button class="${this.s.settings.mode === 'easy' ? 'on' : ''}" data-act="mode_easy">🎣 초보 모드<small>채비 자동 · 쉬운 조작</small></button><button class="${this.s.settings.mode === 'pro' ? 'on' : ''}" data-act="mode_pro">🏆 선수 모드<small>채비·드랙 직접</small></button></div>
+          <div class="seg mode"><button class="${(this.s.settings.mode as string) === 'easy' ? 'on' : ''}" data-act="mode_easy">🎣 초보 모드<small>채비 자동 · 쉬운 조작</small></button><button class="${this.s.settings.mode === 'pro' ? 'on' : ''}" data-act="mode_pro">🏆 선수 모드<small>채비·드랙 직접</small></button></div>
           <button class="big" data-go="map">낚시 시작</button>
           <div class="tgrid">
             <button class="tile" data-go="dex">어종 도감<small>${dexN}종 등록</small></button>
@@ -76,6 +87,48 @@ export class Menus {
           ${isInstalled() ? '' : `<button class="install" data-act="install"><img src="./icon-192.png" alt=""><span><b>홈 화면에 앱으로 설치</b><small>전체 화면 · 아이콘으로 바로 실행 · 한 번 열면 오프라인으로도 실행</small></span></button>`}
         </div>
       </div></div>`;
+  }
+  r_simpleTitle() {
+    const s = this.s; const dexN = Object.keys(s.dex).length; const lv = s.counters.rodLv || 1; const cost = rodCost(lv);
+    const m = todayMission(); const done = !!s.counters['daily_' + dayKey()];
+    const last = SPOTS.find(p => p.id === (s as any).lastSpot) || SPOTS[0];
+    return `<div class="wrap title simple">
+      <div><div class="logo">바다 손맛<small>던지고 · 기다리고 · 낚아올리기</small></div></div>
+      <div>
+        <div class="daily ${done ? 'done' : ''}"><span>🎯 오늘의 미션</span><b>${m.label}</b><em>${done ? '달성 완료!' : `보상 ${won(DAILY_REWARD)}`}</em></div>
+        <div class="tmenu">
+          <button class="big go" data-act="quick">🎣 바로 낚시하기<small>${last.name} · 3분</small></button>
+          <button class="big alt" data-go="spots">📍 장소 고르기</button>
+          <div class="tgrid">
+            <button class="tile" data-go="dex">📖 물고기 도감<small>${dexN}종 모음</small></button>
+            <button class="tile" data-act="rodup" ${lv >= 10 || s.money < cost ? 'disabled' : ''}>🎣 낚싯대 Lv.${lv}<small>${lv >= 10 ? '최고 레벨!' : `강화 ${won(cost)}`}</small></button>
+            <button class="tile" data-go="records">🏆 기록<small>최고 ${s.counters.bestScore || 0}점</small></button>
+            <button class="tile" data-go="settings">⚙ 설정<small>그래픽·소리</small></button>
+          </div>
+          <div class="pbar"><span>보유 <b>${won(s.money)}</b></span><span>잡은 고기 <b>${s.stats.fish}</b>마리</span></div>
+          <button class="linkbtn" data-act="mode_pro">🏆 선수 모드로 (채비·드랙 직접 조작)</button>
+        </div>
+      </div></div>`;
+  }
+  r_spots() {
+    const n = this.s.stats.fish;
+    return `<div class="wrap">${this.head('어디서 낚을까요?')}
+      ${SPOTS.map(p => { const lock = n < p.need; return `<button class="spotc ${lock ? 'locked' : ''}" style="background:${p.grad}" ${lock ? 'disabled' : `data-spot="${p.id}"`}>
+        <span class="si">${p.icon}</span><span class="st"><b>${p.name}</b><small>${lock ? `🔒 물고기 ${p.need}마리 잡으면 열려요 (${n}/${p.need})` : p.sub}</small></span><span class="sg">${lock ? '' : '▶'}</span></button>`; }).join('')}
+      <p class="muted" style="text-align:center">잡을수록 새 낚시터가 열려요</p></div>`;
+  }
+  r_result(o: any) {
+    const r = o.run; const st = o.stats; const best = o.best;
+    const m = todayMission(); const dDone = o.dailyDone;
+    return `<div class="wrap" style="max-width:460px;padding-top:6vh"><div class="hd"><h2>${r.count ? '오늘의 손맛!' : '오늘은 꽝…'}</h2></div>
+      <div class="card resultc">
+        <div class="score"><small>점수</small><b>${r.score}</b>${best ? '<span class="badge rec">최고 기록!</span>' : ''}</div>
+        <div class="big3"><div><b>${r.count}</b><small>마리</small></div><div><b>${r.maxLen ? r.maxLen.toFixed(0) : '-'}</b><small>최대 cm</small></div><div><b>${r.newDex}</b><small>새 도감</small></div></div>
+        ${st.best ? `<p style="margin:8px 0 0;text-align:center">오늘의 대표: <b>${SP[st.best.sp].name} ${st.best.len}cm</b></p>` : '<p class="muted" style="text-align:center">물속 카메라에서 물고기가 다가오면 준비했다가, <b>!!</b> 가 뜰 때 탭!</p>'}
+        <p style="text-align:center;margin:8px 0 0">${r.legend ? `🌟 전설 ${r.legend} · ` : ''}${r.big ? `⭐ 대물 ${r.big} · ` : ''}🔥 최대 콤보 x${r.maxCombo || 0}</p>
+        <div class="daily ${dDone ? 'done' : ''}" style="margin-top:10px"><span>🎯 오늘의 미션</span><b>${m.label}</b><em>${dDone ? '달성 완료!' : '다음 판에 도전!'}</em></div>
+      </div>
+      <div class="tmenu" style="max-width:none"><button class="big go" data-act="again">🎣 한 판 더!</button><button class="big alt" data-go="title">처음으로</button></div></div>`;
   }
   // ── 포인트 선택 ──
   r_map() {
@@ -354,6 +407,17 @@ export class Menus {
       <p class="muted">놓친 고기 ${st.lost}마리 · 방생 ${st.released}마리 · 경험치 +${st.xp}</p></div>
       <div class="tmenu" style="max-width:none"><button class="big" data-go="map">다시 출항</button><button class="big alt" data-go="title">메인으로</button></div></div>`;
   }
+  prepQuick(locId: string): string {
+    const s = this.s; const l = LOC[locId];
+    if (!s.unlocked.includes(locId)) s.unlocked.push(locId);
+    const h = new Date().getHours(); const pref = h >= 17 || h < 4 ? 'night' : h < 7 ? 'dawn' : h < 12 ? 'morning' : 'afternoon';
+    this.depart = l.departures.includes(pref as any) ? pref : l.departures[0];
+    this.dateOff = 0; this.selLoc = locId; this.method = ''; this.target = ''; this.autoKey = '';
+    const mode = s.settings.mode; s.settings.mode = 'easy';
+    this.el.style.visibility = 'hidden'; this.show('gear'); this.hide(); this.el.style.visibility = '';
+    s.settings.mode = mode; (s as any).lastSpot = locId; persist(s);
+    return this.depart;
+  }
   async install() {
     if (canPrompt()) { const ok = await promptInstall(); if (ok) this.show('title'); return; }
     const p = platform();
@@ -375,6 +439,7 @@ export class Menus {
       if (d.go === 'dex') this.dexSel = '';
       return this.show(d.go);
     }
+    if (d.spot) { this.hide(); this.g.quickStart(d.spot); return; }
     if (d.dep) { this.depart = d.dep; return this.show('map'); }
     if (d.loc) { this.selLoc = d.loc; this.target = ''; return this.show('gear'); }
     if (d.unlock) { const l = LOC[d.unlock]; if (s.money >= l.unlock) { s.money -= l.unlock; s.unlocked.push(l.id); persist(s, true); sfx.coin(); } return this.show('map'); }
@@ -396,6 +461,9 @@ export class Menus {
       (s.settings as any)[d.set] = v; persist(s, true); this.g.applySettings(); return this.show('settings');
     }
     switch (d.act) {
+      case 'quick': { const id = (s as any).lastSpot || 'pier_tip'; this.hide(); this.g.quickStart(id); return; }
+      case 'again': { const id = (s as any).lastSpot || 'pier_tip'; this.hide(); this.g.quickStart(id); return; }
+      case 'rodup': { const lv = s.counters.rodLv || 1; const c = rodCost(lv); if (lv < 10 && s.money >= c) { s.money -= c; s.counters.rodLv = lv + 1; persist(s, true); sfx.coin(); } return this.show('title'); }
       case 'detail': this.detail = !this.detail; return this.show('gear');
       case 'mode_easy': s.settings.mode = 'easy'; persist(s); return this.show(this.cur || 'title');
       case 'mode_pro': s.settings.mode = 'pro'; persist(s); return this.show(this.cur || 'title');

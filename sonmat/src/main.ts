@@ -12,6 +12,7 @@ import { SP, Species, legalMeasure, legalLimit, weightOf } from './data/species'
 import { makeFishModel, FishModel, renderThumb } from './gfx/fishmodels';
 import { josa } from './core/josa';
 import { initPWA } from './core/pwa';
+import { todayMission, dayKey, emptyRun, RunStats, DAILY_REWARD } from './core/daily';
 import { weatherFor, lunarAge, mulTtae, DEPART_HOUR, Env, fmtDate, activeSpecies } from './core/conditions';
 
 const isMobile = /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 900);
@@ -21,6 +22,7 @@ interface Trip {
   loc: Location; date: Date; depart: string; hour: number; endHour: number; travel: number; travelLeft: number;
   stats: { count: number; kg: number; reward: number; bySp: Record<string, number>; best: any; lost: number; released: number; xp: number; locName: string; dateStr: string };
   pendingMove: boolean; ending: boolean; revealed: boolean; env: Env;
+  simple: boolean; left: number; run: RunStats; combo: number; lastCatch: number;
 }
 interface LandAnim { t: number; list: { sp: Species; len: number; w: number; trophy: boolean }[]; models: FishModel[]; from: THREE.Vector3[]; method: string; stage: number; to?: THREE.Vector3; kind?: 'keep' | 'release'; ink: boolean }
 
@@ -136,6 +138,10 @@ class Game implements GameAPI {
   }
   tripEnv() { return this.trip ? this.trip.env : null; }
   tripStats() { return this.trip?.stats || { count: 0, kg: 0, reward: 0 }; }
+  quickStart(locId: string) {
+    const dep = this.menus.prepQuick(locId); const d = new Date(); d.setHours(12, 0, 0, 0);
+    this.startTrip(locId, d, dep);
+  }
   resetAll() { this.save = reset(); persist(this.save, true); this.menus.g = this; this.applySettings(); }
 
   // ── 출조 ──
@@ -148,7 +154,9 @@ class Game implements GameAPI {
       loc, date, depart, hour: h0, endHour: h0 + loc.travel / 60 + 6, travel: loc.travel / 60, travelLeft: loc.travel / 60, env,
       stats: { count: 0, kg: 0, reward: 0, bySp: {}, best: null, lost: 0, released: 0, xp: 0, locName: loc.name, dateStr: fmtDate(date) },
       pendingMove: false, ending: false, revealed: false,
+      simple: this.save.settings.mode === 'easy', left: 180, run: emptyRun(), combo: 0, lastCatch: -999,
     };
+    if (this.trip.simple) this.trip.endHour = 999;
     const pier = loc.platform === 'pier';
     this.world.setLocation(loc, Math.floor(date.getTime() / 864e5) + locId.length);
     this.world.setPlatform(pier ? 'pier' : 'boat');
@@ -158,6 +166,9 @@ class Game implements GameAPI {
     const sim = new FishingSim(); sim.assist = this.save.settings.assist;
     const gear = resolveGear(this.save.equip); sim.setup(env, gear); sim.skill = this.level();
     sim.easy = this.save.settings.mode === 'easy';
+    sim.rodLv = this.save.counters.rodLv || 1;
+    // 첫 고기는 꼭 잡히게, 간단 모드는 입질이 조금 더 잦게
+    sim.boost = this.save.stats.fish === 0 ? 10 : sim.easy ? 1.5 : 1;
     sim.lampBoost = pier ? 1.35 : gear.lightBoost; sim.lampOn = !pier; this.world.pierLampOn = 0; this.chumLeft = 30; this.chumCd = 0;
     this.world.view = this.save.settings.view || 'fp';
     if (pier) { sim.newSpot(); sim.phase = 'ready'; this.trip.travelLeft = 0; } else { sim.phase = 'moving'; sim.moveT = 6; }
@@ -167,7 +178,8 @@ class Game implements GameAPI {
     if (pier) this.hud.toast(`<b>${loc.name}</b> 도착! 앞 수심 약 ${sim.spotDepth.toFixed(0)}m. ${sim.isCastRig() ? '찌를 던져 보세요.' : '채비를 내려 보세요.'}`, 'info', 4200);
     else { sfx.voice('v_depart', .4); this.hud.toast(`<b>${josa(loc.name, '으로/로')}</b> 출항! 이동 시간 약 ${loc.travel}분`, 'cap', 4200); }
     if (w.kind === 'fog') this.hud.toast('해무가 짙어요. 시야가 좁습니다.', 'warn');
-    if (!this.save.tutorial) this.hud.tutStep = 0;
+    if (!this.save.tutorial || (this.trip.simple && !this.save.counters.simpleTut)) this.hud.tutStep = 0;
+    if (this.trip.simple) setTimeout(() => this.hud.toast(`🎯 오늘의 미션: <b>${todayMission().label}</b>`, 'info', 3600), 900);
   }
   level() { let lv = 1, need = 60, acc = 0; while (this.save.xp >= acc + need && lv < 30) { acc += need; lv++; need = Math.round(need * 1.35); } return lv; }
   applyGearVisual(g: Gear) {
@@ -187,7 +199,12 @@ class Game implements GameAPI {
     this.world.setPlatform('boat'); this.clearFish(); for (const n of this.npc) { if (n.fish) { this.world.scene.remove(n.fish.group); n.fish.dispose(); n.fish = null; } n.st = 0; n.t = 0; if (n.line) n.line.visible = false; }
     this.land = null; this.inTrip = false; this.paused = false; this.sim = null; this.hud.show(false);
     document.getElementById('sheet')!.className = '';
-    this.menus.show('summary', { stats: st }); this.trip = null;
+    if (this.trip.simple) {
+      const R = this.trip.run; const best = R.score > (this.save.counters.bestScore || 0) && R.score > 0;
+      if (best) this.save.counters.bestScore = R.score; persist(this.save, true);
+      this.menus.show('result', { run: R, stats: st, best, dailyDone: !!this.save.counters['daily_' + dayKey()] });
+    } else this.menus.show('summary', { stats: st });
+    this.trip = null; document.getElementById('edge')!.className = ''; document.getElementById('reveal')!.className = '';
     this.world.setCam('title'); this.world.moving = 0;
   }
   hookset() {
@@ -207,6 +224,7 @@ class Game implements GameAPI {
       case 'pull': sfx.thump(1); vibrate(vib, 45); this.world.tackle.vib = 1.2; if (assist) hud.cue(s.isFloat() ? '찌가 쑥! 챔질!' : e.data?.squid ? '멈칫! 챔질!' : e.data?.strike ? '쾅! 챔질!' : '끌고 간다! 챔질!', 'warn', this.save.settings.mode === 'easy' ? 1800 : 900); if (s.isFloat()) this.spawnSplash(new THREE.Vector3(s.rigPos.x, 0, s.rigPos.z), 4, .6); break;
       case 'weight': vibrate(vib, 20); if (assist) hud.cue('묵직…', '', 900); break;
       case 'bitestart': break;
+      case 'approach': if (this.trip?.simple) { sfx.tick(.35); vibrate(vib, 12); } break;
       case 'hookanim': this.kick = .55; sfx.hookset(); break;
       case 'hookset': if (e.kind === 'miss') { hud.cue('헛챔질', 'bad'); hud.toast(e.text!, 'warn', 2000); } break;
       case 'hooked': {
@@ -278,7 +296,7 @@ class Game implements GameAPI {
     this.fishM = [];
     if (method === 'net') { this.world.tackle.net.visible = true; }
     this.world.tackle.board.visible = true;
-    if (this.hud.tutStep >= 0) { this.hud.endTutorial(); this.save.tutorial = true; persist(this.save); }
+    if (this.hud.tutStep >= 0) { this.hud.endTutorial(); this.save.tutorial = true; this.save.counters.simpleTut = 1; persist(this.save); }
   }
   updateLanding(dt: number) {
     const L = this.land!; L.t += dt; const W = this.world; const board = W.tackle.board;
@@ -323,6 +341,7 @@ class Game implements GameAPI {
     }
   }
   showResult() {
+    if (this.trip?.simple) return this.simpleResult();
     const L = this.land!; const s = this.save; const cooler = (COOLERS.find(c => c.id === s.equip.cooler) || COOLERS[0]).cap;
     const items = L.list.map(f => {
       const lim = legalLimit(f.sp); const legal = lim === undefined || legalMeasure(f.sp, f.len) > lim;
@@ -333,6 +352,31 @@ class Game implements GameAPI {
     const keepKg = items.filter(x => x.legal).reduce((a, x) => a + x.w, 0);
     const full = this.trip!.stats.kg + keepKg > cooler;
     this.hud.showCatch(items, full, () => this.resolveCatch(items, true), () => this.resolveCatch(items, false));
+  }
+  simpleResult() {
+    const L = this.land!; const s = this.save; const tr = this.trip!; const R = tr.run;
+    const items = L.list.map(f => {
+      const lim = legalLimit(f.sp); const legal = lim === undefined || legalMeasure(f.sp, f.len) > lim;
+      const reward = Math.round(f.sp.value * f.w * (f.trophy ? 1.5 : 1) / 100) * 100 + 500;
+      return { ...f, legal, isNew: !s.dex[f.sp.id], isRec: false, reward };
+    });
+    const f = items[0]; const ratio = f.len / f.sp.len[2];
+    const rank: 0 | 1 | 2 = f.trophy || ratio >= 1.35 ? 2 : ratio >= 1.15 ? 1 : 0;
+    const now = performance.now() / 1000; tr.combo = now - tr.lastCatch < 75 ? tr.combo + 1 : 1; tr.lastCatch = now;
+    const pts = Math.round(items.reduce((a, x) => a + x.len, 0) * [1, 2, 5][rank] * tr.combo) + (f.isNew ? 50 : 0);
+    R.count += items.length; R.maxLen = Math.max(R.maxLen, ...items.map(x => x.len)); R.score += pts; R.maxCombo = Math.max(R.maxCombo, tr.combo);
+    if (rank === 2) R.legend++; else if (rank === 1) R.big++; if (f.isNew) R.newDex++;
+    if (rank === 2) { const fl = document.getElementById('flash')!; fl.className = 'gold'; fl.style.opacity = '1'; setTimeout(() => { fl.style.opacity = '0'; setTimeout(() => fl.className = '', 500); }, 450); sfx.mission(); vibrate(s.settings.vibrate, [60, 40, 60, 40, 120] as any); this.spawnSplash(this.world.tackle.tipWorld.clone().setY(0), 30, 2); }
+    this.checkDaily();
+    const sp = f.sp; const img = `<img src="${this.thumb(sp, false)}" alt="">`;
+    this.hud.reveal({ name: sp.name + (items.length > 1 ? ` ×${items.length}` : ''), img, len: f.len, rank, isNew: f.isNew, combo: tr.combo, points: pts, legal: f.legal }, () => this.resolveCatch(items, true));
+  }
+  checkDaily() {
+    const tr = this.trip!; const k = 'daily_' + dayKey(); if (this.save.counters[k]) return;
+    const m = todayMission(); if (m.get(tr.run) >= m.goal) {
+      this.save.counters[k] = 1; this.save.money += DAILY_REWARD; persist(this.save, true);
+      setTimeout(() => { sfx.mission(); this.hud.toast(`🎯 오늘의 미션 달성! <b>${m.label}</b> +${won(DAILY_REWARD)}`, 'good', 4200); }, 3200);
+    }
   }
   resolveCatch(items: any[], keep: boolean) {
     const s = this.save; const tr = this.trip!.stats; const today = new Date();
@@ -351,7 +395,8 @@ class Game implements GameAPI {
       if (s.catches.length > 400) s.catches.splice(0, s.catches.length - 400);
     }
     s.counters.maxTripKg = Math.max(s.counters.maxTripKg || 0, tr.kg);
-    if (keep && items.some(x => x.legal)) { sfx.coin(); this.hud.toast(`쿨러에 담았습니다 +${won(items.filter(x => x.legal).reduce((a, x) => a + x.reward, 0))}`, 'good', 2200); }
+    if (this.trip?.simple) { /* 정체 공개 카드로 대신 */ }
+    else if (keep && items.some(x => x.legal)) { sfx.coin(); this.hud.toast(`쿨러에 담았습니다 +${won(items.filter(x => x.legal).reduce((a, x) => a + x.reward, 0))}`, 'good', 2200); }
     else this.hud.toast('바다로 돌려보냈습니다. 잘 가~', 'info', 2000);
     persist(this.save, true);
     const L = this.land!; L.stage = 2; L.t = 0; L.kind = keep && items.some(x => x.legal) ? 'keep' : 'release';
@@ -580,6 +625,17 @@ class Game implements GameAPI {
     if (run && !tr.ending && tr.hour >= tr.endHour && !['fight', 'surface', 'landed', 'biting'].includes(s.phase) && !this.land) {
       tr.ending = true; sfx.horn(3); sfx.voice('v_end', 2.4); this.hud.toast('오늘 낚시는 여기까지! 철수합니다~ 채비 올려 주세요.', 'cap', 4500);
       if (['fishing', 'dropping'].includes(s.phase)) s.reup(); else if (s.phase === 'ready' || s.phase === 'moving') this.finishTrip();
+    }
+    if (tr.simple) {
+      const busy = ['fight', 'surface', 'landed', 'biting'].includes(s.phase) || !!this.land || !!document.querySelector('#reveal.on');
+      if (run && s.phase !== 'moving' && !tr.ending) tr.left = Math.max(0, tr.left - dt);
+      const m = Math.floor(tr.left / 60), sec = Math.floor(tr.left % 60);
+      this.hud.line(`<span style="color:${tr.left < 30 ? '#ff6b5b' : '#fff'}">⏱ ${m}:${String(sec).padStart(2, '0')}</span> · 🐟 ${tr.run.count} · ${tr.combo > 1 && performance.now() / 1000 - tr.lastCatch < 75 ? `🔥x${tr.combo} · ` : ''}⭐ ${tr.run.score}`);
+      if (run && tr.left <= 0 && !tr.ending && !busy) {
+        tr.ending = true; sfx.horn(1); this.hud.toast('⏱ 시간 끝! 결과를 볼까요?', 'cap', 2000);
+        if (['fishing', 'dropping'].includes(s.phase)) s.reup();
+        setTimeout(() => this.endTrip(), 1500);
+      }
     }
     if (!this.paused) { this.hud.update(dt, s, tr.env); this.hud.drawSonar(dt, s, tr.env); }
   }
