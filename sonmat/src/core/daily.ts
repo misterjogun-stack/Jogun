@@ -1,5 +1,5 @@
 // 오늘의 미션 — 날짜마다 하나, 한 판(3분) 안에 달성
-export interface RunStats { count: number; maxLen: number; legend: number; big: number; maxCombo: number; newDex: number; score: number; }
+export interface RunStats { count: number; maxLen: number; legend: number; big: number; maxCombo: number; newDex: number; score: number; released?: number; }
 interface Daily { id: string; label: string; goal: number; get: (r: RunStats) => number; }
 const LIST: Daily[] = [
   { id: 'count5', label: '한 판에 5마리 잡기', goal: 5, get: r => r.count },

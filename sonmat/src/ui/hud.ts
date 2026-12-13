@@ -26,7 +26,7 @@ export class Hud {
     this.ctl = ctl; this.sctx = this.sonar.getContext('2d')!;
     this.sctx.fillStyle = '#04122a'; this.sctx.fillRect(0, 0, 150, 190);
     this.uw = new Underwater($('uw') as HTMLCanvasElement);
-    $('sonarBox').addEventListener('click', () => { this.uwOn = !this.uwOn; $('sonarBox').classList.toggle('uw', this.uwOn); sfx.click(); });
+    $('sonarBox').addEventListener('click', () => { if (this.simple) return; this.uwOn = !this.uwOn; $('sonarBox').classList.toggle('uw', this.uwOn); sfx.click(); });
     $('bMore').addEventListener('click', () => { sfx.click(); $('tools').classList.toggle('open'); });
     this.bindPads(); this.bindMain();
     $('bMenu').addEventListener('click', () => { sfx.click(); ctl.menu(); });
@@ -178,7 +178,7 @@ export class Hud {
     return this.reelSpeed;
   }
   toast(text: string, kind = 'info', ms = 3200) {
-    if (this.simple && !/미션|도감|첫|끊|놓쳤|도망|빠졌|시간|일찍|레벨|열렸/.test(text)) return; // 간단 모드: 꼭 필요한 알림만
+    if (this.simple && !/미션|도감|첫|괜찮|놓아|시간|일찍|레벨|열렸/.test(text)) return; // 간단 모드: 꼭 필요한 알림만
     if (this.simple) { while (this.toastEl.children.length) this.toastEl.lastChild!.remove(); }
     const d = document.createElement('div'); d.className = 'tm ' + kind; d.innerHTML = text; this.toastEl.prepend(d);
     while (this.toastEl.children.length > 3) this.toastEl.lastChild!.remove();
@@ -194,6 +194,7 @@ export class Hud {
       const rl = ({ ready: '던진 뒤에 돌려요', charging: '', flying: '', dropping: '내려가는 중…', fishing: '돌리면 채비 거두기', biting: '먼저 탭!', fight: '돌려서 감기!', surface: '거의 다 왔다!', reup: '돌리면 빨리 거두기', snag: '밑걸림', tangle: '' } as any)[sim.phase] ?? '';
       const rs = document.querySelector('#reelPad span') as HTMLElement; if (rs && rs.dataset.t !== rl) { rs.dataset.t = rl; rs.textContent = rl; }
       document.getElementById('reelPad')!.classList.toggle('idle', sim.phase === 'ready' || sim.phase === 'biting');
+      document.getElementById('reelPad')!.classList.toggle('calm', !['fight', 'surface'].includes(sim.phase)); // 기다릴 땐 작고 흐리게
       // 물고기가 다가오면 물속 카메라를 크게
       $('sonarBox').classList.toggle('big', this.uwOn && (!!sim.approach || sim.phase === 'biting')); // 파이팅 땐 낚싯대가 보이게 원래 크기
       // 수면에 뜨면 자동으로 건져 올림
@@ -288,17 +289,17 @@ export class Hud {
   }
   line(text: string) { const el = $('sLine'); if (el.innerHTML !== text) el.innerHTML = text; }
   // 정체 공개 카드 (간단 모드)
-  reveal(o: { name: string; img: string; len: number; rank: 0 | 1 | 2; isNew: boolean; combo: number; points: number; legal: boolean }, done: () => void) {
+  reveal(o: { name: string; img: string; len: number; rank: 0 | 1 | 2; isNew: boolean; combo: number; points: number; legal: boolean }, done: (keep: boolean) => void) {
     const el = $('reveal'); const rk = ['일반', '⭐ 대물', '🌟 전설'][o.rank];
     el.innerHTML = `<div class="rv r${o.rank}"><span class="rk">${rk}</span>
       <div class="img sil">${o.img}</div>
       <div class="nm hide">${o.name}</div><div class="ln hide">${o.len}<small>cm</small></div>
-      <div class="tags hide">${o.isNew ? '<span class="new">📖 도감 신규!</span>' : ''}${o.combo > 1 ? `<span class="cb">🔥 콤보 x${o.combo}</span>` : ''}<span class="pt">+${o.points}점</span>${o.legal ? '' : '<span>어린 고기라 방생</span>'}</div>
-      <div class="tap">탭해서 계속</div></div>`;
+      <div class="tags hide">${o.isNew ? '<span class="new">📖 도감 신규!</span>' : ''}${o.combo > 1 ? `<span class="cb">🔥 콤보 x${o.combo}</span>` : ''}<span class="pt">+${o.points}점</span></div>
+      <div class="ch">${o.legal ? '<button data-k="0" class="rel">💙 놓아주기</button><button data-k="1" class="keep">🧊 가져가기</button>' : '<button data-k="0" class="rel wide">💙 아직 어려요, 놓아주기</button>'}</div></div>`;
     el.className = 'on';
-    let closed = false; const close = () => { if (closed) return; closed = true; el.className = ''; el.innerHTML = ''; done(); };
+    let closed = false; const close = (keep: boolean) => { if (closed) return; closed = true; el.className = ''; el.innerHTML = ''; done(keep); };
     setTimeout(() => { el.querySelector('.img')?.classList.remove('sil'); el.querySelectorAll('.hide').forEach(x => x.classList.replace('hide', 'show')); sfx.coin(); }, 650);
-    setTimeout(() => { el.onclick = close; }, 700);
+    setTimeout(() => { el.querySelectorAll('.ch button').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); sfx.click(); close((b as HTMLElement).dataset.k === '1'); })); }, 600);
   }
   tutorial(sim: FishingSim) {
     if (this.tutStep < 0) { if (this.tutEl) this.tutEl.style.display = 'none'; return; }
@@ -312,11 +313,11 @@ export class Hud {
     };
     if (this.simple) {
       Object.assign(steps, {
-        ready: sim.isCastRig() ? '큰 버튼을 <b>위로 쓸어 올리면</b> 던져요! 세게 쓸수록 멀리 가요.' : '큰 버튼을 <b>탭</b>하면 채비가 내려가요.',
-        dropping: '채비가 가라앉는 중… 오른쪽 위 <b>물속 카메라</b>에서 바늘 🪝 이 보여요.',
-        fishing: sim.approach ? '물고기가 다가와요! <b>!!</b> 가 뜨면 바로 탭!' : '<b>물속 카메라</b>를 보세요. 물고기가 바늘 쪽으로 오면 준비!',
-        biting: '<b>지금 탭!</b> 화면 아무 데나 눌러도 돼요.',
-        fight: '오른쪽 <b>릴을 빙글빙글 돌리면</b> 빨리 감겨요! (버튼을 꾹 눌러도 감겨요) 화면이 빨개지면 <b>멈추세요!</b>',
+        ready: sim.isCastRig() ? '⬆ 버튼을 <b>위로 쓸어</b> 던지기' : '버튼을 <b>탭</b>해서 내리기',
+        dropping: '🪝 바늘이 내려가는 중…',
+        fishing: sim.approach ? '👀 온다! <b>!!</b> 뜨면 탭' : sim.isFloat() ? '🎈 찌를 지켜보세요' : '🎣 입질을 기다려요',
+        biting: '<b>지금 탭!</b>',
+        fight: '🔄 <b>릴 돌리기</b> · 빨개지면 멈춤',
         surface: '거의 다 왔어요!',
       });
     }

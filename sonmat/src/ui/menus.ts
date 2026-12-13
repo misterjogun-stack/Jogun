@@ -126,7 +126,7 @@ export class Menus {
         <div class="score"><small>점수</small><b>${r.score}</b>${best ? '<span class="badge rec">최고 기록!</span>' : ''}</div>
         <div class="big3"><div><b>${r.count}</b><small>마리</small></div><div><b>${r.maxLen ? r.maxLen.toFixed(0) : '-'}</b><small>최대 cm</small></div><div><b>${r.newDex}</b><small>새 도감</small></div></div>
         ${st.best ? `<p style="margin:8px 0 0;text-align:center">오늘의 대표: <b>${SP[st.best.sp].name} ${st.best.len}cm</b></p>` : '<p class="muted" style="text-align:center">물속 카메라에서 물고기가 다가오면 준비했다가, <b>!!</b> 가 뜰 때 탭!</p>'}
-        <p style="text-align:center;margin:8px 0 0">${r.legend ? `🌟 전설 ${r.legend} · ` : ''}${r.big ? `⭐ 대물 ${r.big} · ` : ''}🔥 최대 콤보 x${r.maxCombo || 0}</p>
+        <p style="text-align:center;margin:8px 0 0">${r.legend ? `🌟 전설 ${r.legend} · ` : ''}${r.big ? `⭐ 대물 ${r.big} · ` : ''}🔥 최대 콤보 x${r.maxCombo || 0}${r.released ? ` · 💙 놓아준 고기 ${r.released}` : ''}</p>
         <div class="daily ${dDone ? 'done' : ''}" style="margin-top:10px"><span>🎯 오늘의 미션</span><b>${m.label}</b><em>${dDone ? '달성 완료!' : '다음 판에 도전!'}</em></div>
       </div>
       <div class="tmenu" style="max-width:none"><button class="big go" data-act="again">🎣 한 판 더!</button><button class="big alt" data-go="title">처음으로</button></div></div>`;

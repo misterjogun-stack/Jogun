@@ -50,7 +50,7 @@ export class World {
   body = new THREE.Object3D(); head = new THREE.Object3D(); tackle = new Tackle();
   pmrem: THREE.PMREMGenerator; envScene = new THREE.Scene(); envRT: THREE.WebGLRenderTarget | null = null; envTimer = 0;
   roll = 0; pitch = 0; heave = 0; rollV = 0; pitchV = 0;
-  facing = 0; night = 0; day = 1; sunEl = 0; quality = 1; loc: Location | null = null;
+  vivid = 0; facing = 0; night = 0; day = 1; sunEl = 0; quality = 1; loc: Location | null = null;
   lookYaw = 0; lookPitch = -.12; yawS = 0; pitchS = -.12; camMode: 'title' | 'fp' | 'tp' | 'wide' = 'title'; view: 'fp' | 'tp' | 'wide' = 'fp'; playerModel!: THREE.Group; pierLamp!: THREE.Group; pierLampOn = 0; camPos = new THREE.Vector3(); titleT = 0;
   moving = 0; shake = 1; weather: Weather | null = null; t = 0;
   horizon = new THREE.Color(); deepCol = new THREE.Color(); waterCol = new THREE.Color();
@@ -183,7 +183,7 @@ export class World {
     (this.scene.fog as THREE.FogExp2).color.copy(pal.hor); (this.scene.fog as THREE.FogExp2).density = .00028 + w.fog * .0019 + (w.kind === 'rain' ? .0004 : 0);
     this.renderer.toneMappingExposure = .92 + this.night * .5;
     if (this.bloom) { this.bloom.strength = .26 + this.night * .45; this.bloom.threshold = this.night > .5 ? .55 : 1.0; }
-    if (this.grade) { const g = this.grade.uniforms; g.uSat.value = 1.12 - gray * .12 + this.night * .05; g.uVig.value = .3 + this.night * .15; }
+    if (this.grade) { const g = this.grade.uniforms; g.uSat.value = 1.12 - gray * .12 + this.night * .05 + this.vivid * .14; g.uCon.value = 1.06 + this.vivid * .04; g.uVig.value = .3 + this.night * .15; }
     // 바다
     const O = this.oceanU;
     O.uDeep.value.copy(this.deepCol).multiplyScalar(.2 + .8 * this.day); O.uShallow.value.copy(this.waterCol);
