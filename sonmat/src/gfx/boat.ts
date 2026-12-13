@@ -81,20 +81,49 @@ export interface Angler { g: THREE.Group; rodPivot: THREE.Group; tip: THREE.Obje
 
 export function makeAngler(vest: string, cap: string, jacket: string, pants = '#2b2f36'): Angler {
   const g = new THREE.Group();
-  const skin = S('#c99a7a', .7);
-  const legG = new THREE.CapsuleGeometry(.09, .7, 4, 8);
-  for (const x of [-.11, .11]) { const l = new THREE.Mesh(legG, S(pants, .8)); l.position.set(x, .45, 0); g.add(l); }
-  for (const x of [-.11, .11]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.14, .12, .28), S('#1c1c1c', .9)); b.position.set(x, .06, -.04); g.add(b); } // 장화
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.2, .45, 4, 10), S('#ffffff', .9, 0, { color: jacket, map: fabricTex('#c8c8c8', 'jk') })); torso.position.y = 1.15; torso.scale.set(1.05, 1, .75); g.add(torso);
-  const v = new THREE.Mesh(new THREE.CapsuleGeometry(.215, .3, 4, 10), S(vest, .55, 0, { map: fabricTex('#e0e0e0', 'vest') })); v.position.y = 1.2; v.scale.set(1.08, 1, .82); g.add(v); // 구명조끼
-  const strip = new THREE.Mesh(new THREE.BoxGeometry(.44, .03, .34), S('#d9dde0', .3, .3, { emissive: '#222' })); strip.position.y = 1.08; g.add(strip);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.13, 14, 12), skin); head.position.y = 1.68; g.add(head);
-  const capM = new THREE.Mesh(new THREE.SphereGeometry(.14, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), S(cap, .7)); capM.position.y = 1.7; g.add(capM);
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .02, 12, 1, false, 0, Math.PI), S(cap, .7)); brim.position.set(0, 1.72, -.08); brim.rotation.y = Math.PI / 2; brim.scale.set(1, 1, 1.4); g.add(brim);
-  const mask = new THREE.Mesh(new THREE.SphereGeometry(.132, 12, 8, Math.PI * .15, Math.PI * .7, Math.PI * .5, Math.PI * .28), S('#2a2e35', .9)); mask.position.y = 1.67; mask.rotation.y = Math.PI; g.add(mask); // 넥워머
+  const skin = S('#d6a585', .62);
+  // 두 점 사이를 잇는 팔다리 (캡슐)
+  const limb = (par: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, r: number, mat: THREE.Material) => {
+    const d = b.clone().sub(a); const L = d.length(); const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(.01, L - r), 4, 10), mat);
+    m.position.copy(a).add(b).multiplyScalar(.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); par.add(m); return m;
+  };
+  const pantM = S(pants, .85), bootM = S('#1d2024', .55);
+  for (const x of [-.1, .1]) {
+    limb(g, new THREE.Vector3(x, .98, 0), new THREE.Vector3(x * 1.05, .55, -.03), .085, pantM);       // 허벅지
+    limb(g, new THREE.Vector3(x * 1.05, .55, -.03), new THREE.Vector3(x * 1.05, .16, .0), .07, pantM); // 정강이
+    const boot = new THREE.Mesh(new THREE.CapsuleGeometry(.07, .12, 4, 10), bootM); boot.rotation.x = Math.PI / 2; boot.position.set(x * 1.05, .07, -.05); boot.scale.set(1, 1, .8); g.add(boot);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(.078, .074, .2, 12), bootM); cuff.position.set(x * 1.05, .2, 0); g.add(cuff);
+  }
+  const hip = new THREE.Mesh(new THREE.CapsuleGeometry(.15, .14, 4, 10), pantM); hip.rotation.z = Math.PI / 2; hip.position.y = 1.0; hip.scale.set(1, 1, .8); g.add(hip);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(.19, .38, 6, 12), S('#ffffff', .9, 0, { color: jacket, map: fabricTex('#c8c8c8', 'jk') })); torso.position.y = 1.3; torso.scale.set(1.1, 1, .72); g.add(torso);
+  const v = new THREE.Mesh(new THREE.CapsuleGeometry(.205, .26, 6, 12), S(vest, .55, 0, { map: fabricTex('#e0e0e0', 'vest') })); v.position.y = 1.33; v.scale.set(1.13, 1, .8); g.add(v); // 구명조끼
+  for (const y of [1.2, 1.36]) { const strip = new THREE.Mesh(new THREE.CylinderGeometry(.233, .233, .025, 18, 1, true), S('#e6eaec', .25, .4, { emissive: '#333', side: THREE.DoubleSide })); strip.position.y = y; strip.scale.set(1.0, 1, .72); g.add(strip); }
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(.05, .058, .1, 10), skin); neck.position.y = 1.6; g.add(neck);
+  // 얼굴: 머리·귀·코·눈·눈썹·입
+  const headG = new THREE.Group(); headG.position.y = 1.73; g.add(headG);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.112, 18, 14), skin); head.scale.set(.9, 1.06, 1); headG.add(head);
+  for (const x of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(.026, 8, 6), skin); ear.scale.set(.5, 1, .8); ear.position.set(x * .1, -.005, .005); headG.add(ear);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(.012, 8, 6), S('#1a1410', .25)); eye.position.set(x * .038, .012, -.098); headG.add(eye);
+    const white = new THREE.Mesh(new THREE.SphereGeometry(.017, 8, 6), S('#f4efe8', .4)); white.scale.set(1, .7, .4); white.position.set(x * .038, .012, -.094); headG.add(white);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(.035, .007, .01), S('#2a1f18', .8)); brow.position.set(x * .038, .035, -.1); brow.rotation.z = -x * .12; headG.add(brow);
+  }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(.016, .04, 8), skin); nose.rotation.x = -Math.PI / 2; nose.position.set(0, -.008, -.118); headG.add(nose);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(.036, .006, .006), S('#8a4a3a', .7)); mouth.position.set(0, -.045, -.103); headG.add(mouth);
+  const capM = new THREE.Mesh(new THREE.SphereGeometry(.118, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), S(cap, .7)); capM.position.y = .03; capM.scale.set(.95, .9, 1.02); headG.add(capM);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .016, 16, 1, false, 0, Math.PI), S(cap, .7)); brim.position.set(0, .035, -.07); brim.rotation.y = Math.PI / 2; brim.scale.set(1, 1, 1.35); headG.add(brim);
+  const head0 = head; void head0;
   // 팔 + 로드
   const arm = new THREE.Group(); arm.position.set(0, 1.32, -.1); g.add(arm);
-  for (const x of [-.17, .17]) { const a = new THREE.Mesh(new THREE.CapsuleGeometry(.06, .42, 4, 8), S(jacket, .85)); a.position.set(x, -.12, -.2); a.rotation.x = 1.1; a.rotation.z = -x * 1.2; arm.add(a); }
+  { const jm = S(jacket, .85);
+    const hands: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [
+      [new THREE.Vector3(-.21, .17, .1), new THREE.Vector3(-.2, -.06, -.1), new THREE.Vector3(.02, -.2, -.34)],
+      [new THREE.Vector3(.21, .17, .1), new THREE.Vector3(.22, -.08, -.08), new THREE.Vector3(.08, -.13, -.28)]];
+    for (const [sh, el, hd] of hands) {
+      limb(arm, sh, el, .055, jm); limb(arm, el, hd, .048, jm);
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(.04, 10, 8), skin); hand.position.copy(hd); hand.scale.set(1, .85, 1.2); arm.add(hand);
+      const sJ = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8), jm); sJ.position.copy(sh); arm.add(sJ);
+    } }
   const rodPivot = new THREE.Group(); rodPivot.position.set(.05, -.18, -.38); arm.add(rodPivot);
   const segs = 6; let parent: THREE.Object3D = rodPivot; let tip: THREE.Object3D = rodPivot;
   for (let i = 0; i < segs; i++) {

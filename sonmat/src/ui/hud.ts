@@ -194,7 +194,7 @@ export class Hud {
     return this.reelSpeed;
   }
   toast(text: string, kind = 'info', ms = 3200) {
-    if (this.simple && !/미션|도감|첫|괜찮|놓아|시간|일찍|레벨|열렸/.test(text)) return; // 간단 모드: 꼭 필요한 알림만
+    if (this.simple && kind !== 'npc' && !/미션|도감|첫|괜찮|놓아|시간|일찍|레벨|열렸|포인트/.test(text)) return; // 간단 모드: 꼭 필요한 알림만
     if (this.simple) { while (this.toastEl.children.length) this.toastEl.lastChild!.remove(); }
     const d = document.createElement('div'); d.className = 'tm ' + kind; d.innerHTML = text; this.toastEl.prepend(d);
     while (this.toastEl.children.length > 3) this.toastEl.lastChild!.remove();
@@ -306,12 +306,12 @@ export class Hud {
   line(text: string) { const el = $('sLine'); if (el.innerHTML !== text) el.innerHTML = text; }
   // 정체 공개 카드 (간단 모드)
   reveal(o: { name: string; img: string; len: number; rank: 0 | 1 | 2; isNew: boolean; combo: number; points: number; legal: boolean }, done: (keep: boolean) => void) {
-    const el = $('reveal'); const rk = ['일반', '⭐ 대물', '🌟 전설'][o.rank];
+    const el = $('reveal'); const rk = (o as any).badge || ['일반', '⭐ 대물', '🌟 전설'][o.rank];
     el.innerHTML = `<div class="rv r${o.rank}"><span class="rk">${rk}</span>
       <div class="img sil">${o.img}</div>
-      <div class="nm hide">${o.name}</div><div class="ln hide">${o.len}<small>cm</small></div>
-      <div class="tags hide">${o.isNew ? '<span class="new">📖 도감 신규!</span>' : ''}${o.combo > 1 ? `<span class="cb">🔥 콤보 x${o.combo}</span>` : ''}<span class="pt">+${o.points}점</span></div>
-      <div class="ch">${o.legal ? '<button data-k="0" class="rel">💙 놓아주기</button><button data-k="1" class="keep">🧊 가져가기</button>' : '<button data-k="0" class="rel wide">💙 아직 어려요, 놓아주기</button>'}</div></div>`;
+      <div class="nm hide">${o.name}</div>${o.len ? `<div class="ln hide">${o.len}<small>cm</small></div>` : ''}
+      <div class="tags hide">${o.isNew ? `<span class="new">${(o as any).newLbl || '📖 도감 신규!'}</span>` : ''}${o.combo > 1 ? `<span class="cb">🔥 콤보 x${o.combo}</span>` : ''}<span class="pt">+${o.points}점</span></div>
+      <div class="ch">${(o as any).only ? `<button data-k="0" class="rel wide">${(o as any).only}</button>` : o.legal ? '<button data-k="0" class="rel">💙 놓아주기</button><button data-k="1" class="keep">🧊 가져가기</button>' : '<button data-k="0" class="rel wide">💙 아직 어려요, 놓아주기</button>'}</div></div>`;
     el.className = 'on';
     let closed = false; const close = (keep: boolean) => { if (closed) return; closed = true; el.className = ''; el.innerHTML = ''; done(keep); };
     setTimeout(() => { el.querySelector('.img')?.classList.remove('sil'); el.querySelectorAll('.hide').forEach(x => x.classList.replace('hide', 'show')); sfx.coin(); }, 650);

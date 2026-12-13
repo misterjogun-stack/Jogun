@@ -33,7 +33,7 @@ class Game implements GameAPI {
   fishM: FishModel[] = []; land: LandAnim | null = null; kick = 0;
   splash: { pts: THREE.Points; pos: Float32Array; vel: Float32Array; life: Float32Array; n: number };
   thumbs = new Map<string, string>(); frameT = 0; frames = 0; pr = 1; prMax = 1.5; timeAcc = 0;
-  npc: { st: number; t: number; fish: FishModel | null; seat: number; next: number; line?: THREE.Line; sp?: Species; len: number; dur: number; from?: THREE.Vector3 }[] = [];
+  npc: { name?: string; st: number; t: number; fish: FishModel | null; seat: number; next: number; line?: THREE.Line; sp?: Species; len: number; dur: number; from?: THREE.Vector3 }[] = [];
   lastT = performance.now(); setT = 0;
 
   constructor() {
@@ -188,6 +188,8 @@ class Game implements GameAPI {
     if (!this.landLight) { this.landLight = new THREE.PointLight('#fff1dc', 0, 4, 1.4); this.world.scene.add(this.landLight); } // 미리 만들어 둬서 랜딩 때 멈칫하지 않게
     // 갯바위: 파도가 바위에 부딪히는 소리, 갈매기 더 자주
     this.world.vivid = this.trip?.simple ? 1 : 0; this.initPlayer();
+    if (this.world.platform === 'pier') this.world.placeShore(this.trip!.loc.scene); else this.world.shoreAnglers.forEach(a => a.g.visible = false);
+    for (const n of this.npc) { n.next = 6 + Math.random() * 20; }
     const rockLoc = this.trip?.loc.scene === 'rock'; (this as any).lastCrash = 0; sfx.gullK = rockLoc ? 2.2 : 1;
     if (this.world.scenery) this.world.scenery.group.userData.onSpray = (p: THREE.Vector3, big: number) => {
       const d = p.distanceTo(this.world.camera.position); const g = Math.max(0, Math.min(1, 1.25 - d / 26)) * (.55 + big * .45);
@@ -467,8 +469,44 @@ class Game implements GameAPI {
     const full = this.trip!.stats.kg + keepKg > cooler;
     this.hud.showCatch(items, full, () => this.resolveCatch(items, true), () => this.resolveCatch(items, false));
   }
+  // ── 깜짝 손님: 장화·불가사리·조개·해초, 아주 드물게 바다거북 ──
+  makeSurprise(kind: string): THREE.Group {
+    const g = new THREE.Group(); const M = (c: string, r = .7) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+    if (kind === 'boot') { const leg = new THREE.Mesh(new THREE.CylinderGeometry(.06, .065, .28, 12), M('#2f5d3a', .5)); leg.position.y = .14; g.add(leg); const foot = new THREE.Mesh(new THREE.BoxGeometry(.11, .07, .2), M('#2f5d3a', .5)); foot.position.set(0, .03, .06); g.add(foot); const sea = new THREE.Mesh(new THREE.TorusGeometry(.05, .012, 6, 12), M('#6b8e23')); sea.position.set(0, .26, 0); sea.rotation.x = 1.4; g.add(sea); g.rotation.z = Math.PI / 2; }
+    else if (kind === 'star') { for (let i = 0; i < 5; i++) { const a = new THREE.Mesh(new THREE.ConeGeometry(.035, .14, 8), M('#ff7a3d')); const ang = i / 5 * Math.PI * 2; a.position.set(Math.cos(ang) * .07, 0, Math.sin(ang) * .07); a.rotation.set(0, -ang, -Math.PI / 2); g.add(a); } g.add(new THREE.Mesh(new THREE.SphereGeometry(.05, 12, 8), M('#ff8f50'))); }
+    else if (kind === 'shell') { const sh = new THREE.Mesh(new THREE.SphereGeometry(.08, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), M('#f3d9c4', .4)); sh.scale.set(1, .45, .85); g.add(sh); for (let i = 0; i < 7; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.079, .004, 4, 20, Math.PI), M('#d9a98a')); r.rotation.set(0, (i - 3) * .22, 0); r.scale.set(1, .45, .85); g.add(r); } }
+    else if (kind === 'weed') { for (let i = 0; i < 6; i++) { const w = new THREE.Mesh(new THREE.BoxGeometry(.04, .006, .3), M('#3b7a3a', .9)); w.rotation.y = (i - 3) * .3; w.position.x = (i - 3) * .015; g.add(w); } }
+    else { // 바다거북
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(.2, 20, 12), M('#6b5a2e', .55)); shell.scale.set(1.25, .38, 1); g.add(shell);
+      for (let i = 0; i < 6; i++) { const p = new THREE.Mesh(new THREE.CircleGeometry(.055, 6), M('#8a7440', .6)); p.rotation.x = -Math.PI / 2; p.position.set((i % 3 - 1) * .11, .078, (i < 3 ? -1 : 1) * .06); g.add(p); }
+      const head = new THREE.Mesh(new THREE.SphereGeometry(.06, 12, 10), M('#8a9a5b')); head.position.set(.29, .01, 0); g.add(head);
+      for (const [x, z] of [[.14, .17], [.14, -.17], [-.16, .13], [-.16, -.13]]) { const f = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 6), M('#8a9a5b')); f.scale.set(1, .2, .45); f.position.set(x, 0, z); f.rotation.y = z > 0 ? -.5 : .5; g.add(f); }
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(.01, 6, 6), M('#111', .2)); eye.position.set(.33, .03, .03); g.add(eye); const e2 = eye.clone(); e2.position.z = -.03; g.add(e2);
+    }
+    g.traverse(o => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = true; });
+    return g;
+  }
+  surpriseCatch(kind: string): boolean {
+    const L = this.land!; const tr = this.trip!; const R = tr.run; const W = this.world; const board = W.tackle.board;
+    const INFO: Record<string, [string, string, string, number]> = { boot: ['🥾', '헌 장화', '바다를 깨끗하게! 🗑 버려 주기', 20], star: ['⭐', '불가사리', '💙 바다로 돌려보내기', 30], shell: ['🐚', '커다란 조개', '💙 바다로 돌려보내기', 30], weed: ['🌿', '해초 뭉치', '🗑 치우기', 10], turtle: ['🐢', '바다거북', '💙 소중한 친구, 바다로 보내 주기', 200] };
+    const [emo, name, btn, pts] = INFO[kind];
+    for (const m of L.models) { m.group.parent?.remove(m.group); m.dispose(); }
+    const g = this.makeSurprise(kind); board.add(g); g.position.set((L as any).fc ?? 0, .06, 0); g.scale.setScalar(kind === 'turtle' ? .42 : kind === 'boot' ? .7 : .9);
+    const fake: any = { group: g, update() { g.rotation.y += .002; }, dispose() { }, setPose() { }, U: { uUnder: { value: 0 } } };
+    L.models = [fake]; L.list = L.list.slice(0, 1);
+    R.score += pts; if (kind === 'turtle') { sfx.mission(); vibrate(this.save.settings.vibrate, [40, 30, 40] as any); } else sfx.flop();
+    this.save.counters['surprise_' + kind] = (this.save.counters['surprise_' + kind] || 0) + 1;
+    setTimeout(() => this.hud.reveal({ name, img: `<span style="font-size:58px">${emo}</span>`, len: 0, rank: kind === 'turtle' ? 2 : 0, isNew: (this.save.counters['surprise_' + kind] || 0) === 1, combo: 1, points: pts, legal: false, only: btn, badge: kind === 'turtle' ? '🍀 행운' : '깜짝 손님', newLbl: '✨ 처음 만났어요' } as any, () => {
+      const L2 = this.land; if (!L2) return; L2.stage = 2; L2.t = 0; L2.kind = 'release'; L2.to = W.tackle.tipWorld.clone().setY(0).add(new THREE.Vector3(-1.5, 0, 0));
+      for (const m of L2.models) { W.scene.attach(m.group); m.group.userData.p0 = m.group.position.clone(); }
+      this.hud.toast(kind === 'turtle' ? '🐢 거북이가 고맙대요! 행운 +200점' : kind === 'boot' || kind === 'weed' ? '🌊 바다가 깨끗해졌어요!' : '💙 바다로 돌아갔어요!', 'good', 2600);
+    }), 1500);
+    return true;
+  }
   simpleResult() {
     const L = this.land!; const s = this.save; const tr = this.trip!; const R = tr.run;
+    if ((this as any)._force) { const k = (this as any)._force; (this as any)._force = ''; this.surpriseCatch(k); return; } // 점검용
+    if (s.stats.fish > 0 && R.count > 0) { const r = Math.random(); const k = r < .012 ? 'turtle' : r < .03 ? 'boot' : r < .05 ? 'star' : r < .065 ? 'shell' : r < .075 ? 'weed' : ''; if (k) { this.surpriseCatch(k); return; } }
     const items = L.list.map(f => {
       const lim = legalLimit(f.sp); const legal = lim === undefined || legalMeasure(f.sp, f.len) > lim;
       const reward = Math.round(f.sp.value * f.w * (f.trophy ? 1.5 : 1) / 100) * 100 + 500;
@@ -519,6 +557,7 @@ class Game implements GameAPI {
     persist(this.save, true);
     const L = this.land!; L.stage = 2; L.t = 0; L.kind = keep && items.some(x => x.legal) ? 'keep' : 'release';
     const cw = new THREE.Vector3(); this.world.boat.seats.cooler.getWorldPosition(cw); cw.y += .4;
+    if (this.world.platform === 'pier') { this.world.body.getWorldPosition(cw); cw.y -= 1.4; cw.x += .6; }
     L.to = L.kind === 'keep' ? cw : this.world.tackle.tipWorld.clone().setY(0).add(new THREE.Vector3(-1.5, 0, 0));
     for (const m of L.models) { this.world.scene.attach(m.group); m.group.userData.p0 = m.group.position.clone(); }
   }
@@ -554,8 +593,9 @@ class Game implements GameAPI {
     const W = this.world; const tr = this.trip!; const s = this.sim!;
     const act = activeSpecies({ ...tr.env, lightBoost: 1.2 }).slice(0, 6); const sum = act.reduce((a, x) => a + x.a, 0);
     const tip = new THREE.Vector3(), base = new THREE.Vector3();
-    W.boat.anglers.forEach((a, i) => {
-      const n = this.npc[i]; n.t += dt;
+    const shore = W.platform === 'pier'; const NAMES = ['파란 조끼 조사님', '빨간 조끼 조사님', '노란 조끼 조사님', '보라 조끼 조사님'];
+    (shore ? W.shoreAnglers : W.boat.anglers).forEach((a, i) => {
+      const n = this.npc[i]; if (!n) return; n.t += dt; const who = shore ? NAMES[i] : `${n.seat}번 자리 조사님`;
       const segs: THREE.Object3D[] = []; a.rodPivot.traverse(o => { if (o !== a.rodPivot && o.type === 'Group') segs.push(o); });
       a.tip.getWorldPosition(tip); a.g.getWorldPosition(base);
       const out = Math.sign(base.x) || 1; // 바깥(바다) 방향
@@ -564,7 +604,7 @@ class Game implements GameAPI {
       let bend = 0, lean = 0; const moving = s.phase === 'moving';
       // 줄이 수면에 들어가는 지점: 파이팅 중엔 점점 배 쪽으로
       const pull = n.st === 1 ? Math.min(1, n.t / n.dur) : n.st >= 2 ? 1 : 0;
-      const entry = new THREE.Vector3(base.x + out * (2.6 - pull * 1.7) + Math.sin(W.t * .3 + i) * .2, 0, tip.z + Math.sin(W.t * .5 + i) * .3);
+      const reach = shore ? 11 : 2.6; const entry = new THREE.Vector3(base.x + out * (reach - pull * (reach - .9)) + Math.sin(W.t * .3 + i) * .2, 0, tip.z + Math.sin(W.t * .5 + i) * .3);
       entry.y = W.wf.height(entry.x, entry.z);
       if (n.st === 0) {
         a.rodPivot.rotation.x = -1.05 + Math.max(0, Math.sin(n.t * .9 + i * 2)) * .25 * (moving ? 0 : 1);
@@ -573,7 +613,7 @@ class Game implements GameAPI {
           if (Math.random() < Math.min(.85, sum * .6)) {
             let x = Math.random() * sum; let sp = act[0].s; for (const q of act) { x -= q.a; if (x <= 0) { sp = q.s; break; } }
             n.sp = sp; n.len = Math.round(sp.len[2] * (.75 + Math.random() * .45)); n.dur = 4 + Math.min(10, n.len / 8) + Math.random() * 2;
-            n.st = 1; n.t = 0; this.hud.toast(`${n.seat}번 자리 히트!`, 'npc', 1500);
+            n.st = 1; n.t = 0; this.hud.toast(`🎣 ${who} 히트!`, 'npc', 1500);
           } }
       } else if (n.st === 1) {
         const pump = Math.sin(n.t * 1.5); const big = Math.min(1, n.len / 70);
@@ -599,11 +639,11 @@ class Game implements GameAPI {
         const bucket = base.clone().add(new THREE.Vector3(-out * .55, .15, .35));
         n.fish!.group.position.lerpVectors(n.from!, bucket, k).add(new THREE.Vector3(0, Math.sin(k * Math.PI) * .35, 0));
         n.fish!.group.scale.setScalar(1 - k * .5); n.fish!.update(dt, W.t);
-        if (k >= 1) { this.hud.toast(`${n.seat}번 자리 조사님 ${n.sp!.name} ${n.len}cm!`, 'npc', 2600); sfx.thump(.35);
+        if (k >= 1) { this.hud.toast(`🐟 ${who} ${n.sp!.name} ${n.len}cm!`, 'npc', 2600); sfx.thump(.35);
           W.scene.remove(n.fish!.group); n.fish!.dispose(); n.fish = null; n.st = 0; n.t = 0; }
       }
       segs.forEach((g, k) => { g.rotation.x = bend * .14 * (k / segs.length + .3); });
-      a.g.position.y = 1.0; a.g.rotation.z = Math.sin(W.t * .8 + i) * .02 + lean * -out * .4; a.g.rotation.x = 0;
+      a.g.position.y = shore ? 3.0 : 1.0; a.g.rotation.z = Math.sin(W.t * .8 + i) * .02 + lean * -out * .4; a.g.rotation.x = 0;
       // 낚싯줄: 초릿대 → (처짐) → 수면 → 물속
       const pa = n.line.geometry.attributes.position as THREE.BufferAttribute;
       const showLine = !moving && n.st !== 3 && n.st !== 4;
@@ -739,7 +779,7 @@ class Game implements GameAPI {
     // 스풀 프리: 봉돌 무게만큼 빨리 풀림
     sfx.setSpool(s.phase === 'dropping' && s.spoolFree ? Math.min(3.6, .9 + s.gear.sinker * .028) : 0);
     // 동승객 · 시간
-    if (run && W.platform === 'boat') this.updateNPC(dt);
+    if (run) this.updateNPC(dt);
     this.updatePlayer(dt); this.updateRipples(dt); this.updateChum(dt);
     // 초보: 드랙·로드 각도 자동
     if (s.easy) { s.drag = Math.max(1, Math.round(Math.min(s.gear.line.str, s.gear.leader.str, s.gear.reel.drag) * .38 * 2) / 2); if (s.phase === 'fight' || s.phase === 'surface') s.rodTarget = .72; }

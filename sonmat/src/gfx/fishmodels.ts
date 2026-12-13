@@ -51,9 +51,14 @@ vec3 fishColor(){
   else if (uPat == 6) { c = mix(c, uCD, smoothstep(0.11, 0.0, abs(vH - 0.1)) * smoothstep(0.98, 0.7, u) * 0.85); }
   else if (uPat == 7) { vec2 g = vec2(u * 62.0, (vH - 0.12) * 7.0); float d = length(vec2(fract(g.x) - 0.5, g.y)); c = mix(c, uCD, smoothstep(0.3, 0.15, d) * step(0.05, u)); }
   else if (uPat == 8) { float s = sin(vPos.z * 95.0 + fn(vPos.xz * 30.0) * 4.0 + u * 8.0); c = mix(c, uCD, smoothstep(0.35, 0.8, s) * smoothstep(-0.1, 0.5, vH) * 0.85); }
-  else if (uPat == 10) { float s = sin(u * 21.0 + 1.2); c = mix(c, uCD, smoothstep(0.25, 0.5, s) * 0.88); }
+  else if (uPat == 11) { float s = sin(u * 21.0 + 1.2); c = mix(c, uCD, smoothstep(0.25, 0.5, s) * 0.88); }
   else if (uPat == 9) { vec2 g = vec2(u * 90.0, vH * 22.0 + vPos.z * 60.0); float d = length(fract(g) - 0.5); c = mix(c, uCD, smoothstep(0.36, 0.1, d) * step(0.3, fh(floor(g))) * 0.75); }
   else if (uPat == 10) { float n = fn(vPos.xz * 42.0); float n2 = fh(floor(vPos.xz * 95.0)); float top = step(0.0, vH); c = mix(c, uCD, smoothstep(0.6, 0.8, n) * 0.7 * top); c = mix(c, vec3(0.88, 0.86, 0.8), step(0.94, n2) * 0.5 * top); }
+  // 사실감: 비늘 결, 옆줄, 은빛 배
+  vec2 sg = vec2(u * 110.0 + vH * 18.0, vH * 55.0 - u * 28.0); float sc = abs(fract(sg.x) - 0.5) + abs(fract(sg.y) - 0.5);
+  c *= 0.93 + 0.1 * smoothstep(0.32, 0.5, sc) * smoothstep(-0.7, 0.4, vH);
+  c = mix(c, c * 0.72, smoothstep(0.018, 0.0, abs(vH - 0.1 - sin(u * 3.0) * 0.03)) * 0.55 * step(0.06, u) * step(u, 0.92));
+  c += vec3(0.07) * smoothstep(-0.25, -0.65, vH);
   return c;
 }
 `;

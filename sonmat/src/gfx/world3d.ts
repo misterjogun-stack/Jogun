@@ -50,7 +50,7 @@ export class World {
   body = new THREE.Object3D(); head = new THREE.Object3D(); tackle = new Tackle();
   pmrem: THREE.PMREMGenerator; envScene = new THREE.Scene(); envRT: THREE.WebGLRenderTarget | null = null; envTimer = 0;
   roll = 0; pitch = 0; heave = 0; rollV = 0; pitchV = 0;
-  underwater = false; turn = 0; vivid = 0; facing = 0; night = 0; day = 1; sunEl = 0; quality = 1; loc: Location | null = null;
+  shoreAnglers: ReturnType<typeof makeAngler>[] = []; underwater = false; turn = 0; vivid = 0; facing = 0; night = 0; day = 1; sunEl = 0; quality = 1; loc: Location | null = null;
   lookYaw = 0; lookPitch = -.12; yawS = 0; pitchS = -.12; camMode: 'title' | 'fp' | 'tp' | 'wide' = 'title'; view: 'fp' | 'tp' | 'wide' = 'fp'; playerModel!: THREE.Group; pierLamp!: THREE.Group; pierLampOn = 0; camPos = new THREE.Vector3(); titleT = 0;
   moving = 0; shake = 1; weather: Weather | null = null; t = 0;
   horizon = new THREE.Color(); deepCol = new THREE.Color(); waterCol = new THREE.Color();
@@ -125,6 +125,15 @@ export class World {
     this.resize();
   }
   // 배 위 ↔ 방파제 위
+  // 방파제·갯바위의 다른 낚시꾼들 (내 자리 양옆, 바다를 보고 선다)
+  placeShore(scene: string) {
+    if (!this.shoreAnglers.length) {
+      const looks: [string, string, string][] = [['#1e88e5', '#f2f2ee', '#37474f'], ['#e53935', '#263238', '#4e342e'], ['#fdd835', '#1b5e20', '#455a64'], ['#8e24aa', '#ffffff', '#3e2723']];
+      for (const [v, c, j] of looks) { const a = makeAngler(v, c, j); a.g.rotation.y = Math.PI / 2; a.facing = Math.PI / 2; a.g.userData.dynamic = true; this.pierRoot.add(a.g); this.shoreAnglers.push(a); }
+    }
+    const zs = scene === 'rock' ? [7, 13, 21, 30] : scene === 'pierin' ? [-12, 9, 17, 26] : [-15, -8, 9, 17];
+    this.shoreAnglers.forEach((a, i) => { a.g.position.set(scene === 'rock' ? -1.45 + (i % 2) * .3 : -1.4, 3.0 - 1.62 + 1.62, zs[i]); a.g.visible = true; });
+  }
   setPlatform(p: 'boat' | 'pier') {
     this.platform = p; const pier = p === 'pier';
     this.boat.group.visible = !pier;
@@ -201,7 +210,7 @@ export class World {
   setLamps(on: number, uw: boolean) {
     const O = this.oceanU; const lw = this.boat.lampWorld;
     if (this.platform === 'pier') { // 휴대용 집어등: 발 앞 수면 한 점만 밝힘
-      const L = this.pierLamp; const k = this.pierLampOn * Math.max(.15, this.night);
+      const L = this.pierLamp; const k = this.pierLampOn * Math.max(.15, this.night); L.visible = this.pierLampOn > 0 || this.night > .35; // 낮에 꺼져 있으면 치움
       (L.userData.sp as THREE.SpotLight).intensity = k * 60; (L.userData.gl as THREE.Sprite).material.opacity = k; (L.userData.led.material as THREE.MeshBasicMaterial).color.setScalar(.3 + this.pierLampOn * .7);
       for (let i = 0; i < 4; i++) { O.uLampP.value[i].set(-5 - i * 1.5, 1.6, -1.6 + (i % 2) * 1.2); O.uLampC.value[i].setRGB(.75 * k, 1 * k, .85 * k).multiplyScalar(i === 0 ? 1.4 : .5); }
       return;

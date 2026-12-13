@@ -63,6 +63,7 @@ export class Menus {
     const fn = (this as any)['r_' + name]; this.el.className = 'on' + (name === 'title' ? '' : ' dim');
     this.el.innerHTML = fn.call(this, opt); this.el.scrollTop = 0;
     if (name === 'dex') this.fillThumbs();
+    if (name === 'tank') this.runTank(); else this.tankOn = false;
   }
   head(t: string, back = 'title') { return `<div class="hd"><button class="ib" data-go="${back}" aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>${t}</h2><div class="pbar" style="margin:0"><b>${won(this.s.money)}</b></div></div>`; }
 
@@ -103,6 +104,7 @@ export class Menus {
           <div class="tgrid">
             <button class="tile" data-go="dex">📖 물고기 도감<small>${dexN}종 모음</small></button>
             <button class="tile" data-act="rodup" ${lv >= 10 || s.money < cost ? 'disabled' : ''}>🎣 낚싯대 Lv.${lv}<small>${lv >= 10 ? '최고 레벨!' : `강화 ${won(cost)}`}</small></button>
+            <button class="tile" data-go="tank">🐠 내 수족관<small>${Math.min(14, s.catches.filter(c => c.kept).length)}마리 헤엄 중</small></button>
             <button class="tile" data-go="records">🏆 기록<small>최고 ${s.counters.bestScore || 0}점</small></button>
             <button class="tile" data-go="settings">⚙ 설정<small>그래픽·소리</small></button>
           </div>
@@ -110,6 +112,47 @@ export class Menus {
           <button class="linkbtn" data-act="mode_pro">🏆 선수 모드로 (채비·드랙 직접 조작)</button>
         </div>
       </div></div>`;
+  }
+  tankOn = false;
+  r_tank() {
+    const kept = this.s.catches.filter(c => c.kept).slice(-14); const rel = this.s.counters.released || 0;
+    return `<div class="wrap" style="max-width:560px">${this.head('🐠 내 수족관')}
+      <div class="tank"><canvas id="tankC"></canvas>${kept.length ? '' : '<div class="tempty">아직 비어 있어요<br><small>잡은 고기를 🧊 가져가면 여기서 헤엄쳐요</small></div>'}</div>
+      <div class="card" style="margin-top:10px;display:flex;justify-content:space-around;text-align:center"><div><b style="font-size:22px">${kept.length}</b><br><small class="muted">헤엄치는 고기</small></div><div><b style="font-size:22px">${Object.keys(this.s.dex).length}</b><br><small class="muted">도감</small></div><div><b style="font-size:22px">💙 ${rel}</b><br><small class="muted">바다로 보낸 고기</small></div></div>
+      <p class="muted" style="text-align:center">고기를 톡 건드려 보세요 · 최근에 가져간 14마리까지 살아요</p></div>`;
+  }
+  runTank() {
+    const cv = document.getElementById('tankC') as HTMLCanvasElement | null; if (!cv) return; this.tankOn = true;
+    const dpr = Math.min(2, devicePixelRatio || 1); const W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; const c = cv.getContext('2d')!; c.scale(dpr, dpr);
+    const kept = this.s.catches.filter(x => x.kept).slice(-14);
+    const fish = kept.map((k, i) => { const sp = SP[k.sp]; const img = new Image(); img.src = this.g.thumb(sp, false); const sz = Math.max(80, Math.min(180, k.len * 4));
+      return { img, sp, len: k.len, w: sz, x: Math.random() * W, y: 40 + Math.random() * (H - 110), vx: (Math.random() < .5 ? -1 : 1) * (14 + Math.random() * 18), ph: Math.random() * 6, scare: 0, deep: ['flat', 'octopus', 'crab'].includes(sp.body) }; });
+    const bub: { x: number; y: number; r: number }[] = []; let t0 = performance.now();
+    cv.onpointerdown = e => { const r = cv.getBoundingClientRect(); const px = e.clientX - r.left, py = e.clientY - r.top; for (const f of fish) if (Math.hypot(f.x - px, f.y - py) < f.w * .6) { f.scare = 1.2; f.vx = (f.x < px ? -1 : 1) * 90; sfx.click(); } };
+    const step = (now: number) => {
+      if (!this.tankOn || !document.body.contains(cv)) return; const dt = Math.min(.05, (now - t0) / 1000); t0 = now;
+      const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#5fd3f0'); g.addColorStop(.55, '#1d7fb0'); g.addColorStop(1, '#0b3d63'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+      c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 5; i++) { const x0 = (i * 97 + now * .012) % (W + 80) - 40; c.fillStyle = 'rgba(255,255,255,.06)'; c.beginPath(); c.moveTo(x0, 0); c.lineTo(x0 + 30, 0); c.lineTo(x0 + 90, H); c.lineTo(x0 + 50, H); c.fill(); } c.restore();
+      // 모래·돌·수초
+      c.fillStyle = '#e2c48a'; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 10) c.lineTo(x, H - 30 - Math.sin(x * .03) * 8); c.lineTo(W, H); c.fill();
+      c.fillStyle = '#7a7268'; [[.18, 26], [.7, 34], [.86, 18]].forEach(([fx, r]) => { c.beginPath(); c.ellipse(W * fx, H - 30, r, r * .7, 0, Math.PI, 0); c.fill(); });
+      c.strokeStyle = '#3fa45a'; c.lineWidth = 4; c.lineCap = 'round'; for (let i = 0; i < 9; i++) { const x = (i * 71 + 23) % W; c.beginPath(); c.moveTo(x, H - 30); c.quadraticCurveTo(x + Math.sin(now * .0012 + i) * 14, H - 80, x + Math.sin(now * .001 + i) * 10, H - 120 - (i % 3) * 20); c.stroke(); }
+      // 물고기
+      for (const f of fish) {
+        f.ph += dt * 3; f.scare = Math.max(0, f.scare - dt); const sp = Math.abs(f.vx) > 30 && f.scare <= 0 ? Math.sign(f.vx) * Math.max(Math.abs(f.vx) - dt * 60, 20) : f.vx; f.vx = sp;
+        f.x += f.vx * dt; f.y += Math.sin(f.ph * .5) * 6 * dt; if (f.deep) f.y += (H - 70 - f.y) * dt;
+        if (f.x < f.w * .5) { f.x = f.w * .5; f.vx = Math.abs(f.vx); } if (f.x > W - f.w * .5) { f.x = W - f.w * .5; f.vx = -Math.abs(f.vx); }
+        if (Math.random() < dt * .08) f.vx *= -1;
+        const h = f.w * (f.img.naturalHeight / Math.max(1, f.img.naturalWidth) || .5);
+        c.save(); c.translate(f.x, f.y); c.scale(f.vx > 0 ? -1 : 1, 1); c.rotate(Math.sin(f.ph) * .05); if (f.img.complete) c.drawImage(f.img, -f.w / 2, -h / 2, f.w, h); c.restore();
+      }
+      if (Math.random() < dt * 4) bub.push({ x: W * (.15 + Math.random() * .7), y: H - 30, r: 1.5 + Math.random() * 3 });
+      c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1; for (const b of bub) { b.y -= dt * 40; b.x += Math.sin(b.y * .05) * .3; c.beginPath(); c.arc(b.x, b.y, b.r, 0, 7); c.stroke(); }
+      while (bub.length && bub[0].y < 0) bub.shift();
+      c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(0, 0, W, 6);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
   r_spots() {
     const n = this.s.stats.fish;

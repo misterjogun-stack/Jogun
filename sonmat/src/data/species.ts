@@ -182,7 +182,7 @@ export const SPECIES: Species[] = [
     id: 'doldom', name: '돌돔', alias: '갯바위의 제왕', sci: 'Oplegnathus fasciatus',
     desc: '은회색 몸에 굵은 검은 줄무늬 일곱 개. 새부리 같은 이빨로 성게·소라를 깨 먹는 힘센 고기라, 갯바위 꾼들이 "제왕"이라 부른다.',
     tip: '바닥 가까이 미끼를 두고 기다리세요. 툭툭 건드리다 한 번에 쭉 가져갈 때 챔질! 걸리면 엄청난 힘으로 바위로 처박습니다.',
-    body: 'deep', pattern: 10, col: ['#2b2e2f', '#c4c6bf', '#e6e6de', '#141516'], metal: .3, rough: .4,
+    body: 'deep', pattern: 11, col: ['#2b2e2f', '#c4c6bf', '#e6e6de', '#141516'], metal: .3, rough: .4,
     len: [20, 65, 35], a: 0.028, b: 2.95, lenLabel: '전장',
     months: [.3, .3, .4, .6, .9, 1, 1, 1, 1, .8, .5, .3],
     temp: [15, 28, 22], depth: [3, 30], zone: 'bottom', rocky: 1, time: [.9, 1, .8, .3], murky: -.2,
