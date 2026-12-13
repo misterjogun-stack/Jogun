@@ -250,6 +250,48 @@ export function makeScenery(kind: string, seed: number): Scenery {
       const b = box(10 + rnd() * 14, h, 10 + rnd() * 12, c, Math.cos(a) * d, h / 2 - 1, Math.sin(a) * d + 250); b.rotation.y = rnd(); add(b); }
     if (inner) { for (let i = 0; i < 9; i++) { const b = makeFarBoat(i % 2 ? '#f0f0ee' : '#e8e0c8', 0); b.position.set(-16 - (i % 3) * 9, 0, -30 + Math.floor(i / 3) * 22 + rnd() * 4); b.rotation.y = Math.PI / 2 + (rnd() - .5) * .2; b.scale.setScalar(.85); add(b); boats.push(b); } }
     else { for (let i = 0; i < 5; i++) { const b = makeFarBoat('#f2f2f0', 6, '#fff2d0'); const a = Math.PI * .7 + rnd() * .6, d = 250 + rnd() * 900; b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = rnd() * 6; add(b); boats.push(b); } }
+  } else if (kind === 'rock') {
+    // ── 갯바위: 플레이어는 x=-1.05, 바위 윗면 높이 ≈3m, 바다 쪽 끝 x≈-1.9 ──
+    const near = new THREE.Group(); near.userData.dynamic = true; add(near);
+    const nz = (x: number, y: number, z: number) => Math.sin(x * .9 + z * .37) * .5 + Math.sin(z * .23 - y * .8) * .6 + Math.sin(x * 2.1 + y * 1.7 + z * 1.3) * .22;
+    // 큰 바위 선반 (윗면은 걸을 만큼 평평, 옆면은 울퉁불퉁)
+    const shelf = new THREE.BoxGeometry(11, 9, 54, 22, 12, 70); const P = shelf.attributes.position as THREE.BufferAttribute;
+    const col: number[] = []; const c1 = new THREE.Color('#8a7f72'), c2 = new THREE.Color('#5a524a'), wet = new THREE.Color('#1f2a22'), barn = new THREE.Color('#8a8578');
+    for (let i = 0; i < P.count; i++) {
+      let x = P.getX(i), y = P.getY(i), z = P.getZ(i); const wx = x + 3.6, wz = z + 20;
+      const top = y > 4.4; const atPlayer = Math.abs(wz) < 2.2 && wx < .6;
+      if (top) y += atPlayer ? nz(wx, y, wz) * .04 : nz(wx, y, wz) * .35 + (wx > 4 ? (wx - 4) * .55 : 0);
+      else { x += nz(wx, y, wz) * .9; z += nz(z, y, x) * .5; }
+      // 바다 쪽 벽은 앞으로 조금씩 튀어나오고, 앞쪽 끝(z)으로 갈수록 낮아짐
+      if (x < -5) x -= Math.max(0, -y) * .18;
+      y -= Math.max(0, -wz - 3) * .5 + Math.max(0, wz - 40) * .2; // 앞쪽 끝은 바다로 비스듬히 잠김
+      P.setXYZ(i, x, y, z);
+      const wy = y - .5; const c = new THREE.Color().lerpColors(c2, c1, Math.max(0, Math.min(1, (wy + 1) / 4)) * (.75 + nz(wx * 3, wy * 3, wz * 3) * .18));
+      if (wy < .9 && wy > -1.2) c.lerp(wet, .7); if (wy > .9 && wy < 1.7) c.lerp(barn, .35);
+      col.push(c.r, c.g, c.b);
+    }
+    shelf.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); shelf.computeVertexNormals();
+    const rockM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .97, flatShading: true });
+    const sh = new THREE.Mesh(shelf, rockM); sh.position.set(3.6, -1.5, 20); sh.castShadow = sh.receiveShadow = true; near.add(sh);
+    // 바위 덩어리들: 물속에 반쯤 잠긴 것(바다 쪽) + 뒤쪽 언덕
+    const bg = new THREE.IcosahedronGeometry(1, 1); { const bp = bg.attributes.position as THREE.BufferAttribute; for (let i = 0; i < bp.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(bp, i); v.multiplyScalar(1 + nz(v.x * 3, v.y * 3, v.z * 3) * .22); bp.setXYZ(i, v.x, v.y, v.z); } bg.computeVertexNormals(); }
+    const n = 140; const im = new THREE.InstancedMesh(bg, new THREE.MeshStandardMaterial({ color: '#5e564d', roughness: .95, flatShading: true }), n);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(); let k = 0;
+    for (let i = 0; i < n * 3 && k < n; i++) {
+      const sea = k < 70; const z = (rnd() - .5) * 120; let x: number, y: number, sc: number;
+      if (sea) { x = -2.6 - rnd() * 9; if (Math.abs(z) < 7 + (-x - 2.6) * 1.2) continue; y = -.6 + rnd() * .9; sc = .7 + rnd() * 2.2; }
+      else { x = 6 + rnd() * 10; y = 3 + (x - 6) * .9 + rnd() * 1.5; sc = 1.2 + rnd() * 3.2; }
+      e.set(rnd() * 6, rnd() * 6, rnd() * 6); q.setFromEuler(e); m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sc, sc * (.6 + rnd() * .5), sc)); im.setMatrixAt(k++, m4);
+    }
+    im.count = k; im.castShadow = im.receiveShadow = true; near.add(im);
+    // 뒤쪽 해안 절벽 (멀리, 등 뒤 육지 쪽)
+    for (let i = 0; i < 5; i++) { const m = makeIsland(40 + rnd() * 25, 35 + rnd() * 25, rnd() * 50, i % 2 ? 'green' : 'rock', 1.3); m.position.set(190 + rnd() * 60, -2, -260 + i * 130); add(m); }
+    // 바다 쪽 바위섬 (여)
+    for (let i = 0; i < 6; i++) { const a = -1 + rnd() * 2; const d = 70 + rnd() * 260; const r = 6 + rnd() * 20; const m = makeIsland(r, r * (.5 + rnd() * .8), rnd() * 50, i % 2 ? 'karst' : 'rock', .8 + rnd() * .7); m.position.set(-Math.cos(a) * d, 0, Math.sin(a) * d); add(m); }
+    islands(5, 1000, 3600, 200, 600, 'green', .5); islands(4, 700, 2600, 50, 180, 'karst', 1.2);
+    for (let i = 0; i < 4; i++) { const b = makeFarBoat('#f2f2f0', 6, '#fff2d0'); const a = Math.PI * .7 + rnd() * .6, d = 300 + rnd() * 1000; b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = rnd() * 6; add(b); boats.push(b); }
+    // 밤: 멀리 등대 하나
+    const lg = glowSprite('#ff5040', 30, 0); lg.position.set(-260, 18, -380); const lgG = new THREE.Group(); lgG.add(lg); lgG.userData.blink = lg; lights.push(lg); add(lgG); beams.push(lgG);
   } else if (kind === 'west' || kind === 'flat') {
     islands(kind === 'flat' ? 3 : 6, 900, 3800, 160, 520, 'west', .22);
     ridge(4200, Math.PI * .7, Math.PI * 1.3, 160, 'west');

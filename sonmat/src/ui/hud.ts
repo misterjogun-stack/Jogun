@@ -164,9 +164,14 @@ export class Hud {
     });
   }
   // 릴 입력 → 시뮬
+  lastPct = 0; turnAcc = 0;
   reelInput(dt: number): number {
     if (!this.reelHeld) { this.reelSpeed = 0; this.angVel *= .8; return 0; }
-    const turns = this.angVel / (Math.PI * 2);
+    const load = Math.max(0, Math.min(1, (this.lastPct - 50) / 45)); // 고기가 당길수록 손잡이가 무겁다
+    const turns = this.angVel / (Math.PI * 2) * (1 - load * .4);
+    // 손잡이 회전에 맞춘 묵직한 '딱' 소리 + 진동 (반 바퀴마다)
+    this.turnAcc += this.angVel * dt;
+    if (this.turnAcc > Math.PI) { this.turnAcc -= Math.PI; if (this.angVel > 2) { sfx.tick(.12 + load * .35); try { navigator.vibrate?.(load > .3 ? 14 : 6); } catch { } } }
     this.reelSpeed = turns > .3 ? Math.min(2.2, 1 + (turns - .3) * .8) : 1;
     this.angVel *= Math.pow(.15, dt);
     return this.reelSpeed;
@@ -181,7 +186,10 @@ export class Hud {
   update(dt: number, sim: FishingSim, env: Env) {
     const simple = this.ctl.easy(); if (simple !== this.simple) { this.simple = simple; document.body.classList.toggle('simple', simple); this.lastKey = '?'; }
     if (simple) {
-      document.body.classList.toggle('reeling', ['fight', 'surface', 'reup'].includes(sim.phase));
+      document.body.classList.toggle('reeling', sim.phase !== 'moving' && sim.phase !== 'landed');
+      const rl = ({ ready: '던진 뒤에 돌려요', charging: '', flying: '', dropping: '내려가는 중…', fishing: '돌리면 채비 거두기', biting: '먼저 탭!', fight: '돌려서 감기!', surface: '거의 다 왔다!', reup: '돌리면 빨리 거두기', snag: '밑걸림', tangle: '' } as any)[sim.phase] ?? '';
+      const rs = document.querySelector('#reelPad span') as HTMLElement; if (rs && rs.dataset.t !== rl) { rs.dataset.t = rl; rs.textContent = rl; }
+      document.getElementById('reelPad')!.classList.toggle('idle', sim.phase === 'ready' || sim.phase === 'biting');
       // 물고기가 다가오면 물속 카메라를 크게
       $('sonarBox').classList.toggle('big', this.uwOn && (!!sim.approach || ['biting', 'fight', 'surface'].includes(sim.phase)));
       // 수면에 뜨면 자동으로 건져 올림
@@ -197,11 +205,16 @@ export class Hud {
     if (this.reelHeld && this.angVel < 1) this.reelAng += 6 * dt;
     this.reelArm.style.transform = `rotate(${this.reelAng}rad)`;
     this.reelRing.classList.toggle('on', this.reelHeld);
+    if (this.simple) {
+      const p = sim.phase === 'fight' ? this.lastPct : 0; const lead: any = sim.fish[0];
+      this.reelRing.style.borderColor = p > 86 ? '#ff4040' : p > 65 ? '#ffc23a' : this.reelHeld ? '#36d1c4' : '';
+      this.reelRing.classList.toggle('shk', sim.phase === 'fight' && (p > 80 || lead?.behavior === 'run'));
+    }
     this.rodKnob.style.bottom = `${8 + sim.rodLift * 72}px`;
     this.uiT -= dt; if (this.uiT > 0) return; this.uiT = 1 / 12;
     const g = sim.gear; const lineStr = Math.min(g.line.str, g.leader.str);
     const T = sim.tension + sim.weightCue * .35 + sim.tapPulse * .25;
-    const pct = Math.min(100, T / (lineStr * (this.simple ? 1.2 * (1 + ((sim as any).rodLv - 1) * .08) : 1)) * 100);
+    const pct = this.lastPct = Math.min(100, T / (lineStr * (this.simple ? 1.2 * (1 + ((sim as any).rodLv - 1) * .08) : 1)) * 100);
     this.tFill.style.width = pct + '%';
     this.tDrag.style.left = Math.min(99, sim.drag / lineStr * 100) + '%';
     this.tLbl.textContent = this.simple ? (sim.phase === 'fight' ? (pct > 86 ? '⚠ 손 떼세요! 줄이 끊어져요' : '줄 긴장도') : '줄 긴장도') : `장력 ${T.toFixed(1)}kg · 한계 ${lineStr.toFixed(1)}kg`;

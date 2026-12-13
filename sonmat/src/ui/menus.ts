@@ -12,8 +12,9 @@ import { todayMission, dayKey, DAILY_REWARD } from '../core/daily';
 // 간단 모드 장소: 잡은 마릿수로 열림
 export const SPOTS = [
   { id: 'pier_tip', icon: '🗼', name: '빨간등대 방파제', sub: '걸어서 바로 · 찌낚시', need: 0, grad: 'linear-gradient(160deg,#ff8a4f,#c2410c)' },
-  { id: 'harbor', icon: '🚤', name: '등대항 앞바다', sub: '작은 배 · 바닥 낚시', need: 10, grad: 'linear-gradient(160deg,#38bdf8,#1e40af)' },
-  { id: 'reef', icon: '🪨', name: '검은여 암초', sub: '배 낚시 · 큰 고기', need: 25, grad: 'linear-gradient(160deg,#a78bfa,#4c1d95)' },
+  { id: 'rock_shore', icon: '🪨', name: '거북바위 갯바위', sub: '걸어서 · 깊은 물 · 큰 고기', need: 10, grad: 'linear-gradient(160deg,#64748b,#1e293b)' },
+  { id: 'harbor', icon: '🚤', name: '등대항 앞바다', sub: '작은 배 · 바닥 낚시', need: 20, grad: 'linear-gradient(160deg,#38bdf8,#1e40af)' },
+  { id: 'reef', icon: '⚓', name: '검은여 암초', sub: '배 낚시 · 대물', need: 35, grad: 'linear-gradient(160deg,#a78bfa,#4c1d95)' },
 ];
 export const rodCost = (lv: number) => 20000 * lv;
 

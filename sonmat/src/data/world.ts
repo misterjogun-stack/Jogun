@@ -11,7 +11,7 @@ export interface Location {
   unlock: number; travel: number; // 해금 비용, 이동 시간(분)
   departures: ('dawn' | 'morning' | 'afternoon' | 'night')[];
   species: Record<string, number>;
-  scene: 'harbor' | 'west' | 'south' | 'east' | 'fleet' | 'reef' | 'flat' | 'ocean' | 'pier' | 'pierin';
+  scene: 'harbor' | 'west' | 'south' | 'east' | 'fleet' | 'reef' | 'flat' | 'ocean' | 'pier' | 'pierin' | 'rock';
   platform?: 'boat' | 'pier';  // 방파제는 걸어서 가는 포인트
   captain: string;          // 선장님 안내 멘트
   hint: string;
@@ -25,6 +25,14 @@ export const LOCATIONS: Location[] = [
     unlock: 0, travel: 0, departures: ['dawn', 'morning', 'afternoon', 'night'],
     species: { gamseong: 1, bollak: .9, noraemi: .75, ureok: .4, jeongaeng: .6, godeungeo: .5, nongeo: .4, galchi: .25, muneo: .2, gapo: .2 },
     scene: 'pier', captain: '', hint: '구멍찌 반유동 · 전자찌(밤) · 볼락 지그헤드'
+  },
+  {
+    id: 'rock_shore', name: '거북바위 갯바위', cat: '갯바위 낚시 · 외해', sea: 'south', platform: 'pier',
+    desc: '검은 바위가 바다로 툭 튀어나온 갯바위. 발밑부터 물살이 세고 수심이 깊어 감성돔·참돔 같은 큰 고기가 붙는다.',
+    depth: [10, 18], rocky: .95, current: .75, clarity: 9, water: '#1f6470', deep: '#082a33',
+    unlock: 0, travel: 0, departures: ['dawn', 'morning', 'afternoon', 'night'],
+    species: { gamseong: 1, noraemi: .85, bollak: .8, ureok: .55, chamdom: .35, nongeo: .45, jeongaeng: .4, godeungeo: .35, muneo: .3, gapo: .2 },
+    scene: 'rock', captain: '', hint: '구멍찌 반유동 · 감성돔 · 전자찌(밤)'
   },
   {
     id: 'pier_in', name: '등대항 방파제 안쪽', cat: '방파제 낚시 · 내항', sea: 'south', platform: 'pier',

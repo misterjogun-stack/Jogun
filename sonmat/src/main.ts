@@ -611,7 +611,8 @@ class Game implements GameAPI {
     // 릴: 손잡이 속도 + 원줄 부하(드랙 대비 장력) → 감는 소리가 무거워짐
     const elec = s.gear.reel.kind === 'electric';
     const rload = ['fight', 'surface', 'snag'].includes(s.phase) ? Math.min(1, s.tension / Math.max(.8, s.drag)) : Math.min(.35, s.tension * .15);
-    sfx.setReel(s.reel > 0 && !elec ? 10 + s.reel * 14 : 0, rload);
+    { const turnRate = this.hud.reelHeld ? this.hud.angVel / (Math.PI * 2) : 0; // 초당 바퀴
+      sfx.setReel(s.reel > 0 && !elec ? (turnRate > .25 ? Math.max(9, turnRate * 16) : 10 + s.reel * 14) : 0, rload); }
     sfx.setElectric(elec && s.reel > 0 ? Math.min(1, .35 + s.reel * .45 + rload * .25) : 0);
     // 드랙: 실제로 미끄러진 원줄 속도(m/s) → 딸깍 수 (스풀 한 바퀴 ≈ 0.25m, 바퀴당 약 10클릭)
     sfx.setDrag(s.dragSlip > .03 ? Math.min(80, s.dragSlip * 40) : 0);

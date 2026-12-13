@@ -281,3 +281,8 @@ body.simple #reelPad span small{display:none}
 /* 입질 가까워지면 물속 카메라 크게 */
 #sonarBox{transition:transform .4s cubic-bezier(.2,1.2,.4,1),box-shadow .4s;transform-origin:100% 0}
 body.simple #sonarBox.uw.big{transform:translateY(46px) scale(1.8);z-index:8;box-shadow:0 0 0 2px rgba(255,222,59,.6),0 18px 50px rgba(0,0,0,.6)}
+/* 간단 모드 릴: 항상 보이기 · 장력 색 · 흔들림 */
+body.simple.reeling #reelPad.idle{opacity:.45}
+#reelRing{transition:border-color .2s}
+#reelRing.shk{animation:shk .09s infinite alternate}
+@keyframes shk{from{transform:translate(-2px,1px) rotate(-1.5deg)}to{transform:translate(2px,-1px) rotate(1.5deg)}}
