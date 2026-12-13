@@ -191,6 +191,9 @@ export class Sound {
     if (this.has('horn')) { for (let i = 0; i < n; i++) this.play('horn', .75, 1, i * 1.25, 0); return; }
     for (let i = 0; i < n; i++) { this.tone(392, .55, .28, 'square', i * .75); this.tone(196, .55, .2, 'sawtooth', i * .75); }
   }
+  gullK = 1;
+  rockCrash(gain: number) { if (!this.play('rock_crash', gain, this.rnd(.88, 1.1))) { this.tone(70, .5, .5 * gain, 'sine', 0, -30); this.burst(900, .5, 1.4, .45 * gain, 'lowpass'); } }
+  drip() { if (!this.play('drip', .85, this.rnd(.95, 1.05))) { for (let i = 0; i < 6; i++) this.burst(2600 + Math.random() * 1500, 8, .03, .12, 'bandpass', i * .09 + Math.random() * .05); } }
   gull() {
     if (this.has('gulls')) { this.play('gulls', this.rnd(.25, .5), this.rnd(.92, 1.08)); return; }
     for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) this.tone(1900 + Math.random() * 400, .22, .05, 'triangle', i * .26, -900);
@@ -267,7 +270,7 @@ export class Sound {
     if (dr <= 0) this.dragPh = 0;
     if (!rec('drag_scream') && scream > 0) { /* 녹음 없으면 위의 절차 클릭이 담당 */ this.dragPh += dr * dt * scream; }
     // 갈매기
-    if (this.night < .5 && this.engine < .2) { this.nextGull -= dt; if (this.nextGull < 0) { this.nextGull = 12 + Math.random() * 25; this.gull(); } }
+    if (this.night < .5 && this.engine < .2) { this.nextGull -= dt; if (this.nextGull < 0) { this.nextGull = (12 + Math.random() * 25) / this.gullK; this.gull(); } }
   }
 }
 export const sfx = new Sound();

@@ -363,7 +363,7 @@ export function makeScenery(kind: string, seed: number): Scenery {
     if (sprays) { const dt = Math.min(.1, t - (group.userData.lt ?? t)); group.userData.lt = t;
       for (const sp of sprays) {
         sp.t += dt;
-        if (sp.t > sp.dur + 1.5 + Math.random() * 3) { sp.t = 0; const big = .7 + Math.random() * .8; sp.v.forEach((v: THREE.Vector3) => v.set((Math.random() - .5) * 2.2 * big, (2.8 + Math.random() * 3.2) * big, (Math.random() - .5) * 2.2 * big)); sp.s.forEach((s: THREE.Sprite, i: number) => { s.position.set((Math.random() - .5) * .8, .3, (Math.random() - .5) * .8); s.userData.sz = (.6 + Math.random() * 1.2) * big; }); }
+        if (sp.t > sp.dur + 1.5 + Math.random() * 3) { sp.t = 0; const big = .7 + Math.random() * .8; sp.v.forEach((v: THREE.Vector3) => v.set((Math.random() - .5) * 2.2 * big, (2.8 + Math.random() * 3.2) * big, (Math.random() - .5) * 2.2 * big)); sp.s.forEach((s: THREE.Sprite, i: number) => { s.position.set((Math.random() - .5) * .8, .3, (Math.random() - .5) * .8); s.userData.sz = (.6 + Math.random() * 1.2) * big; }); group.userData.onSpray?.(sp.g.getWorldPosition(new THREE.Vector3()), big); }
         const k = sp.t / sp.dur;
         sp.s.forEach((s: THREE.Sprite, i: number) => { const v = sp.v[i];
           if (k >= 0 && k < 1) { v.y -= 9.8 * dt; s.position.addScaledVector(v, dt); if (s.position.y < .1) s.position.y = .1; const sz = (s.userData.sz || 1) * (1 + k * 2.2); s.scale.set(sz, sz, 1); (s.material as THREE.SpriteMaterial).opacity = (1 - k) * .75 * (1 - night * .5); }

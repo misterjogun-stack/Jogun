@@ -48,7 +48,11 @@ class Game implements GameAPI {
     });
     // 물보라 입자
     const n = 160; const pos = new Float32Array(n * 3).fill(-999); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: '#e8f4f8', size: .07, transparent: true, opacity: .85, depthWrite: false }));
+    // 둥근 물방울 텍스처 (네모 점 대신)
+    const dc = document.createElement('canvas'); dc.width = dc.height = 32; const dg = dc.getContext('2d')!; const rg = dg.createRadialGradient(13, 12, 1, 16, 16, 15);
+    rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.45, 'rgba(225,240,248,.9)'); rg.addColorStop(1, 'rgba(200,230,245,0)'); dg.fillStyle = rg; dg.beginPath(); dg.arc(16, 16, 15, 0, 7); dg.fill();
+    const dropTex = new THREE.CanvasTexture(dc);
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: '#e8f4f8', map: dropTex, size: .07, transparent: true, opacity: .9, depthWrite: false }));
     pts.frustumCulled = false; pts.renderOrder = 3; this.world.scene.add(pts);
     this.splash = { pts, pos, vel: new Float32Array(n * 3), life: new Float32Array(n), n };
     for (let i = 0; i < 4; i++) this.npc.push({ st: 0, t: 0, fish: null, seat: [6, 3, 2, 1][i], next: 20 + Math.random() * 40, len: 0, dur: 5 });
@@ -180,6 +184,12 @@ class Game implements GameAPI {
     if (w.kind === 'fog') this.hud.toast('해무가 짙어요. 시야가 좁습니다.', 'warn');
     if (!this.save.tutorial || (this.trip.simple && !this.save.counters.simpleTut)) this.hud.tutStep = 0;
     if (this.trip.simple) setTimeout(() => this.hud.toast(`🎯 오늘의 미션: <b>${todayMission().label}</b>`, 'info', 3600), 900);
+    // 갯바위: 파도가 바위에 부딪히는 소리, 갈매기 더 자주
+    const rockLoc = this.trip?.loc.scene === 'rock'; (this as any).lastCrash = 0; sfx.gullK = rockLoc ? 2.2 : 1;
+    if (this.world.scenery) this.world.scenery.group.userData.onSpray = (p: THREE.Vector3, big: number) => {
+      const d = p.distanceTo(this.world.camera.position); const g = Math.max(0, Math.min(1, 1.25 - d / 26)) * (.55 + big * .45);
+      const now = performance.now(); if (g > .05 && this.trip && now - (this as any).lastCrash > 3000) { (this as any).lastCrash = now; sfx.rockCrash(g); }
+    };
   }
   level() { let lv = 1, need = 60, acc = 0; while (this.save.xp >= acc + need && lv < 30) { acc += need; lv++; need = Math.round(need * 1.35); } return lv; }
   applyGearVisual(g: Gear) {
@@ -192,6 +202,7 @@ class Game implements GameAPI {
   openPause() { if (!this.inTrip) return; this.paused = true; this.hud.show(false); this.menus.show('pause'); }
   resume() { this.paused = false; this.hud.show(true); }
   endTrip() {
+    if (this.land) { const L: any = this.land; this.world.tackle.board.position.x = L.bx0; this.world.camera.fov = L.fov0; this.world.camera.updateProjectionMatrix(); (this.splash.pts.material as THREE.PointsMaterial).size = .07; }
     if (!this.trip) return;
     const st = this.trip.stats; this.save.counters.maxTripKg = Math.max(this.save.counters.maxTripKg || 0, st.kg);
     this.checkMissions(); persist(this.save, true);
@@ -295,13 +306,22 @@ class Game implements GameAPI {
     this.land = { t: 0, list, models: this.fishM.slice(), from, method, stage: 0, ink: ceph && list[0].sp.fight.ink && Math.random() < .6 };
     this.fishM = [];
     if (method === 'net') { this.world.tackle.net.visible = true; }
-    this.world.tackle.board.visible = true;
+    this.world.tackle.board.visible = true; (this.land as any).fov0 = this.world.camera.fov; (this.land as any).dripT = 0;
+    { const B = this.world.tackle.board; (this.land as any).bx0 = B.position.x; const L0 = list[0].len; B.position.x = (this.land as any).bx0 + Math.max(0, .63 - L0 * 1.1 / 200); (this.land as any).zk = Math.max(.66, Math.min(.92, .5 + L0 / 160)); }
+    (this.splash.pts.material as THREE.PointsMaterial).size = .028;
+    setTimeout(() => sfx.drip(), 350);
     if (this.hud.tutStep >= 0) { this.hud.endTutorial(); this.save.tutorial = true; this.save.counters.simpleTut = 1; persist(this.save); }
   }
   updateLanding(dt: number) {
     const L = this.land!; L.t += dt; const W = this.world; const board = W.tackle.board;
     const bw = new THREE.Vector3(); board.getWorldPosition(bw); const bq = new THREE.Quaternion(); board.getWorldQuaternion(bq);
     const bx = new THREE.Vector3(1, 0, 0).applyQuaternion(bq);
+    // 클로즈업: 줄자 쪽으로 화각을 좁혔다가, 쿨러로 갈 때 원래대로
+    const fov0 = (L as any).fov0 as number; const zz = (L as any).zk as number; const zk = L.stage === 2 ? 1 : L.stage === 1 ? zz : 1 - (1 - zz) * Math.min(1, L.t / 1.15);
+    W.camera.fov += (fov0 * zk - W.camera.fov) * Math.min(1, dt * 5); W.camera.updateProjectionMatrix();
+    // 고기에서 떨어지는 물방울
+    (L as any).dripT -= dt; const dripping = L.stage === 0 || (L.stage === 1 && L.t < 1.2);
+    if (dripping && (L as any).dripT <= 0 && L.models[0]) { (L as any).dripT = L.stage === 0 ? .05 : .16; const wp = L.models[0].group.getWorldPosition(new THREE.Vector3()); this.spawnSplash(wp, L.stage === 0 ? 2 : 1, .35); }
     if (L.stage === 0) {
       W.lookPitch += (-1.36 - W.lookPitch) * Math.min(1, dt * 4); W.lookYaw += (0 - W.lookYaw) * Math.min(1, dt * 4);
       const k = Math.min(1, L.t / 1.15); const e = k * k * (3 - 2 * k);
@@ -324,7 +344,7 @@ class Game implements GameAPI {
       }
     } else if (L.stage === 1) {
       L.models.forEach(m => { m.setPose('flop'); m.update(dt, W.t); });
-      if (Math.random() < dt * .8) sfx.flop();
+      if (Math.random() < dt * (L.t < 1.5 ? 2.2 : .8)) { sfx.flop(); if (L.t < 1.5) vibrate(this.save.settings.vibrate, 18); }
     } else if (L.stage === 2) {
       const k = Math.min(1, (L.t) / .8);
       L.models.forEach((m, i) => {
@@ -335,6 +355,7 @@ class Game implements GameAPI {
       if (k >= 1) {
         if (L.kind === 'release') { sfx.splash(.9); this.spawnSplash(L.to!, 14, 1.4); } else sfx.cooler();
         for (const m of L.models) { W.scene.remove(m.group); m.dispose(); }
+        W.camera.fov = (L as any).fov0; W.camera.updateProjectionMatrix(); W.tackle.board.position.x = (L as any).bx0; (this.splash.pts.material as THREE.PointsMaterial).size = .07;
         this.land = null; W.tackle.board.visible = false; W.lookPitch = -.12;
         this.sim!.resetRig(); this.checkMissions();
       }
