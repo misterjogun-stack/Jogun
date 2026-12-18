@@ -61,7 +61,7 @@ export class FishingSim {
     this.gear = gear; this.drag = Math.min(this.drag, gear.reel.drag);
   }
   newSpot(first = false) {
-    const [a, b] = this.loc.depth; this.spotDepth = a + (b - a) * (.25 + Math.random() * .6);
+    const [a, b] = this.loc.depth; this.spotDepth = a + (b - a) * (.25 + Math.random() * .6); if (this.spotDepth > 18) this.spotDepth = 18 + (this.spotDepth - 18) * .4; // 너무 깊지 않게 압축
     this.seedB = Math.random() * 100; this.drift = 0; this.updateBottom(0);
     // 어군 수심층
     this.schoolDepth = {};
