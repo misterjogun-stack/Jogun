@@ -185,9 +185,9 @@ export interface FishModel {
 
 interface Cfg { h: P; w?: number; wP?: P; belly?: number; tail: string; tailS: number; dorsal: (number | boolean)[][]; anal: number[][]; eye: number; eyeU: number; eyeY?: number; pect: number; mode: number; k: number; extra?: string }
 const BASE: Record<string, Cfg> = {
-  fusiform: { h: [[0, 0], [.03, .05], [.1, .1], [.3, .135], [.55, .12], [.78, .055], [.9, .03], [1, .028]], w: .5, tail: 'fork', tailS: .2, dorsal: [[.25, .42, .07, false], [.55, .68, .04, false]], anal: [[.58, .7, .035]], eye: .026, eyeU: .07, pect: .06, mode: 0, k: 4.5 },
-  deep: { h: [[0, 0], [.04, .09], [.12, .2], [.32, .25], [.55, .21], [.78, .09], [.9, .05], [1, .045]], w: .36, tail: 'fork', tailS: .2, dorsal: [[.16, .66, .075, true]], anal: [[.55, .72, .06]], eye: .036, eyeU: .1, eyeY: .05, pect: .09, mode: 0, k: 4 },
-  rock: { h: [[0, 0], [.04, .1], [.15, .17], [.35, .18], [.62, .12], [.85, .06], [1, .055]], w: .5, tail: 'round', tailS: .17, dorsal: [[.15, .58, .085, true], [.6, .78, .06, false]], anal: [[.58, .74, .06]], eye: .045, eyeU: .11, eyeY: .05, pect: .1, mode: 0, k: 4 },
+  fusiform: { h: [[0, 0], [.03, .05], [.1, .1], [.3, .135], [.55, .12], [.78, .075], [.9, .052], [1, .046]], w: .5, tail: 'fork', tailS: .2, dorsal: [[.25, .42, .07, false], [.55, .68, .04, false]], anal: [[.58, .7, .035]], eye: .026, eyeU: .07, pect: .06, mode: 0, k: 4.5 },
+  deep: { h: [[0, 0], [.04, .09], [.12, .2], [.32, .25], [.55, .21], [.78, .115], [.9, .08], [1, .07]], w: .36, tail: 'fork', tailS: .2, dorsal: [[.16, .66, .075, true]], anal: [[.55, .72, .06]], eye: .036, eyeU: .1, eyeY: .05, pect: .09, mode: 0, k: 4 },
+  rock: { h: [[0, 0], [.04, .1], [.15, .17], [.35, .18], [.62, .13], [.85, .085], [1, .075]], w: .5, tail: 'round', tailS: .17, dorsal: [[.15, .58, .085, true], [.6, .78, .06, false]], anal: [[.58, .74, .06]], eye: .045, eyeU: .11, eyeY: .05, pect: .1, mode: 0, k: 4 },
   ribbon: { h: [[0, 0], [.015, .03], [.06, .05], [.3, .055], [.7, .035], [.95, .006], [1, 0]], w: .22, tail: 'none', tailS: 0, dorsal: [[.06, .97, .022, false]], anal: [], eye: .018, eyeU: .045, eyeY: .012, pect: .025, mode: 1, k: 10 },
   eel: { h: [[0, 0], [.02, .028], [.08, .04], [.5, .042], [.85, .028], [1, .004]], w: .9, tail: 'none', tailS: 0, dorsal: [[.22, 1.0, .018, false]], anal: [[.42, 1.0, .016]], eye: .013, eyeU: .035, eyeY: .012, pect: .025, mode: 1, k: 9 },
 };
