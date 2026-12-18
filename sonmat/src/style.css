@@ -367,3 +367,6 @@ body.simple.canwalk #reelPad,body.simple.candrive #reelPad,body.simple.swimming 
 .tgts{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.tgt{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;width:84px;padding:6px 4px;border-radius:12px;background:rgba(255,255,255,.06);border:1.5px solid var(--line);font-size:12px}
 .tgt img{width:72px;height:48px;object-fit:contain}.tgt.on{border-color:var(--org);background:rgba(255,106,43,.18)}
 #sonar,#sonarLbl{display:none!important}
+
+#netBadge{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st,0px) + 6px);z-index:30;padding:3px 10px;border-radius:12px;background:rgba(8,24,38,.62);color:#cfeaff;font:600 12px/1.4 system-ui,sans-serif;display:none;pointer-events:none}
+#netBadge.on{display:block}

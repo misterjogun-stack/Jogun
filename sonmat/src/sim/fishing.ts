@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { SPECIES, Species, SP, weightOf } from '../data/species';
 import { Rod, Reel, Line, Leader, Rig, Bait, Hook, Net, Location, RODS, REELS, LINES, LEADERS, RIGS, BAITS, HOOKS, NETS, LIGHTS } from '../data/world';
 import { josa } from '../core/josa';
-import { Env, speciesActivity, tideAt, recommendedSinker } from '../core/conditions';
+import { Env, speciesActivity, tideAt, recommendedSinker, activeSpecies } from '../core/conditions';
 
 export type Phase = 'ready' | 'dropping' | 'fishing' | 'charging' | 'flying' | 'biting' | 'fight' | 'surface' | 'landing' | 'landed' | 'snag' | 'tangle' | 'moving' | 'reup';
 export interface Gear { rod: Rod; reel: Reel; line: Line; leader: Leader; rig: Rig; bait: Bait; hook: Hook; sinker: number; net: Net; lightBoost: number; }
@@ -498,6 +498,11 @@ export class FishingSim {
         return;
       }
       total *= this.boost * (1 + (this.rodLv - 1) * .04);
+      // 간단 모드: 채비·미끼가 그 포인트와 안 맞아도 최소한 10초 안팎엔 한 번은 물어준다 (그 포인트·시간대 고기 중에서)
+      if (this.easy && total < .1) {
+        const act = activeSpecies({ ...this.env, lightBoost: this.lampOn ? this.lampBoost : 1 }).slice(0, 6); const sa = act.reduce((a, q) => a + q.a, 0);
+        if (sa > 0) { rates.length = 0; for (const q of act) rates.push([q.s, q.a / sa * .1]); total = .1; }
+      }
       if (total > 0 && Math.random() < 1 - Math.exp(-total * dt)) {
         let x = Math.random() * total; for (const [s, r] of rates) { x -= r; if (x <= 0) { this.approach = { sp: s, t: 0, dur: 1 + Math.random() * 1.2 }; this.emit('approach', undefined, undefined, { sp: s.id }); break; } }
       }

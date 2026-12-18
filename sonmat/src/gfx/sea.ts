@@ -37,6 +37,7 @@ vec3 skyBase(vec3 d){
   float md = max(dot(d, uMoonDir), 0.0);
   c += vec3(0.16, 0.2, 0.3) * pow(md, 90.0) * uMoonVis;
   c = mix(c, uHorizon, uHaze * (0.3 + 0.7 * t));
+  c += uHorizon * 0.10 * exp(-abs(d.y) * 16.0) * (1.0 - uHaze * 0.6);
   if (y < 0.0) c = mix(c, uHorizon * 0.85, clamp(-y * 6.0, 0.0, 1.0));
   return c;
 }
@@ -78,6 +79,12 @@ void main(){
   float md = dot(d, uMoonDir);
   float disc = smoothstep(0.99955, 0.9997, md);
   c = mix(c, vec3(0.92, 0.93, 0.98) * (0.55 + 0.45 * uMoonVis), disc * clamp(uMoonVis * 1.4, 0.0, 1.0));
+  if (d.y > 0.03) { // 높은 곳의 새털구름(권운)
+    vec2 cp = d.xz / (d.y + 0.22) * vec2(0.55, 2.4) + uWindV * uTime * 1.7 + 11.0;
+    float ci = fbm(cp * 1.25, 3); float cir = smoothstep(0.5, 0.86, ci) * (1.0 - uCloud * 0.75) * smoothstep(0.03, 0.3, d.y) * 0.4;
+    float sdc = max(dot(d, uSunDir), 0.0);
+    c = mix(c, uCloudCol * 1.04 + uSunGlow * pow(sdc, 6.0) * 0.5, cir);
+  }
   vec4 cl = clouds(d, 5);
   c = mix(c, cl.rgb, cl.a * 0.92);
   gl_FragColor = vec4(c, 1.0);
@@ -229,6 +236,7 @@ void main(){
   vec3 Rg = reflect(-V, normalize(N + vec3(n3.x, 0.0, n3.y) * 0.25));
   float gl = pow(max(dot(Rg, uSunDir), 0.0), 2400.0);
   col += uSunCol * gl * 26.0 * sunUp * (1.0 - uCloud * 0.9) * exp(-dist * 0.002);
+  col += uSunCol * pow(max(dot(Rg, uSunDir), 0.0), 380.0) * 1.6 * sunUp * (1.0 - uCloud * 0.9) * exp(-dist * 0.003);
   float mp = max(dot(R, uMoonDir), 0.0);
   col += uMoonCol * (pow(mp, 500.0) * 5.0 + pow(mp, 40.0) * 0.12) * uMoonVis * (1.0 - uCloud * 0.8);
   // 집어등 반사·수중광

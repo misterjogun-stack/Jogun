@@ -12,6 +12,7 @@ import { SP, Species, legalMeasure, legalLimit, weightOf } from './data/species'
 import { makeFishModel, FishModel, renderThumb } from './gfx/fishmodels';
 import { josa } from './core/josa';
 import { initPWA } from './core/pwa';
+import { net, Peer } from './core/net';
 import { todayMission, dayKey, emptyRun, RunStats, DAILY_REWARD } from './core/daily';
 import { weatherFor, lunarAge, mulTtae, DEPART_HOUR, Env, fmtDate, activeSpecies } from './core/conditions';
 
@@ -32,6 +33,7 @@ class Game implements GameAPI {
   trip: Trip | null = null; paused = false; inTrip = false;
   fishM: FishModel[] = []; land: LandAnim | null = null; kick = 0;
   splash: { pts: THREE.Points; pos: Float32Array; vel: Float32Array; life: Float32Array; n: number };
+  peers: Peer[] = [];
   thumbs = new Map<string, string>(); frameT = 0; frames = 0; pr = 1; prMax = 1.5; timeAcc = 0;
   npc: { name?: string; st: number; t: number; fish: FishModel | null; seat: number; next: number; line?: THREE.Line; sp?: Species; len: number; dur: number; from?: THREE.Vector3 }[] = [];
   lastT = performance.now(); setT = 0;
@@ -190,11 +192,20 @@ class Game implements GameAPI {
     this.world.vivid = this.trip?.simple ? 1 : 0; this.initPlayer();
     if (this.world.platform === 'pier') this.world.placeShore(this.trip!.loc.scene); else this.world.shoreAnglers.forEach(a => a.g.visible = false);
     for (const n of this.npc) { n.next = 6 + Math.random() * 20; }
+    this.joinNet(locId);
     const rockLoc = this.trip?.loc.scene === 'rock'; (this as any).lastCrash = 0; sfx.gullK = rockLoc ? 2.2 : 1;
     if (this.world.scenery) this.world.scenery.group.userData.onSpray = (p: THREE.Vector3, big: number) => {
       const d = p.distanceTo(this.world.camera.position); const g = Math.max(0, Math.min(1, 1.25 - d / 26)) * (.55 + big * .45);
       const now = performance.now(); if (g > .05 && this.trip && now - (this as any).lastCrash > 3000) { (this as any).lastCrash = now; sfx.rockCrash(g); }
     };
+  }
+  joinNet(locId: string) {
+    const badge = document.getElementById('netBadge');
+    void net.join(locId, {
+      onPeers: ps => { this.peers = ps; if (badge) { badge.textContent = ps.length ? `👥 함께 낚시 ${ps.length + 1}명` : ''; badge.classList.toggle('on', ps.length > 0); } },
+      onJoin: p => { if (this.inTrip) this.hud.toast(`👋 <b>${p.nick}</b>님이 같은 포인트에 왔어요!`, 'npc', 2600); },
+      onCatch: (nick, sp, len) => { if (this.inTrip) { this.hud.toast(`🐟 <b>${nick}</b>님 ${sp} ${len}cm!`, 'npc', 2800); sfx.thump(.3); } },
+    });
   }
   level() { let lv = 1, need = 60, acc = 0; while (this.save.xp >= acc + need && lv < 30) { acc += need; lv++; need = Math.round(need * 1.35); } return lv; }
   applyGearVisual(g: Gear) {
@@ -207,6 +218,7 @@ class Game implements GameAPI {
   openPause() { if (!this.inTrip) return; this.paused = true; this.hud.show(false); this.menus.show('pause'); }
   resume() { this.paused = false; this.hud.show(true); }
   endTrip() {
+    void net.leave();
     for (const m of this.school) { this.world.scene.remove(m.group); m.dispose(); } this.school = []; this.world.underwater = false; this.world.turn = 0; if (this.world.scenery) this.world.scenery.group.visible = true; document.getElementById('uwfx')!.className = '';
     if (this.land) { const L: any = this.land; this.resetBoard(); this.world.camera.fov = L.fov0; this.world.camera.updateProjectionMatrix(); (this.splash.pts.material as THREE.PointsMaterial).size = .07; }
     if (!this.trip) return;
@@ -547,6 +559,7 @@ class Game implements GameAPI {
       s.xp += xp; tr.xp += xp; s.stats.fish++; tr.count++; tr.bySp[f.sp.id] = (tr.bySp[f.sp.id] || 0) + 1;
       if (kept) { s.money += f.reward; tr.reward += f.reward; tr.kg += f.w; s.stats.kg += f.w; } else { s.stats.released++; tr.released++; }
       if (!tr.best || f.w > tr.best.w) tr.best = { sp: f.sp.id, len: f.len, w: f.w };
+      net.sendCatch(f.sp.name, f.len);
       s.catches.push({ sp: f.sp.id, len: f.len, w: Math.round(f.w * 1000) / 1000, loc: this.trip!.loc.id, date: ds, t: Date.now(), kept, legal: f.legal, reward: kept ? f.reward : 0 });
       if (s.catches.length > 400) s.catches.splice(0, s.catches.length - 400);
     }
@@ -595,7 +608,7 @@ class Game implements GameAPI {
     const tip = new THREE.Vector3(), base = new THREE.Vector3();
     const shore = W.platform === 'pier'; const NAMES = ['파란 조끼 조사님', '빨간 조끼 조사님', '노란 조끼 조사님', '보라 조끼 조사님'];
     (shore ? W.shoreAnglers : W.boat.anglers).forEach((a, i) => {
-      const n = this.npc[i]; if (!n) return; n.t += dt; const who = shore ? NAMES[i] : `${n.seat}번 자리 조사님`;
+      const n = this.npc[i]; if (!n) return; n.t += dt; const pn = this.peers[i]?.nick; const who = pn ? `${pn}님` : shore ? NAMES[i] : `${n.seat}번 자리 조사님`;
       const segs: THREE.Object3D[] = []; a.rodPivot.traverse(o => { if (o !== a.rodPivot && o.type === 'Group') segs.push(o); });
       a.tip.getWorldPosition(tip); a.g.getWorldPosition(base);
       const out = Math.sign(base.x) || 1; // 바깥(바다) 방향

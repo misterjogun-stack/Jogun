@@ -248,7 +248,14 @@ function buildFish(sp: Species, U: FU, g: THREE.Group) {
   // 입 (암초고기는 크게)
   const mouth = fishMat(U, 2, { color: '#2a1c1a', roughness: .8 });
   const mw = sp.body === 'rock' ? .07 : sp.body === 'ribbon' ? .045 : .035;
-  const mo = new THREE.Mesh(new THREE.BoxGeometry(mw, .004, lerpProf(wP, .03) * 1.6 + .006), mouth); mo.position.set(.5 - mw * .45, -lerpProf(hP, .03) * .2, 0); g.add(mo);
+  { // 입: 주둥이 끝에서 눈 아래까지 이어지는 입선(양쪽, 끝으로 갈수록 살짝 내려감) + 입속 어둠
+    const mu = sp.body === 'rock' ? .13 : sp.body === 'ribbon' ? .1 : .085; const my = (u: number) => -lerpProf(hP, .03) * .2 - Math.pow(u / mu, 2) * lerpProf(hP, u) * .13;
+    for (const side of [-1, 1]) {
+      const pts: THREE.Vector3[] = []; for (let k = 0; k <= 8; k++) { const u = .004 + (mu - .004) * k / 8; pts.push(new THREE.Vector3(.5 - u, my(u), side * lerpProf(wP, u) * .975)); }
+      const tm = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, mw > .05 ? .0022 : .0016, 5, false), mouth); g.add(tm);
+    }
+    const inner = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), mouth); inner.scale.set(.006, .005 + mw * .08, lerpProf(wP, .02) * .55); inner.position.set(.5 - .004, my(.01), 0); g.add(inner);
+  }
   if (sp.body === 'ribbon') { // 갈치 이빨
     const tm = fishMat(U, 2, { color: '#fff', roughness: .3 }); const tg = new THREE.ConeGeometry(.0025, .009, 4);
     for (let i = 0; i < 6; i++) { const t = new THREE.Mesh(tg, tm); t.position.set(.497 - i * .007, .002 - (i % 2) * .004, 0); t.rotation.z = Math.PI * (i % 2); g.add(t); }
