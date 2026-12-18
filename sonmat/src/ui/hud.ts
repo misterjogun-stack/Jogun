@@ -19,7 +19,7 @@ export class Hud {
   sonar = $('sonar') as HTMLCanvasElement; sctx: CanvasRenderingContext2D;
   reelRing = $('reelRing'); reelArm = $('reelArm'); rodKnob = $('rodKnob');
   reelHeld = false; reelAng = 0; reelSpeed = 0; lastAng = 0; angVel = 0; reelVisual = 0;
-  rodT0 = 0; rodHeld = false; rodStartY = 0; rodStart = .35; rodLastY = 0; rodLastT = 0; rodVel = 0;
+  rodT0 = 0; rodHeld = false; rodStartY = 0; rodStart = .35; rodLastY = 0; rodLastT = 0; rodVel = 0; rodLastX = 0; rodGestT = 0;
   uw: Underwater; uwOn = true; simple = false; swY = 0; swT = 0; swOn = false; dangerT = 0; autoLand = 0;
   joy = { x: 0, y: 0 }; jumpQ = false; diveHeld = false; climbQ = false; swimming = false;
   mainHeld = false; lastKey = ''; uiT = 0; sonarT = 0; cueT = 0; tutStep = -1; tutEl: HTMLDivElement | null = null;
@@ -56,21 +56,22 @@ export class Hud {
   }
   bindPads() {
     const rod = $('rodPad');
-    rod.addEventListener('pointerdown', e => { e.preventDefault(); rod.setPointerCapture(e.pointerId); const s = this.ctl.sim(); this.rodHeld = true; this.rodStartY = e.clientY; this.rodStartX = e.clientX; this.rodStart = s ? s.rodTarget : .35; this.rodLastY = e.clientY; this.rodLastT = performance.now(); this.rodT0 = this.rodLastT; this.rodVel = 0; });
+    rod.addEventListener('pointerdown', e => { e.preventDefault(); rod.setPointerCapture(e.pointerId); const s = this.ctl.sim(); this.rodHeld = true; this.rodStartY = e.clientY; this.rodStartX = e.clientX; this.rodStart = s ? s.rodTarget : .35; this.rodLastY = e.clientY; this.rodLastX = e.clientX; this.rodLastT = performance.now(); this.rodT0 = this.rodLastT; this.rodVel = 0; });
     rod.addEventListener('pointermove', e => {
       if (!this.rodHeld) return; const s = this.ctl.sim(); if (!s) return;
       const now = performance.now(); const dtm = Math.max(1, now - this.rodLastT);
-      const v = (this.rodLastY - e.clientY) / dtm * 1000; this.rodVel = this.rodVel * .5 + v * .5; this.rodLastY = e.clientY; this.rodLastT = now;
+      const dxm = e.clientX - this.rodLastX; const dym = e.clientY - this.rodLastY; const sp = Math.hypot(dxm, dym) / dtm * 1000;
+      this.rodVel = this.rodVel * .5 + sp * .5; this.rodLastX = e.clientX; this.rodLastY = e.clientY; this.rodLastT = now;
       const nt = Math.max(0, Math.min(1, this.rodStart + (this.rodStartY - e.clientY) / 110));
       if (nt - s.rodTarget > .12 && ['fishing', 'dropping'].includes(s.phase)) s.action();
       s.rodTarget = nt;
-      // 좌우·아래로 툭 치기 = 입질 중이면 챔질, 아니면 고패질(미끼 흔들기)
-      const side = now - this.rodT0 < 260 && (Math.abs(e.clientX - this.rodStartX) > 55 || this.rodStartY - e.clientY < -55);
-      if (side && ['biting', 'fishing'].includes(s.phase)) { this.rodGesture(s); this.rodHeld = false; setTimeout(() => { if (!['fight', 'surface'].includes(s.phase)) s.rodTarget = .35; }, 250); return; }
-      const flick = (now - this.rodT0 < 240 && this.rodStartY - e.clientY > 55) || Math.max(this.rodVel, v) > 650;
-      if (flick && ['biting', 'fishing'].includes(s.phase)) { this.ctl.hookset(); this.rodVel = 0; this.rodHeld = false; setTimeout(() => { if (!['fight', 'surface'].includes(s.phase)) s.rodTarget = .35; }, 250); }
+      // 손잡이: 가로·세로·사선 어디든 따라 움직임
+      const kx = Math.max(-34, Math.min(34, e.clientX - this.rodStartX)); (this.rodKnob as HTMLElement).style.transform = `translateX(${kx}px)`;
+      // 어느 방향이든(사선 포함) 빠르게 툭 치면 입질=챔질 / 아니면 고패질. 계속 흔들면 연속 고패질
+      if (this.rodVel > 420 && now - this.rodGestT > 320 && ['biting', 'fishing'].includes(s.phase)) { this.rodGestT = now; this.rodGesture(s); this.rodVel = 0; }
     });
     const up = () => {
+      (this.rodKnob as HTMLElement).style.transform = '';
       if (!this.rodHeld) return; this.rodHeld = false; const s = this.ctl.sim(); if (!s) return;
       if (!['fight', 'surface', 'snag'].includes(s.phase)) s.rodTarget = .35;
     };

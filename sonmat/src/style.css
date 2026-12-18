@@ -301,7 +301,9 @@ body.simple #sonarBox.uw.big{transform:scale(1.7)}
 body.simple.reeling #reelPad{right:auto;left:calc(var(--sl) + 14px)}
 body.simple #rodPad{display:none}
 body.simple.reeling #rodPad{display:flex;position:absolute;right:calc(var(--sr) + 14px);bottom:calc(var(--sb) + 112px);z-index:6;flex-direction:column;align-items:center;gap:4px;animation:rvin .3s}
-body.simple #rodPad #rodTrack{height:120px}
+body.simple #rodPad #rodTrack{width:112px;height:120px;border-radius:44px}
+body.simple #rodPad #rodKnob{left:32px}
+body.simple #rodPad #rodTrack::after{content:'';position:absolute;top:50%;left:14px;right:14px;height:4px;margin-top:-2px;border-radius:2px;background:rgba(255,255,255,.18)}
 body.simple #rodPad span{font-size:12px;font-weight:800;text-shadow:0 1px 4px #000}
 #reveal .tap{font-size:14px;font-weight:800;opacity:.9;animation:pls .8s infinite alternate}
 
@@ -316,6 +318,7 @@ body.simple .tut{white-space:nowrap;font-size:15px;padding:8px 14px;width:auto;m
 
 /* ── 실기기 피드백 반영: 상시 물속 카메라(어탐) 없앰 → 물고기가 다가올 때만 잠깐 ── */
 body.simple #sonarBox.uw{display:none}
+body.simple.reeling #sonarBox.uw{display:block;transform:none;width:128px;height:104px;left:58px;top:50px;opacity:.95}
 body.simple #sonarBox.uw.big{display:block;transform:none;width:150px;height:130px;left:58px;top:50px;animation:uwin .25s ease-out;box-shadow:0 0 0 2px rgba(255,222,59,.55),0 10px 30px rgba(0,0,0,.5)}
 @keyframes uwin{from{opacity:0;transform:translateY(-10px) scale(.9)}to{opacity:1;transform:none}}
 body.simple #toast{top:calc(var(--st) + 70px)}
