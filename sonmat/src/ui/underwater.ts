@@ -8,15 +8,29 @@ interface Agent { sp: Species; x: number; d: number; vx: number; size: number; d
 export class Underwater {
   c: HTMLCanvasElement; x: CanvasRenderingContext2D; W = 150; H = 130; hookLbl: { d: number; x: number; y: number } | null = null; zoom = 1; zc = { x: 75, y: 65 }; dpr = 2;
   agents: Agent[] = []; spawnT = 0; t = 0; bubbles: { x: number; y: number; r: number; v: number }[] = [];
-  drawT = 0; lastCnt = 0;
+  drawT = 0; lastCnt = 0; swing = 0;
   constructor(c: HTMLCanvasElement) {
     this.c = c; this.x = c.getContext('2d')!;
     this.dpr = Math.min(2, window.devicePixelRatio || 1) * 1.9; // 크게 볼 때도 선명하게
     c.width = this.W * this.dpr; c.height = this.H * this.dpr;
   }
-  // 루어·캐스팅: 던진 거리에서 감을수록 사용자(왼쪽)에게 다가오고, 그 외엔 가운데에서 수직
-  lure(sim: FishingSim) { return !sim.isFloat() && (sim.isCastRig() || (sim.gear.rig.tech === 'both' && sim.rigH > 3 && sim.castDist > 0)); }
-  hxOf(sim: FishingSim) { if (!this.lure(sim)) return this.W * .5; const k = Math.max(0, Math.min(1, sim.rigH / Math.max(10, sim.castDist || sim.rigH))); return 22 + k * (this.W - 50); }
+  // 루어 계열(캐스팅·지깅·에기·타이라바…): 줄이 로드 끝(왼쪽)에서 비스듬히 내려오고, 바늘이 사용자 쪽으로 다가온다
+  isLureRig(sim: FishingSim) { const r = sim.gear.rig; return r.tech !== 'float' && !(r.tech === 'vertical' && r.cat === 'natural'); }
+  castMode(sim: FishingSim) { return !sim.isFloat() && (sim.isCastRig() || (sim.gear.rig.tech === 'both' && sim.rigH > 3 && sim.castDist > 0)); }
+  lure(sim: FishingSim) { return this.castMode(sim) || this.isLureRig(sim); }
+  hxOf(sim: FishingSim) {
+    if (this.castMode(sim)) { const k = Math.max(0, Math.min(1, sim.rigH / Math.max(10, sim.castDist || sim.rigH))); return 22 + k * (this.W - 50); }
+    if (this.isLureRig(sim)) return this.W * .5 + 14 + this.swing; // 지깅·타이라바: 오른쪽으로 흘러갔다가 고패질·감기에 맞춰 사용자 쪽으로 끌려온다
+    return this.W * .5;
+  }
+  // 고패질(저킹) 뒤 사용자 쪽으로 쓱 끌려오고, 멈추면 다시 흘러간다 / 감는 동안엔 꾸준히 다가온다
+  updateSwing(dt: number, sim: FishingSim) {
+    if (!this.isLureRig(sim) || this.castMode(sim) || !['fishing', 'dropping', 'reup', 'biting'].includes(sim.phase)) { this.swing += (0 - this.swing) * Math.min(1, dt * 3); return; }
+    const since = sim.t - sim.lastAction; const pulse = since >= 0 && since < 1.6 ? Math.sin(Math.min(1, since / 1.6) * Math.PI) * Math.exp(-since * .35) : 0;
+    const reeling = sim.t - sim.lastReel < .35 ? 1 : 0;
+    const tgt = 8 - 34 * pulse - 12 * reeling + Math.sin(this.t * 1.1) * 2.2;
+    this.swing += (tgt - this.swing) * Math.min(1, dt * 5);
+  }
   baitShape(c: CanvasRenderingContext2D, cat: string, col: string, x: number, y: number, jig: number) {
     c.save(); c.translate(x, y); c.rotate(jig > .05 ? Math.sin(this.t * 30) * .25 : Math.sin(this.t * 2) * .06); c.lineJoin = 'round';
     c.fillStyle = col; c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = .8;
@@ -54,7 +68,7 @@ export class Underwater {
     this.agents.push({ sp: s, x: dir > 0 ? -size : this.W + size, d, vx: dir * (10 + Math.random() * 14), size, dir, t: Math.random() * 10, role: 'amb', fade: 0, td: d });
   }
   update(dt: number, sim: FishingSim, env: Env) {
-    this.t += dt;
+    this.t += dt; this.updateSwing(dt, sim);
     const hd = this.hookDepth(sim); const hx = this.hxOf(sim);
     // 주변 물고기 유지
     this.spawnT -= dt;

@@ -3,13 +3,21 @@ import * as THREE from 'three';
 import { Species } from '../data/species';
 
 type P = number[][];
+// 프로파일 보간: Catmull-Rom(곡선이 매끈하게 이어짐) — 각진 머리·계단 몸통 방지
 const lerpProf = (pts: P, u: number) => {
+  const n = pts.length;
   if (u <= pts[0][0]) return pts[0][1];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [u0, v0] = pts[i], [u1, v1] = pts[i + 1];
-    if (u <= u1) { let t = (u - u0) / (u1 - u0); t = t * t * (3 - 2 * t); return v0 + (v1 - v0) * t; }
-  }
-  return pts[pts.length - 1][1];
+  if (u >= pts[n - 1][0]) return pts[n - 1][1];
+  let i = 0; while (i < n - 2 && u > pts[i + 1][0]) i++;
+  const [u0, v0] = pts[i], [u1, v1] = pts[i + 1]; const h = u1 - u0; const t = (u - u0) / h;
+  const m = (k: number) => { // 점 k 의 기울기
+    const a = pts[Math.max(0, k - 1)], b = pts[Math.min(n - 1, k + 1)]; const d = b[0] - a[0];
+    return d > 1e-6 ? (b[1] - a[1]) / d : 0;
+  };
+  const m0 = m(i) * h, m1 = m(i + 1) * h; const t2 = t * t, t3 = t2 * t;
+  const v = (2 * t3 - 3 * t2 + 1) * v0 + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * v1 + (t3 - t2) * m1;
+  const lo = Math.min(v0, v1), hi = Math.max(v0, v1); // 과도한 출렁임 제한
+  return Math.max(0, Math.min(hi + (hi - lo) * .12, Math.max(lo - (hi - lo) * .12, v)));
 };
 
 const VERT_HEAD = /* glsl */`
@@ -34,10 +42,26 @@ if (uMode <= 2) {
 }
 `;
 const FRAG_HEAD = /* glsl */`
-uniform vec3 uCA; uniform vec3 uCB; uniform vec3 uCC; uniform vec3 uCD; uniform int uPat; uniform float uUnder; uniform vec3 uWater; uniform int uKind;
+uniform vec3 uCA; uniform vec3 uCB; uniform vec3 uCC; uniform vec3 uCD; uniform int uPat; uniform float uUnder; uniform vec3 uWater; uniform int uKind; uniform float uScaleK; uniform float uBump; uniform float uTime;
 varying vec3 vPos; varying float vH;
 float fh(vec2 p){ p = fract(p * vec2(233.34, 851.73)); p += dot(p, p + 23.45); return fract(p.x * p.y); }
 float fn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(fh(i), fh(i+vec2(1,0)), f.x), mix(fh(i+vec2(0,1)), fh(i+vec2(1,1)), f.x), f.y); }
+
+// 겹쳐진 비늘: 줄마다 반 칸씩 어긋나고, 꼬리 쪽 가장자리가 살짝 솟은 활 모양
+float scaleLayer(out float rnd, out float dk, out float edge){
+  float u = 0.5 - vPos.x;
+  vec2 g0 = vec2(u * 84.0, asin(clamp(vH, -0.97, 0.97)) * 22.0);
+  float aa = max(fwidth(g0.x), fwidth(g0.y));
+  dk = 1.0 - smoothstep(0.28, 0.7, aa);
+  float row = floor(g0.y);
+  float gx = g0.x + 0.5 * mod(row, 2.0);
+  float fy = fract(g0.y) - 0.5;
+  gx += 0.34 * fy * fy * 4.0;
+  rnd = fh(vec2(floor(gx), row));
+  float fx = fract(gx);
+  edge = smoothstep(0.80, 0.97, fx);
+  return smoothstep(0.0, 0.8, fx) * (1.0 - smoothstep(0.9, 1.0, fx)) * dk;
+}
 vec3 fishColor(){
   vec3 c = mix(uCB, uCA, smoothstep(-0.1, 0.75, vH));
   c = mix(uCC, c, smoothstep(-0.8, -0.2, vH));
@@ -54,10 +78,26 @@ vec3 fishColor(){
   else if (uPat == 11) { float s = sin(u * 21.0 + 1.2); c = mix(c, uCD, smoothstep(0.25, 0.5, s) * 0.88); }
   else if (uPat == 9) { vec2 g = vec2(u * 90.0, vH * 22.0 + vPos.z * 60.0); float d = length(fract(g) - 0.5); c = mix(c, uCD, smoothstep(0.36, 0.1, d) * step(0.3, fh(floor(g))) * 0.75); }
   else if (uPat == 10) { float n = fn(vPos.xz * 42.0); float n2 = fh(floor(vPos.xz * 95.0)); float top = step(0.0, vH); c = mix(c, uCD, smoothstep(0.6, 0.8, n) * 0.7 * top); c = mix(c, vec3(0.88, 0.86, 0.8), step(0.94, n2) * 0.5 * top); }
-  // 사실감: 비늘 결, 옆줄, 은빛 배
-  vec2 sg = vec2(u * 110.0 + vH * 18.0, vH * 55.0 - u * 28.0); float sc = abs(fract(sg.x) - 0.5) + abs(fract(sg.y) - 0.5);
-  c *= 0.93 + 0.1 * smoothstep(0.32, 0.5, sc) * smoothstep(-0.7, 0.4, vH);
-  c = mix(c, c * 0.72, smoothstep(0.018, 0.0, abs(vH - 0.1 - sin(u * 3.0) * 0.03)) * 0.55 * step(0.06, u) * step(u, 0.92));
+  // 사실감: 겹친 비늘(비늘마다 밝기 차이·가장자리 그늘), 옆줄, 아가미뚜껑, 은빛 배
+  if (uScaleK > 0.05) {
+    float rnd, dk, edge; float hh = scaleLayer(rnd, dk, edge); float k = uScaleK * smoothstep(-0.9, -0.2, vH + 0.35);
+    c *= 1.0 + (rnd - 0.5) * 0.2 * dk * k;
+    c *= 1.0 - 0.22 * edge * dk * k;
+    c *= 1.0 + 0.09 * hh * k;
+    float gu = 0.185 + 0.05 * vH * vH;
+    float gl = smoothstep(0.007, 0.0, abs(u - gu)) * step(-0.6, vH) * step(0.02, u);
+    c = mix(c, c * 0.5, gl * 0.75);
+    float plate = smoothstep(gu, gu - 0.012, u) * smoothstep(0.02, 0.06, u) * step(-0.55, vH) * step(0.5, uScaleK);
+    c = mix(c, c * 1.12 + vec3(0.03), plate * 0.55);
+    c = mix(c, c * 0.72, smoothstep(0.018, 0.0, abs(vH - 0.1 - sin(u * 3.0) * 0.03)) * 0.55 * step(0.06, u) * step(u, 0.92));
+    float pore = smoothstep(0.1, 0.0, length(fract(vec2(u * 84.0, 0.0)) - 0.5)) * smoothstep(0.02, 0.0, abs(vH - 0.1 - sin(u * 3.0) * 0.03)) * step(0.12, u);
+    c = mix(c, c * 0.6, pore * 0.5);
+  } else {
+    float sp = fn(vPos.xz * 55.0 + vPos.y * 20.0) * (0.6 + 0.4 * fn(vPos.xy * 90.0));
+    float pulse = 0.5 + 0.5 * sin(uTime * 1.3 + vPos.x * 9.0);
+    c = mix(c, c * 0.55 + uCD * 0.28, smoothstep(0.5, 0.82, sp) * (0.55 + 0.3 * pulse));
+    c += vec3(0.05) * smoothstep(-0.4, -0.95, vH);
+  }
   c += vec3(0.07) * smoothstep(-0.25, -0.65, vH);
   return c;
 }
@@ -69,15 +109,29 @@ function makeUniforms(sp: Species): FU {
     uTime: { value: 0 }, uAmp: { value: .02 }, uFreq: { value: 6 }, uK: { value: 4 }, uCurl: { value: 0 }, uMode: { value: 0 },
     uCA: { value: new THREE.Color(sp.col[0]) }, uCB: { value: new THREE.Color(sp.col[1]) }, uCC: { value: new THREE.Color(sp.col[2]) }, uCD: { value: new THREE.Color(sp.col[3]) },
     uPat: { value: sp.pattern }, uUnder: { value: 0 }, uWater: { value: new THREE.Color('#0e2f33') },
+    uScaleK: { value: sp.body === 'octopus' || sp.body === 'squid' || sp.body === 'cuttle' || sp.body === 'crab' ? 0 : sp.body === 'ribbon' ? .12 : sp.body === 'eel' ? .3 : sp.body === 'angler' ? .08 : sp.body === 'flat' ? .75 : 1 }, uBump: { value: .0006 },
   };
 }
-function fishMat(U: FU, kind: number, opts: THREE.MeshStandardMaterialParameters) {
-  const m = new THREE.MeshStandardMaterial(opts);
+function fishMat(U: FU, kind: number, opts: THREE.MeshPhysicalMaterialParameters) {
+  const wet: THREE.MeshPhysicalMaterialParameters = kind === 0 ? { clearcoat: .55, clearcoatRoughness: .2 } : kind === 2 ? { clearcoat: .8, clearcoatRoughness: .08 } : {};
+  const m = new THREE.MeshPhysicalMaterial({ ...wet, ...opts });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U); sh.uniforms.uKind = { value: kind };
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', VERT_DEFORM);
     sh.fragmentShader = FRAG_HEAD + sh.fragmentShader
-      .replace('#include <color_fragment>', '#include <color_fragment>\n if (uKind == 0) diffuseColor.rgb = fishColor();')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+ if (uKind == 0) diffuseColor.rgb = fishColor();
+ if (uKind == 1) { float ta = atan(vPos.y, -(vPos.x + 0.49)); float tail = step(vPos.x, -0.47); float ray = 0.5 + 0.5 * sin(mix(vPos.x * 900.0 + vPos.y * 160.0, ta * 95.0, tail)); float ray2 = 0.5 + 0.5 * sin(mix(vPos.x * 330.0 + vPos.y * 60.0, ta * 34.0, tail)); diffuseColor.rgb *= 0.9 + 0.12 * ray + 0.06 * ray2; diffuseColor.a *= 0.78 + 0.16 * ray + 0.06 * ray2; }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+ if (uKind == 0 && uScaleK > 0.05) {
+   float sr, sd, se; float sh0 = scaleLayer(sr, sd, se);
+   vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
+   float dhx = dFdx(sh0), dhy = dFdy(sh0);
+   vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx);
+   float det = dot(dpx, r1);
+   vec3 grad = sign(det) * (dhx * r1 + dhy * r2);
+   normal = normalize(abs(det) * normal - grad * uBump * 0.9 * uScaleK);
+ }`)
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb = mix(gl_FragColor.rgb, uWater, uUnder);');
   };
   m.customProgramCacheKey = () => 'fish' + kind;
@@ -146,14 +200,22 @@ const SPECIFIC: Record<string, Partial<Cfg> & { hs?: number }> = {
 };
 
 function addEyes(g: THREE.Group, U: FU, x: number, y: number, z: number, r: number, iris = '#d9c27a', both = true, sideY = false) {
-  const white = fishMat(U, 2, { color: iris, roughness: .25, metalness: .3 });
-  const black = fishMat(U, 2, { color: '#050505', roughness: .05, metalness: .2 });
-  const eg = new THREE.SphereGeometry(r, 12, 10), pg = new THREE.SphereGeometry(r * .62, 10, 8);
+  const white = fishMat(U, 2, { color: iris, roughness: .22, metalness: .35 });
+  const black = new THREE.MeshStandardMaterial({ color: '#030303', roughness: .35, metalness: 0 });
+  const ringM = fishMat(U, 2, { color: '#1b1410', roughness: .7 });
+  const cornea = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0, metalness: 0, transparent: true, opacity: .07, clearcoat: 1, clearcoatRoughness: 0, depthWrite: false });
+  const spec = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
+  const eg = new THREE.SphereGeometry(r, 16, 12), pg = new THREE.SphereGeometry(r * .68, 14, 10), cg = new THREE.SphereGeometry(r * 1.06, 14, 10), sg = new THREE.SphereGeometry(r * .13, 6, 5);
+  const rg = new THREE.TorusGeometry(r * 1.02, r * .16, 6, 20);
   for (const s of both ? [-1, 1] : [1]) {
-    const e = new THREE.Mesh(eg, white); const p = new THREE.Mesh(pg, black);
-    if (sideY) { e.position.set(x, y, z * s); p.position.set(x, y + r * .5, z * s); }
-    else { e.position.set(x, y, z * s); p.position.set(x + r * .1, y, z * s + r * .5 * s); }
-    g.add(e, p);
+    const e = new THREE.Mesh(eg, white); const p = new THREE.Mesh(pg, black); const c = new THREE.Mesh(cg, cornea); const hl = new THREE.Mesh(sg, spec); const ring = new THREE.Mesh(rg, ringM);
+    if (sideY) {
+      e.position.set(x, y, z * s); p.position.set(x, y + r * .5, z * s); c.position.copy(e.position); hl.position.set(x - r * .25, y + r * .98, z * s + r * .2); ring.position.set(x, y - r * .05, z * s); ring.rotation.x = Math.PI / 2;
+    } else {
+      e.position.set(x, y, z * s); p.position.set(x + r * .1, y, z * s + r * .5 * s); c.position.copy(e.position);
+      hl.position.set(x + r * .38, y + r * .34, z * s + r * 1.0 * s); ring.position.set(x, y, z * s * 1.0);
+    }
+    g.add(e, p, ring, c, hl);
   }
 }
 
@@ -162,8 +224,8 @@ function buildFish(sp: Species, U: FU, g: THREE.Group) {
   const cfg: Cfg = { ...base, ...spec } as Cfg; const hs = spec.hs || 1;
   const hP = cfg.h.map(([u, v]) => [u, v * hs]); const wr = cfg.w ?? .5;
   const wP = hP.map(([u, v]) => [u, v * wr * (u < .25 ? 1.1 : 1)]);
-  const body = fishMat(U, 0, { roughness: sp.rough, metalness: sp.metal });
-  g.add(new THREE.Mesh(bodyGeo(hP, wP, sp.body === 'ribbon' || sp.body === 'eel' ? 70 : 40, 20, sp.body === 'deep' ? .9 : 1), body));
+  const body = fishMat(U, 0, { roughness: sp.rough, metalness: sp.metal, ...(sp.metal >= .3 ? { iridescence: .35, iridescenceIOR: 1.45, iridescenceThicknessRange: [180, 520] } : {}) });
+  g.add(new THREE.Mesh(bodyGeo(hP, wP, sp.body === 'ribbon' || sp.body === 'eel' ? 90 : 64, 28, sp.body === 'deep' ? .9 : 1), body));
   const finCol = new THREE.Color(sp.col[3]).lerp(new THREE.Color(sp.col[1]), sp.body === 'deep' && sp.id === 'gamseong' ? 0 : .45);
   const fin = fishMat(U, 1, { color: finCol, roughness: .5, metalness: .1, transparent: true, opacity: sp.body === 'ribbon' ? .55 : .86, side: THREE.DoubleSide, depthWrite: false });
   for (const d of cfg.dorsal) g.add(new THREE.Mesh(finGeo(dorsalPts(hP, d[0] as number, d[1] as number, (d[2] as number) * hs, !!d[3])), fin));
@@ -348,7 +410,7 @@ export function makeFishModel(sp: Species, lenCm: number): FishModel {
   else buildFish(sp, U, inner);
   let scale = lenCm / 100;
   if (sp.body === 'squid') scale = lenCm / 100 / .55; else if (sp.body === 'cuttle') scale = lenCm / 100 / .5;
-  inner.scale.setScalar(scale);
+  inner.scale.setScalar(scale); U.uBump.value = Math.max(.0003, lenCm / 100 * .0011);
   inner.traverse(o => { o.frustumCulled = false; });
   const model: FishModel = {
     group, U, sp, len: lenCm / 100, mode: 'swim',
