@@ -173,7 +173,7 @@ class Game implements GameAPI {
     sim.easy = this.save.settings.mode === 'easy';
     sim.rodLv = this.save.counters.rodLv || 1;
     // 첫 고기는 꼭 잡히게, 간단 모드는 입질이 조금 더 잦게
-    sim.boost = this.save.stats.fish === 0 ? 10 : sim.easy ? 4.5 : 1;
+    sim.boost = this.save.stats.fish === 0 ? 10 : sim.easy ? 10 : 1;
     sim.lampBoost = pier ? 1.35 : gear.lightBoost; sim.lampOn = !pier; this.world.pierLampOn = 0; this.chumLeft = 30; this.chumCd = 0;
     this.world.view = this.save.settings.view || 'fp';
     if (pier) { sim.newSpot(); sim.phase = 'ready'; this.trip.travelLeft = 0; } else { sim.phase = 'moving'; sim.moveT = 6; }

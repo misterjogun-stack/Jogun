@@ -45,7 +45,7 @@ export class FishingSim {
   fish: FishInst[] = []; bite: Bite | null = null; tension = 0; tensionN = 0; dragSlip = 0; stress = 0; hookHold = .8;
   slack = 0; fightT = 0; castPower = 0; castDist = 0; castT = 0;
   tipPos = new THREE.Vector3(-3, 2.6, 1.5); rigPos = new THREE.Vector3(); currentDir = new THREE.Vector3(-1, 0, .3).normalize();
-  snagT = 0; tangleT = 0; moveT = 0; nextMove = 200; arrivedBoost = 0; reupT = 0; weightCue = 0; tapPulse = 0; biteCooldown = 2;
+  snagT = 0; tangleT = 0; moveT = 0; nextMove = 200; arrivedBoost = 0; reupT = 0; weightCue = 0; tapPulse = 0; biteCooldown = 1;
   skill = 1; assist = true;
   catchLog: { sp: string; t: number }[] = [];
 
@@ -329,7 +329,7 @@ export class FishingSim {
       this.endBite();
     }
   }
-  endBite() { this.bite = null; this.phase = this.spoolFree ? 'dropping' : 'fishing'; this.weightCue = 0; this.biteCooldown = 1 + Math.random() * 2; }
+  endBite() { this.bite = null; this.phase = this.spoolFree ? 'dropping' : 'fishing'; this.weightCue = 0; this.biteCooldown = .5 + Math.random() * 1.2; }
 
   hookFish(b: Bite, hold: number) {
     const f = this.makeFish(b.sp, b.len, b.w, this.rigPos.clone().setY(-Math.max(.3, this.rigDepth)));
@@ -499,7 +499,7 @@ export class FishingSim {
       }
       total *= this.boost * (1 + (this.rodLv - 1) * .04);
       if (total > 0 && Math.random() < 1 - Math.exp(-total * dt)) {
-        let x = Math.random() * total; for (const [s, r] of rates) { x -= r; if (x <= 0) { this.approach = { sp: s, t: 0, dur: 1.6 + Math.random() * 1.4 }; this.emit('approach', undefined, undefined, { sp: s.id }); break; } }
+        let x = Math.random() * total; for (const [s, r] of rates) { x -= r; if (x <= 0) { this.approach = { sp: s, t: 0, dur: 1 + Math.random() * 1.2 }; this.emit('approach', undefined, undefined, { sp: s.id }); break; } }
       }
     }
   }
