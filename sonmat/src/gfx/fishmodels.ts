@@ -244,7 +244,7 @@ function buildFish(sp: Species, U: FU, g: THREE.Group) {
     if (sp.body !== 'ribbon' && sp.body !== 'eel') { const v = new THREE.Mesh(pg, fin); v.scale.setScalar(.7); v.position.set(.5 - u - .05, -lerpProf(hP, u + .05) * .9, s * .015); v.rotation.set(s * 1.2, 0, -.6); g.add(v); }
   }
   const eu = cfg.eyeU; const ey = cfg.eyeY ?? lerpProf(hP, eu) * .35;
-  addEyes(g, U, .5 - eu, ey, lerpProf(wP, eu) * .82, cfg.eye, sp.id === 'galchi' ? '#e8eef2' : sp.id === 'chamdom' ? '#e0b070' : '#c9b87a');
+  addEyes(g, U, .5 - eu, ey, lerpProf(wP, eu) * .82, cfg.eye * .8, sp.id === 'galchi' ? '#e8eef2' : sp.id === 'chamdom' ? '#e0b070' : '#c9b87a');
   // 입 (암초고기는 크게)
   const mouth = fishMat(U, 2, { color: '#2a1c1a', roughness: .8 });
   const mw = sp.body === 'rock' ? .07 : sp.body === 'ribbon' ? .045 : .035;

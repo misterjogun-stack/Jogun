@@ -35,7 +35,7 @@ class Game implements GameAPI {
   splash: { pts: THREE.Points; pos: Float32Array; vel: Float32Array; life: Float32Array; n: number };
   peers: Peer[] = [];
   thumbs = new Map<string, string>(); frameT = 0; frames = 0; pr = 1; prMax = 1.5; timeAcc = 0;
-  npc: { name?: string; st: number; t: number; fish: FishModel | null; seat: number; next: number; line?: THREE.Line; sp?: Species; len: number; dur: number; from?: THREE.Vector3 }[] = [];
+  npc: { name?: string; st: number; t: number; fish: FishModel | null; seat: number; next: number; line?: THREE.Line; sp?: Species; len: number; dur: number; from?: THREE.Vector3; tag?: THREE.Sprite; tagName?: string }[] = [];
   lastT = performance.now(); setT = 0;
 
   constructor() {
@@ -609,6 +609,17 @@ class Game implements GameAPI {
     const shore = W.platform === 'pier'; const NAMES = ['파란 조끼 조사님', '빨간 조끼 조사님', '노란 조끼 조사님', '보라 조끼 조사님'];
     (shore ? W.shoreAnglers : W.boat.anglers).forEach((a, i) => {
       const n = this.npc[i]; if (!n) return; n.t += dt; const pn = this.peers[i]?.nick; const who = pn ? `${pn}님` : shore ? NAMES[i] : `${n.seat}번 자리 조사님`;
+      if (pn) { // 실제 접속한 사람: 머리 위 이름표
+        if (!n.tag || n.tagName !== pn) {
+          if (n.tag) { a.g.remove(n.tag); (n.tag.material as THREE.SpriteMaterial).map?.dispose(); (n.tag.material as THREE.SpriteMaterial).dispose(); }
+          const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const cx = cv.getContext('2d')!;
+          cx.fillStyle = 'rgba(8,24,38,.7)'; cx.beginPath(); cx.roundRect(4, 8, 248, 48, 24); cx.fill();
+          cx.fillStyle = '#e6f6ff'; cx.font = '700 28px system-ui,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(pn, 128, 33, 232);
+          const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+          n.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, fog: false, depthWrite: false, depthTest: false })); n.tag.scale.set(1.5, .375, 1); n.tag.position.set(0, 2.3, 0); n.tagName = pn; a.g.add(n.tag);
+        }
+        n.tag.visible = true;
+      } else if (n.tag) n.tag.visible = false;
       const segs: THREE.Object3D[] = []; a.rodPivot.traverse(o => { if (o !== a.rodPivot && o.type === 'Group') segs.push(o); });
       a.tip.getWorldPosition(tip); a.g.getWorldPosition(base);
       const out = Math.sign(base.x) || 1; // 바깥(바다) 방향
