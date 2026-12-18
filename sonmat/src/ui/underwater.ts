@@ -6,13 +6,25 @@ import { Species, SPECIES } from '../data/species';
 interface Agent { sp: Species; x: number; d: number; vx: number; size: number; dir: number; t: number; role: 'amb' | 'app' | 'hook'; fade: number; td: number; }
 
 export class Underwater {
-  c: HTMLCanvasElement; x: CanvasRenderingContext2D; W = 150; H = 220; hookLbl: { d: number; x: number; y: number } | null = null; zoom = 1; zc = { x: 75, y: 110 }; dpr = 2;
+  c: HTMLCanvasElement; x: CanvasRenderingContext2D; W = 150; H = 130; hookLbl: { d: number; x: number; y: number } | null = null; zoom = 1; zc = { x: 75, y: 65 }; dpr = 2;
   agents: Agent[] = []; spawnT = 0; t = 0; bubbles: { x: number; y: number; r: number; v: number }[] = [];
   drawT = 0; lastCnt = 0;
   constructor(c: HTMLCanvasElement) {
     this.c = c; this.x = c.getContext('2d')!;
     this.dpr = Math.min(2, window.devicePixelRatio || 1) * 1.9; // 크게 볼 때도 선명하게
     c.width = this.W * this.dpr; c.height = this.H * this.dpr;
+  }
+  // 루어·캐스팅: 던진 거리에서 감을수록 사용자(왼쪽)에게 다가오고, 그 외엔 가운데에서 수직
+  lure(sim: FishingSim) { return !sim.isFloat() && (sim.isCastRig() || (sim.gear.rig.tech === 'both' && sim.rigH > 3 && sim.castDist > 0)); }
+  hxOf(sim: FishingSim) { if (!this.lure(sim)) return this.W * .5; const k = Math.max(0, Math.min(1, sim.rigH / Math.max(10, sim.castDist || sim.rigH))); return 22 + k * (this.W - 50); }
+  baitShape(c: CanvasRenderingContext2D, cat: string, col: string, x: number, y: number, jig: number) {
+    c.save(); c.translate(x, y); c.rotate(jig > .05 ? Math.sin(this.t * 30) * .25 : Math.sin(this.t * 2) * .06); c.lineJoin = 'round';
+    c.fillStyle = col; c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = .8;
+    if (cat === 'natural') { c.beginPath(); c.moveTo(-4, -3); c.quadraticCurveTo(-7, 4, 0, 9); c.quadraticCurveTo(6, 5, 3, -3); c.closePath(); c.fill(); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.moveTo(-3, 0); c.lineTo(3, 0); c.moveTo(-3, 3); c.lineTo(3, 3); c.stroke(); }
+    else if (cat === 'soft') { c.beginPath(); c.ellipse(0, 3, 3, 4, 0, 0, 7); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-2, 6); c.lineTo(0, 15 + Math.sin(this.t * 14) * 2); c.lineTo(2, 6); c.fill(); }
+    else if (cat === 'jig' || cat === 'plug') { c.beginPath(); c.ellipse(0, 4, 3.4, 8.5, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(-1, -1, 1.3, 11); }
+    else { c.beginPath(); c.ellipse(0, 3, 4.6, 6, 0, 0, 7); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.beginPath(); c.arc(-1.8, 1.4, 1.5, 0, 7); c.arc(1.8, 1.4, 1.5, 0, 7); c.fill(); c.strokeStyle = col; c.lineWidth = 1.6; c.beginPath(); for (let i = -2; i <= 2; i++) { c.moveTo(i * 1.5, 8); c.lineTo(i * 1.8 + Math.sin(this.t * 8 + i) * 1.4, 15); } c.stroke(); }
+    c.restore();
   }
   maxD(sim: FishingSim) { return Math.max(8, sim.bottom + 1.2); }
   y(d: number, sim: FishingSim) { return 14 + Math.max(0, d) / this.maxD(sim) * (this.H - 30); }
@@ -43,7 +55,7 @@ export class Underwater {
   }
   update(dt: number, sim: FishingSim, env: Env) {
     this.t += dt;
-    const hd = this.hookDepth(sim); const hx = this.W * .5;
+    const hd = this.hookDepth(sim); const hx = this.hxOf(sim);
     // 주변 물고기 유지
     this.spawnT -= dt;
     const amb = this.agents.filter(a => a.role === 'amb').length;
@@ -127,7 +139,9 @@ export class Underwater {
     c.fillStyle = 'rgba(220,240,255,.55)'; c.font = '9px sans-serif'; const md = this.maxD(sim);
     for (let k = 1; k <= 3; k++) { const d = Math.round(md * k / 4); c.fillRect(0, this.y(d, sim), 4, 1); c.fillText(`${d}m`, 5, this.y(d, sim) + 3); }
     // 물고기
-    const hd = this.hookDepth(sim); const hx = W * .5; this.hookLbl = null;
+    let hd = this.hookDepth(sim); const hx = this.hxOf(sim); this.hookLbl = null;
+    // 고패질·트위치: 로드를 툭 칠 때마다 바늘이 위로 튀었다가 가라앉음
+    const since = sim.t - sim.lastAction; let jig = 0; if (hd !== null && ['fishing', 'dropping'].includes(sim.phase) && since >= 0 && since < 1.1) { jig = Math.sin(Math.min(1, since / 1.1) * Math.PI) * (sim.isCastRig() ? 2.4 : 1.8) * Math.exp(-since * .6); hd = Math.max(0, hd - jig); }
     // 다가오면 바늘 쪽으로 확대
     const zt = hd !== null && (sim.approach || sim.phase === 'biting') ? 1.75 : hd !== null && sim.phase === 'fight' ? 1.3 : 1;
     this.zoom += (zt - this.zoom) * Math.min(1, dt * 3);
@@ -139,14 +153,16 @@ export class Underwater {
     if (hd !== null) {
       const hy = this.y(hd, sim); const fl = sim.isFloat();
       c.strokeStyle = sim.phase === 'fight' ? 'rgba(255,240,200,.95)' : 'rgba(255,255,255,.7)'; c.lineWidth = sim.phase === 'fight' ? 1.4 : 1;
-      c.beginPath(); c.moveTo(hx + (sim.phase === 'fight' ? Math.sin(this.t * 20) * 1.5 : 0), 12); c.lineTo(hx, hy); c.stroke();
+      const lu = this.lure(sim); c.beginPath(); c.moveTo(lu ? 6 : hx + (sim.phase === 'fight' ? Math.sin(this.t * 20) * 1.5 : 0), lu ? 4 : 12);
+      if (lu) c.quadraticCurveTo((6 + hx) / 2, Math.min(hy, 14) + 6 + Math.max(0, hy - 14) * .35, hx, hy); else c.lineTo(hx, hy); c.stroke();
+      if (lu) { c.fillStyle = '#e9c27a'; c.fillRect(0, 0, 8, 6); }
       if (fl) { c.fillStyle = '#ff4a2a'; c.beginPath(); c.ellipse(hx, 10 + (sim.phase === 'biting' && sim.bite?.open ? 5 : 0), 3, 5, 0, 0, Math.PI * 2); c.fill(); }
       // 미끼
       const wig = sim.phase === 'biting' ? Math.sin(this.t * (sim.bite?.open ? 30 : 12)) * 2 : 0;
       if (sim.phase !== 'fight' && sim.phase !== 'surface') {
         const glow = c.createRadialGradient(hx, hy + 4, 0, hx, hy + 4, 12); glow.addColorStop(0, 'rgba(255,190,120,.55)'); glow.addColorStop(1, 'rgba(255,190,120,0)');
         c.fillStyle = glow; c.fillRect(hx - 12, hy - 8, 24, 24);
-        c.fillStyle = sim.gear.bait.color || '#ff9a7a'; c.beginPath(); c.ellipse(hx + wig, hy + 4, 2.6, 4.2, .3, 0, Math.PI * 2); c.fill();
+        this.baitShape(c, sim.gear.bait.cat, sim.gear.bait.color || '#ff9a7a', hx + wig + (jig > .05 ? Math.sin(this.t * 40) * 1.2 : 0), hy + 5, jig);
       }
       // 바늘
       c.strokeStyle = '#e8eef5'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(hx + wig, hy - 2); c.lineTo(hx + wig, hy + 5); c.arc(hx + wig - 2.5, hy + 5, 2.5, 0, Math.PI); c.stroke();

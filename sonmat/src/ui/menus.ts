@@ -6,6 +6,7 @@ import { weatherFor, surfaceTemp, lunarAge, mulTtae, moonPhaseLabel, activeSpeci
 import { rigAccepts, resolveGear } from '../sim/fishing';
 import { sfx } from '../core/audio';
 import { josa } from '../core/josa';
+import { iconFor, methodIcon } from './icons';
 import { isInstalled, platform, canPrompt, promptInstall } from '../core/pwa';
 import { todayMission, dayKey, DAILY_REWARD } from '../core/daily';
 
@@ -26,6 +27,8 @@ export interface GameAPI {
   tripEnv(): Env | null; tripStats(): any;
   quickStart(locId: string): void;
 }
+export const nowHour = () => { const n = new Date(); return n.getHours() + n.getMinutes() / 60; };
+const clockLabel = () => { const n = new Date(); return `${n.getHours() < 12 ? '오전' : '오후'} ${n.getHours() % 12 || 12}:${String(n.getMinutes()).padStart(2, '0')}`; };
 const won = (n: number) => n.toLocaleString('ko-KR') + '원';
 const SLOT: { key: string; label: string; list: Item[] }[] = [
   { key: 'rod', label: '로드', list: RODS }, { key: 'reel', label: '릴', list: REELS }, { key: 'line', label: '원줄', list: LINES }, { key: 'leader', label: '목줄·리더', list: LEADERS },
@@ -69,7 +72,9 @@ export class Menus {
 
   // ── 타이틀 ──
   r_title() {
-    if (this.s.settings.mode === 'easy') return this.r_simpleTitle();
+    return this.r_simpleTitle();
+  }
+  r_proTitle() {
     const lv = level(this.s.xp); const dexN = Object.keys(this.s.dex).length;
     return `<div class="wrap title">
       <div><div class="logo">바다 손맛<small>한국 바다낚시 시뮬레이터 · 선상 · 방파제</small></div></div>
@@ -109,7 +114,6 @@ export class Menus {
             <button class="tile" data-go="settings">⚙ 설정<small>그래픽·소리</small></button>
           </div>
           <div class="pbar"><span>보유 <b>${won(s.money)}</b></span><span>잡은 고기 <b>${s.stats.fish}</b>마리</span></div>
-          <button class="linkbtn" data-act="mode_pro">🏆 선수 모드로 (채비·드랙 직접 조작)</button>
         </div>
       </div></div>`;
   }
@@ -195,7 +199,7 @@ export class Menus {
       </div>${cards}</div>`;
   }
   envFor(l: Location, d: Date, depart: string): Env {
-    return { date: d, hour: DEPART_HOUR[depart] + l.travel / 60 + 1, loc: l, weather: weatherFor(d, l), tideStrength: mulTtae(lunarAge(d)).strength, moonAge: lunarAge(d), lightBoost: 1 };
+    return { date: d, hour: nowHour(), loc: l, weather: weatherFor(d, l), tideStrength: mulTtae(lunarAge(d)).strength, moonAge: lunarAge(d), lightBoost: 1 };
   }
   locCard(l: Location, d: Date) {
     const w = weatherFor(d, l); const temp = surfaceTemp(d, l); const env = this.envFor(l, d, this.depart);
@@ -225,7 +229,6 @@ export class Menus {
     const env = inTrip ? this.g.tripEnv()! : this.envFor(l, d, this.depart);
     const act = activeSpecies(env).slice(0, 10);
     if (!this.target || !act.find(a => a.s.id === this.target)) this.target = act[0]?.s.id || '';
-    const easy = this.s.settings.mode === 'easy';
     const own = (id: string) => this.s.owned.includes(id); const pier = l.platform === 'pier';
     const mInfo = METHODS.map(m => {
       const rigs = RIGS.filter(r => own(r.id) && m.test(r));
@@ -237,32 +240,21 @@ export class Menus {
     if (!curM.fish.find(f => f.s.id === this.target)) this.target = curM.fish[0]?.s.id || this.target;
     if (!inTrip && this.autoKey !== this.selLoc + this.method + this.target) { this.autoKey = this.selLoc + this.method + this.target; this.autoGear(true); }
     const e = this.s.equip as any;
-    const slots = SLOT.map(sl => `<button class="slot ${this.slot === sl.key ? 'on' : ''}" data-slot="${sl.key}"><small>${sl.label}</small><b>${(ALL_ITEMS[e[sl.key]] || { name: '-' }).name}</b></button>`).join('')
-      + `<button class="slot ${this.slot === 'sinker' ? 'on' : ''}" data-slot="sinker"><small>봉돌</small><b>${e.sinker}호 (${Math.round(e.sinker * 3.75)}g)</b></button>`;
-    let list = '';
-    if (this.slot === 'sinker') list = this.s.sinkers.map(h => `<button class="item ${e.sinker === h ? 'on' : ''}" data-eq="sinker" data-id="${h}"><div><div class="nm">${h}호 봉돌</div><div class="ds">${Math.round(h * 3.75)}g · ${h < 15 ? '얕은 곳·약한 조류' : h < 40 ? '보통 수심' : h < 80 ? '깊은 수심·센 조류' : '심해·전동릴'}</div></div></button>`).join('');
-    else {
-      const sl = SLOT.find(x => x.key === this.slot)!;
-      let items = sl.list.filter(i => this.s.owned.includes(i.id));
-      if (this.slot === 'bait') items = items.filter(b => rigAccepts(RIGS.find(r => r.id === e.rig)!, b as any));
-      list = items.map(i => `<button class="item ${e[this.slot] === i.id ? 'on' : ''}" data-eq="${this.slot}" data-id="${i.id}">${(i as any).color && this.slot === 'bait' ? `<span class="sw" style="background:${(i as any).color}"></span>` : ''}<div><div class="nm">${i.name}</div><div class="ds">${this.itemSpec(this.slot, i)}${i.desc ? ' · ' + i.desc : ''}</div></div></button>`).join('')
-        || '<div class="muted">이 채비에 맞는 미끼가 없어요. 상점에서 구입하세요.</div>';
-    }
-    const warns = this.gearWarnings(env);
-    return `<div class="wrap">${this.head(inTrip ? '채비 변경' : '채비 준비', inTrip ? 'pause' : 'map')}
+    const kit = [['rod', '낚싯대'], ['reel', '릴'], ['rig', '채비'], ['bait', '미끼']].map(([k, nm]) => { const it: any = ALL_ITEMS[e[k]] || { name: '-' }; return `<div><span class="ico">${iconFor(k, it, 40)}</span><span><small>${nm}</small><b>${it.name}</b></span></div>`; }).join('');
+    const line2 = `<div><span class="ico">${iconFor('sinker', {}, 40)}</span><span><small>봉돌</small><b>${e.sinker}호 (${Math.round(e.sinker * 3.75)}g)</b></span></div>`;
+    const tgs = curM.fish.slice(0, 6).map(f => `<button class="tgt ${this.target === f.s.id ? 'on' : ''}" data-tg="${f.s.id}"><img src="${this.g.thumb(f.s, false)}" alt=""><b>${f.s.name}</b></button>`).join('') || '<span class="muted">이 방법으로 노릴 고기가 없어요.</span>';
+    return `<div class="wrap">${this.head(inTrip ? '낚시 방법 바꾸기' : '낚시 준비', inTrip ? 'pause' : 'title')}
       <div class="card"><div class="cat" style="color:var(--sea);font-weight:800;font-size:12px">${l.cat}</div><h3>${l.name}</h3>
-        <div class="muted">${inTrip ? '현재 조건 기준' : fmtDate(d) + ' · ' + DEPART_LABEL[this.depart]} · 권장 봉돌 약 ${recommendedSinker(l, (l.depth[0] + l.depth[1]) / 2, tideAt(env.date, env.hour, env.tideStrength).speed)}호</div>
+        <div class="muted">${inTrip ? '지금 조건 기준' : `🕒 지금 시각 ${clockLabel()} 출항 · 하늘도 지금 시간 그대로`}</div>
+        ${inTrip ? '' : '<button class="linkbtn" data-go="spots" style="margin:2px 0 0">📍 장소 바꾸기</button>'}
       </div>
-      <div class="muted" style="margin:12px 2px 6px;font-weight:800">어떤 낚시를 할까요?</div>
+      <div class="muted" style="margin:12px 2px 6px;font-weight:800">어떤 낚시를 할까요? <span style="font-weight:600">(이것만 고르면 돼요)</span></div>
       <div class="mgrid">${mInfo.map(m => `<button class="mcard ${this.method === m.key ? 'on' : ''}" data-meth="${m.key}" ${m.ready ? '' : 'disabled'}>
-        <span class="mi">${m.icon}</span><b>${m.label}</b><small>${m.ready ? (m.fish.length ? m.fish.slice(0, 3).map(f => f.s.name).join('·') : '지금은 입질 적음') : '상점에서 채비 구입'}</small></button>`).join('')}</div>
+        <span class="mi">${methodIcon(m.key)}</span><b>${m.label}</b><small>${m.ready ? (m.fish.length ? m.fish.slice(0, 3).map(f => f.s.name).join('·') : '지금은 입질 적음') : '상점에서 채비 구입'}</small></button>`).join('')}</div>
       <div class="muted" style="margin:12px 2px 6px;font-weight:800">노릴 고기 <span style="font-weight:600">(자동으로 골라져 있어요)</span></div>
-      <div class="seg">${curM.fish.slice(0, 6).map(f => `<button class="${this.target === f.s.id ? 'on' : ''}" data-tg="${f.s.id}">${f.s.name}</button>`).join('') || '<span class="muted">이 방법으로 노릴 고기가 없어요.</span>'}</div>
-      <div class="card" style="margin-top:12px"><div class="muted" style="font-weight:800;margin-bottom:6px">✅ 장비 자동 준비 완료</div>
-        <div class="kit">${[['낚싯대', e.rod], ['릴', e.reel], ['채비', e.rig], ['미끼', e.bait]].map(([k, id]) => `<div><small>${k}</small><b>${(ALL_ITEMS[id] || { name: '-' }).name}</b></div>`).join('')}</div>
-        ${easy ? '' : `<button class="btn t" style="margin-top:10px;width:100%" data-act="detail">${this.detail ? '세부 장비 접기 ▴' : '세부 장비 직접 바꾸기 ▾'}</button>`}
-      </div>
-      ${!easy && this.detail ? `${warns}<div class="slots">${slots}</div><div class="card">${list}</div>` : ''}
+      <div class="tgts">${tgs}</div>
+      <div class="card" style="margin-top:12px"><div class="muted" style="font-weight:800;margin-bottom:6px">✅ 장비·드랙·봉돌은 자동으로 맞췄어요</div>
+        <div class="kit">${kit}${line2}</div></div>
       <div style="position:sticky;bottom:0;padding:10px 0 4px;background:linear-gradient(transparent,rgba(4,12,20,.95) 30%)"><button class="big" style="width:100%" data-act="${inTrip ? 'applyGear' : 'depart'}">${inTrip ? '적용하고 계속 낚시' : '출항하기'}</button></div>
     </div>`;
   }
@@ -346,10 +338,10 @@ export class Menus {
   r_shop() {
     const tab = this.shopTab;
     let list = '';
-    if (tab === 'sinker') list = SINKERS.map(h => { const own = this.s.sinkers.includes(h); return `<div class="item"><div><div class="nm">${h}호 봉돌 세트</div><div class="ds">${Math.round(h * 3.75)}g</div></div><span class="pr">${own ? '보유' : won(SINKER_PRICE[h])}</span>${own ? '' : `<button class="btn" data-buys="${h}" ${this.s.money < SINKER_PRICE[h] ? 'disabled' : ''}>구입</button>`}</div>`; }).join('');
+    if (tab === 'sinker') list = SINKERS.map(h => { const own = this.s.sinkers.includes(h); return `<div class="item"><span class="ico">${iconFor('sinker', {}, 46)}</span><div><div class="nm">${h}호 봉돌 세트</div><div class="ds">${Math.round(h * 3.75)}g</div></div><span class="pr">${own ? '보유' : won(SINKER_PRICE[h])}</span>${own ? '' : `<button class="btn" data-buys="${h}" ${this.s.money < SINKER_PRICE[h] ? 'disabled' : ''}>구입</button>`}</div>`; }).join('');
     else {
       const sl = SLOT.find(x => x.key === tab)!;
-      list = sl.list.filter(i => i.id !== 'none').map(i => { const own = this.s.owned.includes(i.id); return `<div class="item">${(i as any).color && tab === 'bait' ? `<span class="sw" style="background:${(i as any).color}"></span>` : ''}<div><div class="nm">${i.name}</div><div class="ds">${this.itemSpec(tab, i)}${i.desc ? ' · ' + i.desc : ''}</div></div><span class="pr">${own ? '보유' : won(i.price)}</span>${own ? '' : `<button class="btn" data-buy="${i.id}" ${this.s.money < i.price ? 'disabled' : ''}>구입</button>`}</div>`; }).join('');
+      list = sl.list.filter(i => i.id !== 'none').map(i => { const own = this.s.owned.includes(i.id); return `<div class="item"><span class="ico">${iconFor(tab, i, 46)}</span><div><div class="nm">${i.name}</div><div class="ds">${this.itemSpec(tab, i)}${i.desc ? ' · ' + i.desc : ''}</div></div><span class="pr">${own ? '보유' : won(i.price)}</span>${own ? '' : `<button class="btn" data-buy="${i.id}" ${this.s.money < i.price ? 'disabled' : ''}>구입</button>`}</div>`; }).join('');
     }
     return `<div class="wrap">${this.head('장비 상점', this.g.inTrip ? 'pause' : this.back === 'gear' ? 'gear' : 'title')}
       <div class="tabs">${SHOP_TABS.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-shop="${k}">${l}</button>`).join('')}</div>
@@ -454,12 +446,15 @@ export class Menus {
       <p class="muted">놓친 고기 ${st.lost}마리 · 방생 ${st.released}마리 · 경험치 +${st.xp}</p></div>
       <div class="tmenu" style="max-width:none"><button class="big" data-go="map">다시 출항</button><button class="big alt" data-go="title">메인으로</button></div></div>`;
   }
+  prepQuickShow(locId: string) {
+    const s = this.s; if (!s.unlocked.includes(locId)) s.unlocked.push(locId); this.dateOff = 0; if (this.selLoc !== locId) { this.method = ''; this.target = ''; this.autoKey = ''; } this.selLoc = locId; (s as any).lastSpot = locId; this.depart = 'now'; persist(s); this.show('gear');
+  }
   prepQuick(locId: string): string {
     const s = this.s; const l = LOC[locId];
     if (!s.unlocked.includes(locId)) s.unlocked.push(locId);
     const h = new Date().getHours(); const pref = h >= 17 || h < 4 ? 'night' : h < 7 ? 'dawn' : h < 12 ? 'morning' : 'afternoon';
     this.depart = l.departures.includes(pref as any) ? pref : l.departures[0];
-    this.dateOff = 0; this.selLoc = locId; this.method = ''; this.target = ''; this.autoKey = '';
+    this.dateOff = 0; if (this.selLoc !== locId) { this.method = ''; this.target = ''; this.autoKey = ''; } this.selLoc = locId;
     const mode = s.settings.mode; s.settings.mode = 'easy';
     this.el.style.visibility = 'hidden'; this.show('gear'); this.hide(); this.el.style.visibility = '';
     s.settings.mode = mode; (s as any).lastSpot = locId; persist(s);
@@ -486,7 +481,7 @@ export class Menus {
       if (d.go === 'dex') this.dexSel = '';
       return this.show(d.go);
     }
-    if (d.spot) { this.hide(); this.g.quickStart(d.spot); return; }
+    if (d.spot) { this.prepQuickShow(d.spot); return; }
     if (d.dep) { this.depart = d.dep; return this.show('map'); }
     if (d.loc) { this.selLoc = d.loc; this.target = ''; return this.show('gear'); }
     if (d.unlock) { const l = LOC[d.unlock]; if (s.money >= l.unlock) { s.money -= l.unlock; s.unlocked.push(l.id); persist(s, true); sfx.coin(); } return this.show('map'); }
@@ -508,19 +503,19 @@ export class Menus {
       (s.settings as any)[d.set] = v; persist(s, true); this.g.applySettings(); return this.show('settings');
     }
     switch (d.act) {
-      case 'quick': { const id = (s as any).lastSpot || 'pier_tip'; this.hide(); this.g.quickStart(id); return; }
+      case 'quick': { const id = (s as any).lastSpot || 'pier_tip'; this.prepQuickShow(id); return; }
       case 'again': { const id = (s as any).lastSpot || 'pier_tip'; this.hide(); this.g.quickStart(id); return; }
       case 'rodup': { const lv = s.counters.rodLv || 1; const c = rodCost(lv); if (lv < 10 && s.money >= c) { s.money -= c; s.counters.rodLv = lv + 1; persist(s, true); sfx.coin(); } return this.show('title'); }
       case 'detail': this.detail = !this.detail; return this.show('gear');
-      case 'mode_easy': s.settings.mode = 'easy'; persist(s); return this.show(this.cur || 'title');
-      case 'mode_pro': s.settings.mode = 'pro'; persist(s); return this.show(this.cur || 'title');
+      case 'mode_easy': return;
+      case 'mode_pro': return;
       case 'dprev': this.dateOff--; return this.show('map');
       case 'dnext': this.dateOff++; return this.show('map');
       case 'dm-30': this.dateOff -= 30; return this.show('map');
       case 'dm30': this.dateOff += 30; return this.show('map');
       case 'dm0': this.dateOff = 0; return this.show('map');
       case 'auto': this.autoGear(); return this.show('gear');
-      case 'depart': { const l = LOC[this.selLoc]; this.hide(); this.g.startTrip(l.id, this.date(), this.depart); return; }
+      case 'depart': { const l = LOC[this.selLoc]; this.hide(); this.g.startTrip(l.id, this.date(), 'now'); return; }
       case 'applyGear': this.hide(); this.g.gearChanged(); this.g.resume(); return;
       case 'resume': this.hide(); this.g.resume(); return;
       case 'gearTrip': this.selLoc = this.g.tripEnv()!.loc.id; return this.show('gear');

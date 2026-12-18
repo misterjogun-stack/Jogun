@@ -48,9 +48,15 @@ export class Hud {
     s.drag = Math.max(.5, Math.min(s.gear.reel.drag, Math.round((s.drag + d) * 2) / 2));
     this.toast(`드랙 ${s.drag.toFixed(1)}kg`, 'info', 1200);
   }
+  rodStartX = 0;
+  // 위·아래·좌우 어느 쪽으로 툭 쳐도: 입질이면 챔질, 아니면 고패질
+  rodGesture(s: FishingSim) {
+    if (s.phase === 'biting' || (s.phase === 'fishing' && s.approach)) this.ctl.hookset();
+    else if (s.phase === 'fishing') { s.rodTarget = Math.min(1, s.rodTarget + .4); s.action(); this.toast('고패질', 'info', 700); }
+  }
   bindPads() {
     const rod = $('rodPad');
-    rod.addEventListener('pointerdown', e => { e.preventDefault(); rod.setPointerCapture(e.pointerId); const s = this.ctl.sim(); this.rodHeld = true; this.rodStartY = e.clientY; this.rodStart = s ? s.rodTarget : .35; this.rodLastY = e.clientY; this.rodLastT = performance.now(); this.rodT0 = this.rodLastT; this.rodVel = 0; });
+    rod.addEventListener('pointerdown', e => { e.preventDefault(); rod.setPointerCapture(e.pointerId); const s = this.ctl.sim(); this.rodHeld = true; this.rodStartY = e.clientY; this.rodStartX = e.clientX; this.rodStart = s ? s.rodTarget : .35; this.rodLastY = e.clientY; this.rodLastT = performance.now(); this.rodT0 = this.rodLastT; this.rodVel = 0; });
     rod.addEventListener('pointermove', e => {
       if (!this.rodHeld) return; const s = this.ctl.sim(); if (!s) return;
       const now = performance.now(); const dtm = Math.max(1, now - this.rodLastT);
@@ -58,6 +64,9 @@ export class Hud {
       const nt = Math.max(0, Math.min(1, this.rodStart + (this.rodStartY - e.clientY) / 110));
       if (nt - s.rodTarget > .12 && ['fishing', 'dropping'].includes(s.phase)) s.action();
       s.rodTarget = nt;
+      // 좌우·아래로 툭 치기 = 입질 중이면 챔질, 아니면 고패질(미끼 흔들기)
+      const side = now - this.rodT0 < 260 && (Math.abs(e.clientX - this.rodStartX) > 55 || this.rodStartY - e.clientY < -55);
+      if (side && ['biting', 'fishing'].includes(s.phase)) { this.rodGesture(s); this.rodHeld = false; setTimeout(() => { if (!['fight', 'surface'].includes(s.phase)) s.rodTarget = .35; }, 250); return; }
       const flick = (now - this.rodT0 < 240 && this.rodStartY - e.clientY > 55) || Math.max(this.rodVel, v) > 650;
       if (flick && ['biting', 'fishing'].includes(s.phase)) { this.ctl.hookset(); this.rodVel = 0; this.rodHeld = false; setTimeout(() => { if (!['fight', 'surface'].includes(s.phase)) s.rodTarget = .35; }, 250); }
     });
@@ -87,6 +96,7 @@ export class Hud {
         if (dt < 320 && mv < 18 && ['biting', 'fishing'].includes(s0.phase) && (s0.phase === 'biting' || s0.approach)) { this.ctl.hookset(); return; }
         if (s0.phase === 'ready' && dy > 60 && dt < 600) { this.simpleCast(s0, dy, dt); return; }
       }
+      if (this.simple && s0 && dt < 260 && Math.abs(e.clientX - sx) > 90 && Math.abs(e.clientX - sx) / dt > .5 && ['biting', 'fishing'].includes(s0.phase)) { this.rodGesture(s0); return; }
       if (dt < 260 && dy > 70 && dy / dt > .5) { const s = this.ctl.sim(); if (s && ['biting', 'fishing'].includes(s.phase)) { this.ctl.hookset(); this.ctl.look(-(e.clientX - sx), dy); } }
     };
     gl.addEventListener('pointerup', gup); gl.addEventListener('pointercancel', gup);
@@ -346,6 +356,7 @@ export class Hud {
   // 어군탐지기
   drawSonar(dt: number, sim: FishingSim, env: Env) {
     if (this.uwOn) { this.uw.draw(dt, sim, env); return; }
+    return; // 어군탐지기는 없앰
     this.sonarT -= dt; if (this.sonarT > 0) return; this.sonarT = .09;
     const c = this.sctx, W = 150, H = 190; const scroll = 2;
     c.drawImage(this.sonar, scroll, 0, W - scroll, H, 0, 0, W - scroll, H);

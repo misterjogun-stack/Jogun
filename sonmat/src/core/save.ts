@@ -42,7 +42,7 @@ export function load(): SaveData {
   // 누락된 키 채우기(업데이트 때 기존 기록 보존)
   const out: any = { ...base, ...d };
   out.equip = { ...base.equip, ...(d.equip || {}) };
-  out.settings = { ...base.settings, ...(d.settings || {}) };
+  out.settings = { ...base.settings, ...(d.settings || {}), mode: 'easy', assist: true };
   out.stats = { ...base.stats, ...(d.stats || {}) };
   out.owned = Array.from(new Set([...(base.owned), ...(d.owned || [])]));
   out.sinkers = Array.from(new Set([...(base.sinkers), ...(d.sinkers || [])])).sort((a: number, b: number) => a - b);

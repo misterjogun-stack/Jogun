@@ -145,7 +145,7 @@ class Game implements GameAPI {
   tripStats() { return this.trip?.stats || { count: 0, kg: 0, reward: 0 }; }
   quickStart(locId: string) {
     const dep = this.menus.prepQuick(locId); const d = new Date(); d.setHours(12, 0, 0, 0);
-    this.startTrip(locId, d, dep);
+    this.startTrip(locId, d, 'now'); void dep;
   }
   resetAll() { this.save = reset(); persist(this.save, true); this.menus.g = this; this.applySettings(); }
 
@@ -153,7 +153,7 @@ class Game implements GameAPI {
   startTrip(locId: string, date: Date, depart: string) {
     sfx.init();
     const loc = LOC[locId]; const w = weatherFor(date, loc); const age = lunarAge(date);
-    const h0 = DEPART_HOUR[depart];
+    const nowD = new Date(); const h0 = depart === 'now' || !DEPART_HOUR[depart] ? nowD.getHours() + nowD.getMinutes() / 60 : DEPART_HOUR[depart];
     const env: Env = { date, hour: h0, loc, weather: w, tideStrength: mulTtae(age).strength, moonAge: age, lightBoost: 1 };
     this.trip = {
       loc, date, depart, hour: h0, endHour: h0 + loc.travel / 60 + 6, travel: loc.travel / 60, travelLeft: loc.travel / 60, env,
