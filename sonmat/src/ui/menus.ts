@@ -420,7 +420,7 @@ export class Menus {
       <div class="card"><h3 style="font-size:15px">그래픽 품질</h3>${seg('quality', [['auto', '자동'], ['low', '낮음'], ['mid', '보통'], ['high', '높음']])}<p class="muted">자동은 기기 성능에 맞춰 해상도를 조절해 프레임을 지켜요.</p></div>
       <div class="card"><h3 style="font-size:15px">화면 흔들림 (배 멀미 방지)</h3>${seg('shake', [[0.3, '약하게'], [0.65, '조금'], [1, '보통']])}</div>
       <div class="card"><h3 style="font-size:15px">소리</h3>${seg('volume', [[0, '끄기'], [0.4, '작게'], [0.8, '보통'], [1, '크게']])}</div>
-      <div class="card"><h3 style="font-size:15px">진동</h3>${seg('vibrate', [[true, '켜기'], [false, '끄기']])}<p class="muted">입질·챔질·줄 터짐을 진동으로 알려요 (안드로이드).</p></div>
+      <div class="card"><h3 style="font-size:15px">진동</h3>${seg('vibrate', [[true, '켜기'], [false, '끄기']])}<p class="muted">입질·챔질·릴 감기·고기 잡힘을 진동으로 알려요 (안드로이드, 아이폰 Safari 17.4 이상).</p></div>
       <div class="card"><h3 style="font-size:15px">시간 흐름</h3>${seg('timeSpeed', [[15, '느리게'], [30, '보통'], [60, '빠르게']])}<p class="muted">보통: 실제 2분 = 게임 1시간</p></div>
       <div class="card"><h3 style="font-size:15px">입질 도우미</h3>${seg('assist', [[true, '켜기'], [false, '끄기 (실전)']])}<p class="muted">켜면 입질·챔질 타이밍을 글자로도 알려 줘요. 끄면 초릿대·소리·장력만으로 읽어야 해요.</p></div>
       <div class="card"><h3 style="font-size:15px">조작 위치</h3>${seg('lefty', [[false, '오른손 릴'], [true, '왼손 릴']])}</div>

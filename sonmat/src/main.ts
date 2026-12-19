@@ -34,6 +34,7 @@ class Game implements GameAPI {
   fishM: FishModel[] = []; land: LandAnim | null = null; kick = 0;
   splash: { pts: THREE.Points; pos: Float32Array; vel: Float32Array; life: Float32Array; n: number };
   peers: Peer[] = [];
+  dragVibT = 0;
   thumbs = new Map<string, string>(); frameT = 0; frames = 0; pr = 1; prMax = 1.5; timeAcc = 0;
   npc: { name?: string; st: number; t: number; fish: FishModel | null; seat: number; next: number; line?: THREE.Line; sp?: Species; len: number; dur: number; from?: THREE.Vector3; tag?: THREE.Sprite; tagName?: string }[] = [];
   lastT = performance.now(); setT = 0;
@@ -254,7 +255,7 @@ class Game implements GameAPI {
       case 'weight': vibrate(vib, 20); if (assist) hud.cue('묵직…', '', 900); break;
       case 'bitestart': break;
       case 'approach': if (this.trip?.simple) { sfx.tick(.35); vibrate(vib, 12); } break;
-      case 'hookanim': this.kick = .55; sfx.hookset(); break;
+      case 'hookanim': this.kick = .55; sfx.hookset(); vibrate(vib, 60); break;
       case 'hookset': if (e.kind === 'miss') { hud.cue('헛챔질', 'bad'); hud.toast(e.text!, 'warn', 2000); } break;
       case 'hooked': {
         sfx.thump(1.3); vibrate(vib, [60, 40, 90]); hud.cue('히트!', 'good', 1100);
@@ -306,7 +307,7 @@ class Game implements GameAPI {
         if (s.gear.sinker < rec * .55 && !s.isCastRig()) hud.toast(`지금 봉돌(${s.gear.sinker}호)은 가벼워요. 메뉴 → 채비 변경에서 바꿔 보세요.`, 'warn', 4200);
         break;
       }
-      case 'landed': this.startLanding(e.data.fish, e.data.method); break;
+      case 'landed': vibrate(vib, [40, 50, 90]); this.startLanding(e.data.fish, e.data.method); break;
     }
   }
   rigCost() {
@@ -789,6 +790,7 @@ class Game implements GameAPI {
     }
     // 드랙이 풀리면 초릿대가 부르르
     if (s.dragSlip > .05) W.tackle.vib = Math.max(W.tackle.vib, Math.min(.9, .25 + s.dragSlip * .35));
+    if (s.dragSlip > .05) { this.dragVibT -= dt; if (this.dragVibT <= 0) { this.dragVibT = .28; vibrate(this.save.settings.vibrate, 12 + Math.min(20, s.dragSlip * 20)); } }
     // 소리
     const night = W.night;
     sfx.setEnv(tr.env.weather.wind, tr.env.weather.wave, W.platform === 'pier' ? 0 : W.moving ? 1 : .12, night, tr.env.weather.rain);

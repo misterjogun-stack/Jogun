@@ -275,4 +275,22 @@ export class Sound {
 }
 export const sfx = new Sound();
 
-export function vibrate(on: boolean, p: number | number[]) { if (!on) return; try { (navigator as any).vibrate?.(p); } catch { } }
+// 진동: 안드로이드는 navigator.vibrate, 아이폰(Safari 17.4+)은 숨은 스위치 체크박스를 눌러 시스템 햅틱을 낸다.
+let hapLab: HTMLLabelElement | null = null; let hapT = 0;
+function iosTick() {
+  try {
+    if (!hapLab) {
+      const l = document.createElement('label'); l.setAttribute('aria-hidden', 'true'); l.style.cssText = 'position:fixed;left:-60px;top:0;width:40px;height:40px;opacity:0;pointer-events:none';
+      const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1; l.appendChild(i); document.body.appendChild(l); hapLab = l;
+    }
+    hapLab.click();
+  } catch { /* 무시 */ }
+}
+export function vibrate(on: boolean, p: number | number[]) {
+  if (!on) return;
+  const nv = (navigator as any).vibrate;
+  if (typeof nv === 'function') { try { nv.call(navigator, p); } catch { /* 무시 */ } return; }
+  const now = performance.now(); if (now - hapT < 40) return; hapT = now;
+  const tot = Array.isArray(p) ? p.reduce((a, b, k) => a + (k % 2 === 0 ? b : 0), 0) : p;   // 진동 시간 합 → 세기로 환산
+  iosTick(); if (tot >= 40) setTimeout(iosTick, 70); if (tot >= 110) setTimeout(iosTick, 140);
+}

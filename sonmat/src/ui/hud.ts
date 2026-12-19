@@ -2,7 +2,7 @@
 import { FishingSim } from '../sim/fishing';
 import { Env, fmtHour, periodOf, PERIOD_LABEL, tideAt, mulTtae, surfaceTemp, activeSpecies } from '../core/conditions';
 import { Species, galchiJi } from '../data/species';
-import { sfx } from '../core/audio';
+import { sfx, vibrate } from '../core/audio';
 import { Underwater } from './underwater';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -198,7 +198,7 @@ export class Hud {
     const turns = this.angVel / (Math.PI * 2) * (1 - load * .4);
     // 손잡이 회전에 맞춘 묵직한 '딱' 소리 + 진동 (반 바퀴마다)
     this.turnAcc += this.angVel * dt;
-    if (this.turnAcc > Math.PI) { this.turnAcc -= Math.PI; if (this.angVel > 2) { sfx.tick(.12 + load * .35); try { navigator.vibrate?.(load > .3 ? 14 : 6); } catch { } } }
+    if (this.turnAcc > Math.PI) { this.turnAcc -= Math.PI; if (this.angVel > 2) { sfx.tick(.12 + load * .35); vibrate(true, load > .3 ? 14 : 6); } }
     this.reelSpeed = turns > .3 ? Math.min(2.2, 1 + (turns - .3) * .8) : 1;
     if (this.simple && this.lastPct > 86) this.reelSpeed *= Math.max(0, (96 - this.lastPct) / 10); // 간단 모드: 한계 가까우면 릴이 헛돌아 줄을 지켜 준다
     this.angVel *= Math.pow(.15, dt);
