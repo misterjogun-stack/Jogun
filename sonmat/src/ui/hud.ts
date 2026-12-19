@@ -95,6 +95,7 @@ export class Hud {
       if (this.simple && s0) {
         const mv = Math.hypot(e.clientX - sx, e.clientY - sy);
         if (dt < 320 && mv < 18 && ['biting', 'fishing'].includes(s0.phase) && (s0.phase === 'biting' || s0.approach)) { this.ctl.hookset(); return; }
+        if (dt < 320 && mv < 18 && s0.phase === 'dropping') { sfx.click(); s0.actDrop(); return; } // 화면 탭 = 멈춤
         if (s0.phase === 'ready' && dy > 60 && dt < 600) { this.simpleCast(s0, dy, dt); return; }
       }
       if (this.simple && s0 && dt < 260 && Math.abs(e.clientX - sx) > 90 && Math.abs(e.clientX - sx) / dt > .5 && ['biting', 'fishing'].includes(s0.phase)) { this.rodGesture(s0); return; }
@@ -136,6 +137,8 @@ export class Hud {
       if (!this.simple) return; this.reelHeld = false; const s = this.ctl.sim(); if (!s || !this.swOn) return; this.swOn = false;
       if (s.phase === 'ready') this.simpleCast(s, Math.max(0, this.swY - e.clientY), performance.now() - this.swT);
       else if (s.phase === 'snag') { s.rodTarget = 1; s.liftVel = 4; s.action(); setTimeout(() => { s.rodTarget = .35; }, 220); }
+      else if (s.phase === 'dropping') { sfx.click(); s.actDrop(); } // 내려가는 중 탭 = 멈춤
+      else if (s.phase === 'fishing' && !s.isCastRig() && !s.approach && !s.onBottom) { sfx.click(); s.actDrop(); } // 멈춘 뒤 탭 = 더 내리기
     };
     this.bMain.addEventListener('pointerup', sup); this.bMain.addEventListener('pointercancel', sup);
     this.bMain.addEventListener('pointerdown', e => {
@@ -298,8 +301,8 @@ export class Hud {
     switch (sim.phase) {
       case 'ready': label = this.swimming ? '🏊 헤엄치는 중 · 🪜로 올라가기' : sim.reupT > 0 ? '채비 준비 중…' : cast ? '⬆ 위로 쓸어서 던지기' : '⬇ 탭해서 채비 내리기'; dis = sim.reupT > 0 || this.swimming; break;
       case 'charging': case 'flying': label = '휘익~'; cls += ' wait'; break;
-      case 'dropping': label = `가라앉는 중… ${sim.rigDepth.toFixed(0)}m`; cls += ' wait'; break;
-      case 'fishing': label = sim.approach ? '👀 물고기가 다가와요…' : '🎣 입질 기다리는 중'; cls += ' wait'; break;
+      case 'dropping': label = `✋ 탭하면 멈춤 · ${sim.rigDepth.toFixed(0)}m`; cls += ' hot'; break;
+      case 'fishing': label = sim.approach ? '👀 물고기가 다가와요…' : !cast && !sim.onBottom ? `🎣 대기 중 ${sim.rigDepth.toFixed(0)}m · 탭하면 더 내려요` : '🎣 입질 기다리는 중'; cls += ' wait'; break;
       case 'biting': label = '지금! 탭!'; cls += ' hot'; break;
       case 'fight': label = this.reelHeld ? (this.reelSpeed > 1.2 ? '🔄🔄 빠르게 감는 중!' : '🔄 감는 중… (빨개지면 멈추기)') : '릴 돌리기 · 또는 꾹 누르기'; cls += ' hold'; break;
       case 'surface': label = '건져 올린다!'; cls += ' hot'; break;

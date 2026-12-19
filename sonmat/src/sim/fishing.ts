@@ -462,7 +462,7 @@ export class FishingSim {
       this.tension = this.reel > 0 ? .08 + reelV * .22 : .03;
       if (this.rigH < 2.5) { this.msg('채비를 다 감았습니다.'); this.resetRig(); this.castDist = 0; return; }
     } else {
-      const fall = Math.min(3.6, .9 + g.sinker * .028) * (1 - this.lineAngle * .4);
+      const fall = Math.min(6.5, 2.4 + g.sinker * .055) * (1 - this.lineAngle * .4);
       if (this.phase === 'dropping' && this.spoolFree) {
         this.lineOut += fall * dt;
         if (this.lineOut > g.reel.cap) { this.lineOut = g.reel.cap; this.spoolFree = false; this.phase = 'fishing'; this.msg('릴의 원줄을 모두 풀었습니다! 더 깊은 곳은 원줄이 긴 릴이 필요해요.', 'warn'); }
@@ -529,6 +529,11 @@ export class FishingSim {
     if (this.easy) reelV *= 2.3; // 간단 모드: 한 판 3분에 맞게 빠른 파이팅
     this.fightT += dt; const g = this.gear;
     const lineStr = Math.min(g.line.str, g.leader.str) * .92;
+    // 자동 드랙: 고기가 지칠수록 드랙을 조여 끌어올린다 (줄 한계의 60%까지)
+    { const st = this.fish[0]?.stamina ?? 1; const goal = Math.min(g.reel.drag, lineStr * (.34 + .26 * (1 - st)));
+      this.drag += (goal - this.drag) * Math.min(1, dt * 2);
+      // 지친 고기는 더 빨리 감긴다
+      reelV *= 1 + (1 - st) * .7; if (!this.easy) reelV *= 1.25; }
     const N = 4; const h = dt / N;
     const rodSoft = .6 + this.rodLift * 1.1 + g.rod.soft * .5;
     const kRod = (g.rod.power * 2.2) / rodSoft;
@@ -550,7 +555,7 @@ export class FishingSim {
       // 드랙
       if (T > this.drag) { const ex = stretch - this.drag / kEff; this.lineOut += ex; slip += ex; T = this.drag; }
       // 릴
-      const tiredEz = this.easy && (this.fish[0]?.stamina ?? 1) < .25;
+      const tiredEz = (this.fish[0]?.stamina ?? 1) < (this.easy ? .25 : .2);
       if (this.reel > 0 && (T < this.drag * .97 || tiredEz)) this.lineOut = Math.max(.8, this.lineOut - reelV * (tiredEz ? 4 : 1) * h);
       // 물고기 운동
       const v = lead.vel;
@@ -613,7 +618,7 @@ export class FishingSim {
       this.fish.push(nf); this.multiLeft--; this.emit('multi', `한 마리 더! (${this.fish.length}마리)`, 'good');
     }
     // 간단 모드: 지친 고기는 감는 만큼 곧장 끌려온다
-    if (this.easy && this.phase === 'fight' && this.reel > 0 && lead.stamina < .25) {
+    if (this.phase === 'fight' && this.reel > 0 && lead.stamina < (this.easy ? .25 : .2)) {
       const v = new THREE.Vector3(this.tipPos.x - lead.pos.x, 0, this.tipPos.z - lead.pos.z); const d = v.length();
       if (d > 1) { v.multiplyScalar(Math.min(d - 1, 3.2 * dt) / d); for (const f of this.fish) f.pos.add(v); }
       for (const f of this.fish) f.pos.y += (-.6 - f.pos.y) * Math.min(1, dt * .8);
