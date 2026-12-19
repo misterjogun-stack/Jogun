@@ -49,7 +49,7 @@ class Game implements GameAPI {
     this.world = new World(document.getElementById('gl') as HTMLCanvasElement, q);
     this.applyPR();
     this.menus = new Menus(this); this.hud = new Hud({
-      sim: () => (this.paused || this.land ? null : this.sim), assist: () => this.save.settings.assist || this.save.settings.mode === 'easy', easy: () => this.save.settings.mode === 'easy', view: () => this.cycleView(), lamp: () => this.toggleLamp(), chum: () => this.throwChum(), chumNext: () => { const o: ChumType[] = ['krill', 'bread', 'sardine', 'worm']; this.chumType = o[(o.indexOf(this.chumType) + 1) % 4]; this.refreshTools(); }, lefty: () => this.save.settings.lefty,
+      sim: () => (this.paused || this.land ? null : this.sim), assist: () => this.save.settings.assist || this.save.settings.mode === 'easy', easy: () => this.save.settings.mode === 'easy', view: () => this.cycleView(), lamp: () => this.toggleLamp(), chum: () => this.throwChum(), canSail: () => !!this.trip && !!this.sim && this.world.platform !== 'pier' && this.sim.phase === 'ready' && !this.land && !this.paused && !this.trip.ending, sail: () => { this.drv.auto = !this.drv.auto; if (this.drv.auto) sfx.navStart(); this.hud.toast(this.drv.auto ? '🚤 새 포인트로 출발! 도착하면 자동으로 멈춰요' : '배를 세웁니다', 'info', 2200); }, chumNext: () => { const o: ChumType[] = ['krill', 'bread', 'sardine', 'worm']; this.chumType = o[(o.indexOf(this.chumType) + 1) % 4]; this.refreshTools(); }, lefty: () => this.save.settings.lefty,
       look: (dx, dy) => { if (!this.land) this.world.look(dx, dy); }, hookset: () => this.hookset(), menu: () => this.openPause(),
       landing: m => this.sim?.land(m), netKind: () => this.sim?.gear.net.kind || 'net', isCounter: () => !!this.sim?.gear.reel.counter,
       coolerInfo: () => [this.trip?.stats.kg || 0, (COOLERS.find(c => c.id === this.save.equip.cooler) || COOLERS[0]).cap],
@@ -342,7 +342,7 @@ class Game implements GameAPI {
   landLight: THREE.PointLight | null = null;
   // ── 자유 이동: 걷기 · 점프 · 물에 빠지기 · 헤엄 · 잠수 · 올라가기 / 배 운전 ──
   pl = { mode: 'stand' as 'stand' | 'air' | 'swim', vy: 0, spawn: new THREE.Vector3(), dive: 0, stepT: 0, bob: 0 };
-  drv = { v: 0, dist: 0, idle: 0, head: 0 }; school: FishModel[] = [];
+  drv = { v: 0, dist: 0, idle: 0, head: 0, auto: false }; school: FishModel[] = [];
   ground(x: number, z: number): number | null {
     const sc = this.trip?.loc.scene;
     if (sc === 'pier' || sc === 'pierin') return x > -1.9 && x < 6.0 && z > -60 && z < 360 ? 3.0 : null;
@@ -368,12 +368,14 @@ class Game implements GameAPI {
       m.group.position.set(cx + Math.cos(u.a) * u.r, u.d + Math.sin(W.t * .7 + u.r) * .2, cz + Math.sin(u.a) * u.r);
       const dir = new THREE.Vector3(-Math.sin(u.a) * Math.sign(u.w), 0, Math.cos(u.a) * Math.sign(u.w)); m.group.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir); m.U.uUnder.value = .35; m.update(dt, W.t); }
     if (!pier) { // ── 배 운전 ──
-      const thr = free ? Math.max(0, H.joy.y) : 0, steer = free ? H.joy.x : 0;
+      if (this.drv.auto && (s.phase !== 'ready' || this.land || this.paused)) this.drv.auto = false;
+      if (this.drv.auto && free && Math.hypot(H.joy.x, H.joy.y) > .3) this.drv.auto = false; // 조이스틱을 잡으면 수동으로
+      const thr = this.drv.auto ? (this.drv.dist < 19 ? 1 : 0) : free ? Math.max(0, H.joy.y) : 0, steer = this.drv.auto ? Math.sin(W.t * .35) * .25 : free ? H.joy.x : 0;
       this.drv.v += (thr - this.drv.v) * Math.min(1, dt * (thr > this.drv.v ? .8 : 1.4));
       W.turn = steer * .45 * Math.min(1, this.drv.v * 3 + .15) * (free ? 1 : 0);
       this.drv.dist += this.drv.v * 9 * dt;
       if (thr < .05) this.drv.idle += dt; else this.drv.idle = 0;
-      if (this.drv.dist > 20 && this.drv.idle > 1.2 && this.drv.v < .08) { this.drv.dist = 0; s.newSpot(); sfx.voice(Math.random() < .5 ? 'v_drop' : 'v_drop2', .9); this.hud.toast(`🚤 새 포인트 도착! 수심 ${s.spotDepth.toFixed(0)}m · 레벨 좋아요`, 'good', 2600); }
+      if (this.drv.dist > 20 && this.drv.idle > 1.2 && this.drv.v < .08) { this.drv.dist = 0; this.drv.auto = false; s.newSpot(); sfx.arrive(); sfx.voice(Math.random() < .5 ? 'v_drop' : 'v_drop2', .9); this.hud.toast(`🚤 새 포인트 도착! 수심 ${s.spotDepth.toFixed(0)}m · 레벨 좋아요`, 'good', 2600); }
       { // 항해 내비: 방위 · 속도(노트) · 새 포인트까지 남은 거리
         this.drv.head = (this.drv.head + W.turn * dt * 6 * 57.3 + 360) % 360;
         const nav = document.getElementById('nav'); const on = this.drv.v > .03 || (this.drv.dist > .5 && this.drv.dist < 20);

@@ -14,17 +14,27 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 // 컬러 그레이딩 — 채도·대비·스플릿 톤·비네팅 (톤매핑 전, 선형 HDR)
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uSat: { value: 1.12 }, uCon: { value: 1.06 }, uVig: { value: .32 }, uLift: { value: new THREE.Vector3(.97, 1.0, 1.04) }, uGain: { value: new THREE.Vector3(1.04, 1.0, .96) } },
+  uniforms: { tDiffuse: { value: null }, uSat: { value: 1.12 }, uCon: { value: 1.06 }, uVig: { value: .32 }, uLift: { value: new THREE.Vector3(.97, 1.0, 1.04) }, uGain: { value: new THREE.Vector3(1.04, 1.0, .96) }, uRes: { value: new THREE.Vector2(1024, 1024) }, uSharp: { value: .35 }, uGrain: { value: .018 }, uTime: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat; uniform float uCon; uniform float uVig; uniform vec3 uLift; uniform vec3 uGain; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat; uniform float uCon; uniform float uVig; uniform vec3 uLift; uniform vec3 uGain; uniform vec2 uRes; uniform float uSharp; uniform float uGrain; uniform float uTime; varying vec2 vUv;
   void main(){
+    vec2 px = 1.0 / uRes; vec2 cd = (vUv - 0.5);
     vec3 c = max(texture2D(tDiffuse, vUv).rgb, 0.0);
+    // 가장자리로 갈수록 아주 약한 색번짐(렌즈 느낌)
+    float ca = dot(cd, cd) * 1.6; c.r = max(texture2D(tDiffuse, vUv + cd * ca * 0.004).r, 0.0); c.b = max(texture2D(tDiffuse, vUv - cd * ca * 0.004).b, 0.0);
+    // 선명도(언샤프 마스크)
+    vec3 bl = (texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, px.y)).rgb) * 0.25;
+    c += clamp(c - max(bl, 0.0), -0.25, 0.25) * uSharp;
+    c = max(c, 0.0);
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = max(mix(vec3(l), c, uSat), 0.0);
     c = 0.18 * pow(c / 0.18 + 1e-5, vec3(uCon));
     c *= mix(uLift, uGain, smoothstep(0.02, 0.9, l));
     vec2 d = (vUv - 0.5) * vec2(1.0, 1.15);
     c *= clamp(1.0 - uVig * dot(d, d) * 2.4, 0.0, 1.0);
+    // 필름 입자: 색 띠(밴딩)를 없애고 사진 같은 질감을 준다
+    float gn = fract(sin(dot(vUv * uRes + uTime, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    c *= 1.0 + gn * uGrain * (0.4 + 1.2 * (1.0 - clamp(l * 3.0, 0.0, 1.0)));
     if (!(c.r == c.r && c.g == c.g && c.b == c.b)) c = vec3(0.0);
     gl_FragColor = vec4(min(c, vec3(64.0)), 1.0);
   }`,
@@ -191,9 +201,9 @@ export class World {
     this.hemi.intensity = .12 + this.day * 1.15 + moonLight * this.night * .15;
     (this.scene.fog as THREE.FogExp2).color.copy(pal.hor); (this.scene.fog as THREE.FogExp2).density = .00028 + w.fog * .0019 + (w.kind === 'rain' ? .0004 : 0);
     if (this.underwater) { (this.scene.fog as THREE.FogExp2).color.set(this.night > .5 ? '#04182a' : '#145a78'); (this.scene.fog as THREE.FogExp2).density = .085; } // 물속: 10m 앞이 뿌옇게
-    this.renderer.toneMappingExposure = .92 + this.night * .5;
-    if (this.bloom) { this.bloom.strength = (.26 + this.night * .45) * this.landDim; this.bloom.threshold = this.landDim < 1 ? 1.0 : this.night > .5 ? .55 : 1.0; }
-    if (this.grade) { const g = this.grade.uniforms; g.uSat.value = 1.12 - gray * .12 + this.night * .05 + this.vivid * .14; g.uCon.value = 1.06 + this.vivid * .04; g.uVig.value = .3 + this.night * .15; }
+    this.renderer.toneMappingExposure = .9 + this.night * .3;
+    if (this.bloom) { this.bloom.strength = (.2 + this.night * .14) * this.landDim; this.bloom.threshold = this.landDim < 1 ? 1.0 : this.night > .5 ? .9 : 1.15; }
+    if (this.grade) { const g = this.grade.uniforms; g.uTime.value = (performance.now() % 1e5) * .001; g.uSat.value = 1.12 - gray * .12 + this.night * .05 + this.vivid * .14; g.uCon.value = 1.06 + this.vivid * .04; g.uVig.value = .3 + this.night * .15; }
     // 바다
     const O = this.oceanU;
     O.uDeep.value.copy(this.deepCol).multiplyScalar(.2 + .8 * this.day); O.uShallow.value.copy(this.waterCol);
@@ -204,7 +214,7 @@ export class World {
     // 젖은 갑판: 비 오면 더 매끈하고 어둡게(물막)
     const dm = this.boat.deckMat; dm.roughness = .9 - w.rain * .55; dm.color.setScalar(1 - w.rain * .22);
     // 해무 색·농도
-    const mistA = Math.max(0, w.fog - .15) * .55 + (w.kind === 'rain' ? .08 : 0);
+    const mistA = Math.max(0, w.fog - .15) * .3 + (w.kind === 'rain' ? .08 : 0);
     for (const m of this.mist) { const mm = m.material as THREE.SpriteMaterial; mm.color.copy(pal.hor).lerp(new THREE.Color(1, 1, 1), .25 * this.day); m.userData.a = mistA; }
   }
   setLamps(on: number, uw: boolean) {
@@ -221,6 +231,7 @@ export class World {
     const w = window.innerWidth, h = window.innerHeight;
     this.renderer.setSize(w, h, false);
     if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
+    if (this.grade) { const sz = this.renderer.getDrawingBufferSize(new THREE.Vector2()); (this.grade.uniforms.uRes.value as THREE.Vector2).copy(sz); }
     this.camera.aspect = w / h;
     this.camera.fov = w < h ? Math.min(86, 66 + (1 - w / h) * 34) : 58;
     this.camera.updateProjectionMatrix();

@@ -117,10 +117,10 @@ export function makeFarBoat(color = '#e8eef2', lamps = 0, lampColor = '#e8fff0')
   g.userData.lamps = [];
   if (lamps) {
     for (let i = 0; i < lamps; i++) {
-      const s = glowSprite(lampColor, 16, 0); s.position.set((i % 2 ? 1 : -1) * 1.2, 4.2, -4.5 + (i >> 1) * (9 / Math.max(1, lamps / 2)));
+      const s = glowSprite(lampColor, 9, 0); s.position.set((i % 2 ? 1 : -1) * 1.2, 4.2, -4.5 + (i >> 1) * (9 / Math.max(1, lamps / 2)));
       g.add(s); g.userData.lamps.push(s);
     }
-    const halo = glowSprite(lampColor, 150, 0); halo.position.set(0, 3, 0); g.add(halo); g.userData.lamps.push(halo);
+    const halo = glowSprite(lampColor, 70, 0); halo.position.set(0, 3, 0); g.add(halo); g.userData.lamps.push(halo);
     const refl = glowSprite(lampColor, 1, 0); refl.scale.set(18, 90, 1); refl.position.set(0, -30, 0); g.add(refl); g.userData.lamps.push(refl); refl.userData.refl = true;
   }
   bakeStatic(g, false, true);
@@ -372,7 +372,7 @@ export function makeScenery(kind: string, seed: number): Scenery {
     for (const b of boats) {
       b.position.y = wave(b.position.x, b.position.z) * .7 - .2;
       b.rotation.z = Math.sin(t * .8 + b.position.x) * .04; b.rotation.x = Math.sin(t * .6 + b.position.z) * .03;
-      for (const s of b.userData.lamps) (s as THREE.Sprite).material.opacity = night * (s.userData.refl ? .3 : s.scale.x > 30 ? .28 : .95);
+      for (const s of b.userData.lamps) (s as THREE.Sprite).material.opacity = night * (s.userData.refl ? .3 : s.scale.x > 30 ? .2 : .6);
     }
   }, group, lights, boats, beams } as Scenery;
   return sc;

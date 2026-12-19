@@ -211,6 +211,9 @@ export class Sound {
     const g = ctx.createGain(); g.gain.value = .9 * (this.man[nm]?.gain ?? 1);
     s.connect(hp).connect(pk).connect(ws).connect(lp).connect(g).connect(this.fx); s.start(t0);
   }
+  navStart() { [660, 880].forEach((f, i) => this.tone(f, .18, .16, 'sine', i * .1)); }
+  arrive() { [523, 659, 784].forEach((f, i) => this.tone(f, .28, .18, 'triangle', i * .12)); }
+  warn() { this.tone(980, .08, .12, 'square'); this.tone(980, .08, .12, 'square', .14); }
   mission() { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, .25, .18, 'triangle', i * .09)); }
 
   setReel(rate: number, load = 0) { this.reelRate = rate; this.reelLoad = load; }   // rate: 초당 클릭(손잡이 속도), load: 0~1 원줄 부하

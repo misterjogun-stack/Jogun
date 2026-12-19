@@ -7,7 +7,7 @@ import { Underwater } from './underwater';
 
 const $ = (id: string) => document.getElementById(id)!;
 export interface Ctl {
-  sim(): FishingSim | null; assist(): boolean; lefty(): boolean; easy(): boolean; view(): void; lamp(): void; chum(): void; chumNext(): void;
+  sim(): FishingSim | null; assist(): boolean; lefty(): boolean; easy(): boolean; view(): void; lamp(): void; chum(): void; chumNext(): void; canSail(): boolean; sail(): void;
   look(dx: number, dy: number): void; hookset(): void; menu(): void; landing(m: 'net' | 'lift' | 'gaff'): void;
   netKind(): string; isCounter(): boolean; coolerInfo(): [number, number];
 }
@@ -168,6 +168,7 @@ export class Hud {
       case 'cut': s.cutLine(); break;
       case 'fdeep': s.adjFloat(1); break;
       case 'fshal': s.adjFloat(-1); break;
+      case 'sail': this.ctl.sail(); break;
       case 'act': s.action(); s.rodTarget = .8; setTimeout(() => { if (!['fight', 'surface'].includes(s.phase)) s.rodTarget = .35; }, 260); break;
     }
   }
@@ -229,7 +230,7 @@ export class Hud {
       const lineStr = Math.min(sim.gear.line.str, sim.gear.leader.str);
       const danger = sim.phase === 'fight' && sim.tension / lineStr > .86 * (1 + ((sim as any).rodLv - 1) * .08) * 1.2;
       $('edge').classList.toggle('on', danger);
-      this.dangerT -= dt; if (danger && this.dangerT <= 0) { this.dangerT = .45; try { navigator.vibrate?.(40); } catch { } }
+      this.dangerT -= dt; if (danger && this.dangerT <= 0) { this.dangerT = .45; sfx.warn(); try { navigator.vibrate?.(40); } catch { } }
     } else $('edge').classList.remove('on');
     this.cueT -= dt; if (this.cueT <= 0 && this.cueEl.classList.contains('on')) this.cueEl.className = '';
     // 릴 비주얼
@@ -270,7 +271,7 @@ export class Hud {
     const b = this.bMain; let label = '', cls = 'big', dis = false; let subs: [string, string, boolean?][] = [];
     const cast = sim.isCastRig(), both = sim.gear.rig.tech === 'both', easy = this.ctl.easy(), fl = sim.isFloat();
     switch (sim.phase) {
-      case 'ready': label = cast ? (easy ? (fl ? '찌 던지기' : '던지기') : (fl ? '찌 던지기 (길게 눌렀다 떼기)' : '캐스팅 (길게 눌렀다 떼기)')) : '채비 내리기'; if (both) subs.push(['cast', '캐스팅 (길게)']); if (sim.reupT > 0) { dis = true; label = '채비 묶는 중…'; } break;
+      case 'ready': label = cast ? (easy ? (fl ? '찌 던지기' : '던지기') : (fl ? '찌 던지기 (길게 눌렀다 떼기)' : '캐스팅 (길게 눌렀다 떼기)')) : '채비 내리기'; if (both) subs.push(['cast', '캐스팅 (길게)']); if (!this.swimming && this.ctl.canSail()) subs.push(['sail', '🚤 포인트 이동']); if (sim.reupT > 0) { dis = true; label = '채비 묶는 중…'; } break;
       case 'charging': label = `힘 ${Math.round(sim.castPower * 100)}% — 손을 떼면 던져요`; cls += ' alt'; break;
       case 'flying': label = '날아가는 중…'; dis = true; break;
       case 'dropping': label = `멈춤 (클러치) · ${sim.rigDepth.toFixed(0)}m`; cls += ' alt'; subs.push(['reup', '회수']); break;
@@ -310,7 +311,7 @@ export class Hud {
     }
     if (b.textContent !== label) b.textContent = label;
     if (b.className !== cls) b.className = cls; b.disabled = dis;
-    const subs: [string, string][] = sim.phase === 'snag' ? [['cut', '줄 끊기']] : [];
+    const subs: [string, string][] = sim.phase === 'snag' ? [['cut', '줄 끊기']] : sim.phase === 'ready' && !this.swimming && this.ctl.canSail() ? [['sail', '🚤 포인트 이동']] : [];
     const key = subs.map(s => s.join()).join('|');
     if (key !== this.lastKey) { this.lastKey = key; this.sub.innerHTML = subs.map(([a, l]) => `<button data-a="${a}" class="hot">${l}</button>`).join(''); }
   }

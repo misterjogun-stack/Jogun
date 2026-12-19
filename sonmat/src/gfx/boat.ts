@@ -249,7 +249,7 @@ export function makeBoat(): Boat {
       const z = -1.8 + i * 1.2; const x = side * 1.35; const y = 3.55;
       const housing = new THREE.CylinderGeometry(.08, .12, .16, 8); housing.translate(x, y + .08, z); wireParts.push(housing);
       const b = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 8), bulbMat); b.position.set(x, y - .02, z); group.add(b); bulbs.push(b);
-      const s = glowSprite('#e8fff0', 2.2, 0); s.position.set(x, y - .05, z); group.add(s); lampSprites.push(s);
+      const s = glowSprite('#e8fff0', 1.25, 0); s.position.set(x, y - .05, z); group.add(s); lampSprites.push(s);
     }
     const wire = new THREE.CylinderGeometry(.012, .012, 8.4, 4); wire.rotateX(Math.PI / 2); wire.translate(side * 1.35, 3.75, 1.8); wireParts.push(wire);
     for (const z of [-2.2, 6.0]) { const p = new THREE.CylinderGeometry(.03, .03, 1.9, 6); p.translate(side * 1.45, 2.85, z); wireParts.push(p); }
@@ -298,9 +298,9 @@ export function makeBoat(): Boat {
     update(t: number, night: number, wind: number) {
       radar.rotation.y = t * 2.2;
       const on = night;
-      bulbMat.emissive.setRGB(on * 1.6, on * 1.8, on * 1.65);
-      for (const s of lampSprites) s.material.opacity = on * .9;
-      for (const l of lampL) l.intensity = on * 3.2;
+      bulbMat.emissive.setRGB(on * .9, on * 1.0, on * .92);
+      for (const s of lampSprites) s.material.opacity = on * .38;
+      for (const l of lampL) l.intensity = on * 2.1;
       glass.emissive.setRGB(.05 * on, .09 * on, .08 * on);
       // 깃발 펄럭임
       const pa = flag.geometry.attributes.position as THREE.BufferAttribute; const base = flag.userData.base as Float32Array;
