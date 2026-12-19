@@ -54,7 +54,7 @@ export class World {
   lookYaw = 0; lookPitch = -.12; yawS = 0; pitchS = -.12; camMode: 'title' | 'fp' | 'tp' | 'wide' = 'title'; view: 'fp' | 'tp' | 'wide' = 'fp'; playerModel!: THREE.Group; pierLamp!: THREE.Group; pierLampOn = 0; camPos = new THREE.Vector3(); titleT = 0;
   moving = 0; shake = 1; weather: Weather | null = null; t = 0;
   horizon = new THREE.Color(); deepCol = new THREE.Color(); waterCol = new THREE.Color();
-  composer: EffectComposer | null = null; bloom: UnrealBloomPass | null = null; grade: ShaderPass | null = null; pr = 1; postOK = false; shT = 0; mist: THREE.Sprite[] = []; platform: 'boat' | 'pier' = 'boat'; pierRoot = new THREE.Object3D();
+  landDim = 1; composer: EffectComposer | null = null; bloom: UnrealBloomPass | null = null; grade: ShaderPass | null = null; pr = 1; postOK = false; shT = 0; mist: THREE.Sprite[] = []; platform: 'boat' | 'pier' = 'boat'; pierRoot = new THREE.Object3D();
 
   constructor(canvas: HTMLCanvasElement, quality: number) {
     this.quality = quality;
@@ -192,7 +192,7 @@ export class World {
     (this.scene.fog as THREE.FogExp2).color.copy(pal.hor); (this.scene.fog as THREE.FogExp2).density = .00028 + w.fog * .0019 + (w.kind === 'rain' ? .0004 : 0);
     if (this.underwater) { (this.scene.fog as THREE.FogExp2).color.set(this.night > .5 ? '#04182a' : '#145a78'); (this.scene.fog as THREE.FogExp2).density = .085; } // 물속: 10m 앞이 뿌옇게
     this.renderer.toneMappingExposure = .92 + this.night * .5;
-    if (this.bloom) { this.bloom.strength = .26 + this.night * .45; this.bloom.threshold = this.night > .5 ? .55 : 1.0; }
+    if (this.bloom) { this.bloom.strength = (.26 + this.night * .45) * this.landDim; this.bloom.threshold = this.landDim < 1 ? 1.0 : this.night > .5 ? .55 : 1.0; }
     if (this.grade) { const g = this.grade.uniforms; g.uSat.value = 1.12 - gray * .12 + this.night * .05 + this.vivid * .14; g.uCon.value = 1.06 + this.vivid * .04; g.uVig.value = .3 + this.night * .15; }
     // 바다
     const O = this.oceanU;

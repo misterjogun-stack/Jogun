@@ -190,7 +190,7 @@ class Game implements GameAPI {
     if (w.kind === 'fog') this.hud.toast('해무가 짙어요. 시야가 좁습니다.', 'warn');
     if (!this.save.tutorial || (this.trip.simple && !this.save.counters.simpleTut)) this.hud.tutStep = 0;
     if (this.trip.simple) setTimeout(() => this.hud.toast(`🎯 오늘의 미션: <b>${todayMission().label}</b>`, 'info', 3600), 900);
-    if (!this.landLight) { this.landLight = new THREE.PointLight('#fff1dc', 0, 12, 1.2); this.world.scene.add(this.landLight); } // 미리 만들어 둬서 랜딩 때 멈칫하지 않게
+    if (!this.landLight) { this.landLight = new THREE.PointLight('#fff1dc', 0, 4, 1.4); this.world.scene.add(this.landLight); } // 미리 만들어 둬서 랜딩 때 멈칫하지 않게
     // 갯바위: 파도가 바위에 부딪히는 소리, 갈매기 더 자주
     this.world.vivid = this.trip?.simple ? 1 : 0; this.initPlayer();
     if (this.world.platform === 'pier') this.world.placeShore(this.trip!.loc.scene); else this.world.shoreAnglers.forEach(a => a.g.visible = false);
@@ -412,11 +412,11 @@ class Game implements GameAPI {
     r.t = 0; r.s = str; r.m.position.set(at.x, .06, at.z);
   }
   updateRipples(dt: number) { for (const r of this.ripples) { if (r.t >= 1) { (r.m.material as THREE.MeshBasicMaterial).opacity = 0; continue; } r.t = Math.min(1, r.t + dt / 1.3); const k = r.t; r.m.scale.setScalar(.15 + k * 1.6 * r.s); (r.m.material as THREE.MeshBasicMaterial).opacity = (1 - k) * .75; } }
-  resetBoard() { if (this.landLight) this.landLight.intensity = 0; const B = this.world.tackle.board; this.world.body.add(B); B.position.set(.12, -1.56, -.24); B.quaternion.identity(); B.visible = false; }
+  resetBoard() { this.world.landDim = 1; if (this.landLight) this.landLight.intensity = 0; const B = this.world.tackle.board; this.world.body.add(B); B.position.set(.12, -1.56, -.24); B.quaternion.identity(); B.visible = false; }
   updateLanding(dt: number) {
-    const L = this.land!; L.t += dt; const W = this.world; const board = W.tackle.board;
-    if (!this.landLight) { this.landLight = new THREE.PointLight('#fff1dc', 0, 12, 1.2); W.scene.add(this.landLight); }
-    { const ll = this.landLight; ll.position.copy(W.camera.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3(0, .25, 0)); const want = L.stage < 2 ? .6 + W.night * 3.2 : 0; ll.intensity += (want - ll.intensity) * Math.min(1, dt * 6); }
+    const L = this.land!; L.t += dt; const W = this.world; const board = W.tackle.board; W.landDim = L.stage < 2 ? .3 : 1;
+    if (!this.landLight) { this.landLight = new THREE.PointLight('#fff1dc', 0, 4, 1.4); W.scene.add(this.landLight); }
+    { const ll = this.landLight; ll.position.copy(W.camera.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3(0, .25, 0)); const bdk = Math.min(2.2, Math.max(1, ((L as any).bd || 1.5) / 1.6)); ll.distance = 4 * bdk; const want = L.stage < 2 ? (.45 + W.night * 1.6) * Math.pow(bdk, 1.4) : 0; ll.intensity += (want - ll.intensity) * Math.min(1, dt * 6); }
     if (L.stage < 2) { // 줄자를 카메라 정면 아래에 수평으로 (몸 방향과 상관없이)
       const LA: any = L; const cp = W.camera.getWorldPosition(new THREE.Vector3()); const f = W.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
       const up = new THREE.Vector3(0, 1, 0); const right = new THREE.Vector3().crossVectors(f, up).normalize();
