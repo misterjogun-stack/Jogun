@@ -189,7 +189,7 @@ class Game implements GameAPI {
     if (w.kind === 'fog') this.hud.toast('해무가 짙어요. 시야가 좁습니다.', 'warn');
     if (!this.save.tutorial || (this.trip.simple && !this.save.counters.simpleTut)) this.hud.tutStep = 0;
     if (this.trip.simple) setTimeout(() => this.hud.toast(`🎯 오늘의 미션: <b>${todayMission().label}</b>`, 'info', 3600), 900);
-    if (!this.landLight) { this.landLight = new THREE.PointLight('#fff1dc', 0, 4, 1.4); this.world.scene.add(this.landLight); } // 미리 만들어 둬서 랜딩 때 멈칫하지 않게
+    if (!this.landLight) { this.landLight = new THREE.PointLight('#fff1dc', 0, 12, 1.2); this.world.scene.add(this.landLight); } // 미리 만들어 둬서 랜딩 때 멈칫하지 않게
     // 갯바위: 파도가 바위에 부딪히는 소리, 갈매기 더 자주
     this.world.vivid = this.trip?.simple ? 1 : 0; this.initPlayer();
     if (this.world.platform === 'pier') this.world.placeShore(this.trip!.loc.scene); else this.world.shoreAnglers.forEach(a => a.g.visible = false);
@@ -330,8 +330,8 @@ class Game implements GameAPI {
     { const W = this.world, B = W.tackle.board, L0 = list[0].len; const LA: any = this.land;
       LA.bx0 = B.position.x; LA.zk = 1;
       // 보이는 가로 폭이 고기 길이의 1.5배쯤 되도록 줄자까지의 거리를 정한다
-      const wantW = Math.max(.24, L0 / 100 * 1.55); const half = THREE.MathUtils.degToRad(W.camera.fov / 2);
-      LA.bd = THREE.MathUtils.clamp(1.5 * wantW / (2 * Math.tan(half) * W.camera.aspect), .45, 2.2); LA.fc = -.63 + L0 / 200; W.scene.attach(B); }
+      const Ld = Math.min(L0, 220); const wantW = Math.max(.24, Ld / 100 * 1.55); const half = THREE.MathUtils.degToRad(W.camera.fov / 2);
+      LA.bd = THREE.MathUtils.clamp(1.5 * wantW / (2 * Math.tan(half) * W.camera.aspect), .45, 7); LA.fc = -.63 + Ld / 200; W.scene.attach(B); }
     (this.splash.pts.material as THREE.PointsMaterial).size = .028;
     setTimeout(() => sfx.drip(), 350);
     if (this.hud.tutStep >= 0) { this.hud.endTutorial(); this.save.tutorial = true; this.save.counters.simpleTut = 1; persist(this.save); }
@@ -414,7 +414,7 @@ class Game implements GameAPI {
   resetBoard() { if (this.landLight) this.landLight.intensity = 0; const B = this.world.tackle.board; this.world.body.add(B); B.position.set(.12, -1.56, -.24); B.quaternion.identity(); B.visible = false; }
   updateLanding(dt: number) {
     const L = this.land!; L.t += dt; const W = this.world; const board = W.tackle.board;
-    if (!this.landLight) { this.landLight = new THREE.PointLight('#fff1dc', 0, 4, 1.4); W.scene.add(this.landLight); }
+    if (!this.landLight) { this.landLight = new THREE.PointLight('#fff1dc', 0, 12, 1.2); W.scene.add(this.landLight); }
     { const ll = this.landLight; ll.position.copy(W.camera.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3(0, .25, 0)); const want = L.stage < 2 ? .6 + W.night * 3.2 : 0; ll.intensity += (want - ll.intensity) * Math.min(1, dt * 6); }
     if (L.stage < 2) { // 줄자를 카메라 정면 아래에 수평으로 (몸 방향과 상관없이)
       const LA: any = L; const cp = W.camera.getWorldPosition(new THREE.Vector3()); const f = W.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
@@ -435,7 +435,7 @@ class Game implements GameAPI {
       W.lookPitch += (-1.36 - W.lookPitch) * Math.min(1, dt * 4); W.lookYaw += (0 - W.lookYaw) * Math.min(1, dt * 4);
       const k = Math.min(1, L.t / 1.15); const e = k * k * (3 - 2 * k);
       L.models.forEach((m, i) => {
-        const L0 = L.list[i]?.len || 30; const target = bw.clone().addScaledVector(bx, -.63 + L0 / 200).add(new THREE.Vector3(0, .05 + i * .06, (i - (L.models.length - 1) / 2) * .12));
+        const L0 = L.list[i]?.len || 30; const target = bw.clone().addScaledVector(bx, -.63 + Math.min(L0, 220) / 200).add(new THREE.Vector3(0, .05 + i * .06, (i - (L.models.length - 1) / 2) * .12));
         const p = L.from[i].clone().lerp(target, e); p.y += Math.sin(e * Math.PI) * 1.4; m.group.position.copy(p);
         m.setPose('hold'); m.update(dt, W.t);
         if (k >= 1) {
