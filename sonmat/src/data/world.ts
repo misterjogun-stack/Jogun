@@ -103,7 +103,7 @@ export const LOCATIONS: Location[] = [
     desc: '화산섬이 아득히 보이는 남쪽 먼바다. 깊은 수중 절벽을 따라 대형 방어·부시리 떼가 회유한다.',
     depth: [70, 150], rocky: .85, current: 1.05, clarity: 26, water: '#0b3f7c', deep: '#020f26',
     unlock: 320000, travel: 120, departures: ['dawn', 'morning', 'afternoon'],
-    species: { chamchi: .35, hwangdarang: .5, gadarang: .6, cheongsaechi: .3, hwangsaechi: .35, mansaegi: .6, gaebokchi: .35, cheongsang: .35, heunbsang: .4, baeksang: .08, gosangeo: .08, dolphin: .2, mink: .1, humpback: .05, okdom: .3, bangeo: 1, busiri: 1, chamdom: .55, agwi: .55, yeolgi: .5, samchi: .7, galchi: .3, ojing: .3 },
+    species: { chamchi: .35, hwangdarang: .5, gadarang: .6, cheongsaechi: .3, hwangsaechi: .35, mansaegi: .6, gaebokchi: .35, cheongsang: .35, heunbsang: .4, baeksang: .15, gosangeo: .15, dolphin: .2, mink: .1, humpback: .2, okdom: .3, bangeo: 1, busiri: 1, chamdom: .55, agwi: .55, yeolgi: .5, samchi: .7, galchi: .3, ojing: .3 },
     scene: 'ocean', captain: '대물 포인트입니다! 드랙 점검하시고, 걸리면 옆 사람에게 크게 외쳐 주세요.', hint: '대물 지깅 · 탑워터'
   },
 ];
