@@ -324,10 +324,11 @@ export class Hud {
       <div class="nm hide">${o.name}</div>${o.len ? `<div class="ln hide">${o.len}<small>cm</small></div>` : ''}
       <div class="tags hide">${o.isNew ? `<span class="new">${(o as any).newLbl || '📖 도감 신규!'}</span>` : ''}${o.combo > 1 ? `<span class="cb">🔥 콤보 x${o.combo}</span>` : ''}<span class="pt">+${o.points}점</span></div>
       <div class="ch">${(o as any).only ? `<button data-k="0" class="rel wide">${(o as any).only}</button>` : o.legal ? '<button data-k="0" class="rel">💙 놓아주기</button><button data-k="1" class="keep">🧊 가져가기</button>' : '<button data-k="0" class="rel wide">💙 아직 어려요, 놓아주기</button>'}</div></div>`;
+    el.querySelector('.ch')?.insertAdjacentHTML('beforeend', '<button data-sh="1" class="shr">📣 자랑하기</button>');
     el.className = 'on';
     let closed = false; const close = (keep: boolean) => { if (closed) return; closed = true; el.className = ''; el.innerHTML = ''; done(keep); };
     setTimeout(() => { el.querySelector('.img')?.classList.remove('sil'); el.querySelectorAll('.hide').forEach(x => x.classList.replace('hide', 'show')); sfx.coin(); }, 650);
-    setTimeout(() => { el.querySelectorAll('.ch button').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); sfx.click(); close((b as HTMLElement).dataset.k === '1'); })); }, 600);
+    setTimeout(() => { el.querySelectorAll('.ch button').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); sfx.click(); if ((b as HTMLElement).dataset.sh) { const txt = `바다 손맛에서 ${o.len ? o.len + 'cm ' : ''}${o.name} 낚았어요! 🎣`; const url = location.origin; if (navigator.share) navigator.share({ title: '바다 손맛', text: txt, url }).catch(() => { }); else { try { navigator.clipboard?.writeText(`${txt} ${url}`).catch(() => { }); } catch { /* 무시 */ } (b as HTMLElement).textContent = '복사됐어요!'; } return; } close((b as HTMLElement).dataset.k === '1'); })); }, 600);
   }
   tutorial(sim: FishingSim) {
     if (this.tutStep < 0) { if (this.tutEl) this.tutEl.style.display = 'none'; return; }
