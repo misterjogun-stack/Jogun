@@ -189,6 +189,8 @@ const BASE: Record<string, Cfg> = {
   deep: { h: [[0, 0], [.04, .09], [.12, .2], [.32, .25], [.55, .21], [.78, .115], [.9, .08], [1, .07]], w: .36, tail: 'fork', tailS: .2, dorsal: [[.16, .66, .075, true]], anal: [[.55, .72, .06]], eye: .036, eyeU: .1, eyeY: .05, pect: .09, mode: 0, k: 4 },
   rock: { h: [[0, 0], [.04, .1], [.15, .17], [.35, .18], [.62, .13], [.85, .085], [1, .075]], w: .5, tail: 'round', tailS: .17, dorsal: [[.15, .58, .085, true], [.6, .78, .06, false]], anal: [[.58, .74, .06]], eye: .045, eyeU: .11, eyeY: .05, pect: .1, mode: 0, k: 4 },
   ribbon: { h: [[0, 0], [.015, .03], [.06, .05], [.3, .055], [.7, .035], [.95, .006], [1, 0]], w: .22, tail: 'none', tailS: 0, dorsal: [[.06, .97, .022, false]], anal: [], eye: .018, eyeU: .045, eyeY: .012, pect: .025, mode: 1, k: 10 },
+  shark: { h: [[0, 0], [.03, .04], [.1, .085], [.3, .125], [.55, .115], [.78, .072], [.92, .05], [1, .045]], w: .85, tail: 'fork', tailS: .26, dorsal: [[.32, .45, .13, false], [.68, .76, .04, false]], anal: [[.7, .8, .03]], eye: .011, eyeU: .06, eyeY: .02, pect: .15, mode: 0, k: 3.4 },
+  whale: { h: [[0, 0], [.02, .06], [.08, .13], [.3, .18], [.5, .19], [.75, .11], [.92, .045], [1, .025]], w: .85, tail: 'fork', tailS: .2, dorsal: [[.64, .74, .05, false]], anal: [], eye: .012, eyeU: .12, eyeY: .01, pect: .12, mode: 0, k: 3 },
   eel: { h: [[0, 0], [.02, .028], [.08, .04], [.5, .042], [.85, .028], [1, .004]], w: .9, tail: 'none', tailS: 0, dorsal: [[.22, 1.0, .018, false]], anal: [[.42, 1.0, .016]], eye: .013, eyeU: .035, eyeY: .012, pect: .025, mode: 1, k: 9 },
 };
 const SPECIFIC: Record<string, Partial<Cfg> & { hs?: number }> = {
@@ -197,6 +199,10 @@ const SPECIFIC: Record<string, Partial<Cfg> & { hs?: number }> = {
   daegu: { hs: 1.18, w: .65, tail: 'trunc', dorsal: [[.24, .36, .06, false], [.42, .56, .05, false], [.6, .72, .045, false]], anal: [[.42, .56, .04], [.6, .72, .035]], extra: 'barbel' },
   bollak: { eye: .06 }, yeolgi: { eye: .055 }, noraemi: { hs: .85, eye: .032, dorsal: [[.15, .8, .06, false]], tail: 'trunc' },
   ureok: { eye: .042, hs: 1.05 },
+  gaebokchi: { hs: 1.5, w: .22, tail: 'trunc', tailS: .1, dorsal: [[.38, .62, .22, false]], anal: [[.4, .64, .2]], eye: .02 },
+  mansaegi: { hs: 1.1, tail: 'fork', dorsal: [[.12, .92, .07, false]], anal: [[.55, .75, .05]] },
+  chambok: { hs: 1.1, tail: 'round', dorsal: [[.72, .82, .04, false]], anal: [[.72, .82, .035]] },
+  jwichi: { hs: 1.15, tail: 'trunc', dorsal: [[.18, .32, .05, true], [.4, .88, .06, false]], anal: [[.45, .88, .06]] },
 };
 
 function addEyes(g: THREE.Group, U: FU, x: number, y: number, z: number, r: number, iris = '#d9c27a', both = true, sideY = false) {
@@ -234,7 +240,7 @@ function buildFish(sp: Species, U: FU, g: THREE.Group) {
     const tx = .5 - 1 + .01; const ts = cfg.tailS * hs;
     const tcol = sp.pattern === 6 && sp.id === 'busiri' ? new THREE.Color(sp.col[3]) : finCol;
     const tf = fishMat(U, 1, { color: tcol, roughness: .5, transparent: true, opacity: .9, side: THREE.DoubleSide, depthWrite: false });
-    g.add(new THREE.Mesh(finGeo(tailPts(cfg.tail, tx, ts)), tf));
+    { const tm = new THREE.Mesh(finGeo(tailPts(cfg.tail, tx, ts)), tf); if (sp.body === 'whale') tm.rotation.x = 1.05; g.add(tm); }
   }
   // 가슴·배지느러미
   const pg = finGeo([[0, 0], [-cfg.pect * 1.4, cfg.pect * .35], [-cfg.pect * 1.2, -cfg.pect * .25]]);
@@ -415,7 +421,7 @@ export function makeFishModel(sp: Species, lenCm: number): FishModel {
   else if (sp.body === 'squid' || sp.body === 'cuttle') buildSquid(sp, U, inner);
   else if (sp.body === 'crab') buildCrab(sp, U, inner);
   else buildFish(sp, U, inner);
-  let scale = lenCm / 100;
+  let scale = Math.min(2.2, lenCm / 100);
   if (sp.body === 'squid') scale = lenCm / 100 / .55; else if (sp.body === 'cuttle') scale = lenCm / 100 / .5;
   inner.scale.setScalar(scale); U.uBump.value = Math.max(.0003, lenCm / 100 * .0011);
   inner.traverse(o => { o.frustumCulled = false; });

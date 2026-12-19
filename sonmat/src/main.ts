@@ -34,6 +34,7 @@ class Game implements GameAPI {
   fishM: FishModel[] = []; land: LandAnim | null = null; kick = 0;
   splash: { pts: THREE.Points; pos: Float32Array; vel: Float32Array; life: Float32Array; n: number };
   peers: Peer[] = [];
+  targetId = '';
   dragVibT = 0;
   thumbs = new Map<string, string>(); frameT = 0; frames = 0; pr = 1; prMax = 1.5; timeAcc = 0;
   npc: { name?: string; st: number; t: number; fish: FishModel | null; seat: number; next: number; line?: THREE.Line; sp?: Species; len: number; dur: number; from?: THREE.Vector3; tag?: THREE.Sprite; tagName?: string }[] = [];
@@ -171,7 +172,7 @@ class Game implements GameAPI {
     this.world.scenery!.group.position.z = pier ? 0 : -260;
     document.getElementById('dragRow')!.style.display = this.save.settings.mode === 'easy' ? 'none' : '';
     this.world.setCam('fp'); this.world.lookYaw = 0; this.world.lookPitch = -.12;
-    const sim = new FishingSim(); sim.assist = this.save.settings.assist;
+    const sim = new FishingSim(); sim.assist = this.save.settings.assist; sim.targetId = this.targetId;
     const gear = resolveGear(this.save.equip); sim.setup(env, gear); sim.skill = this.level();
     sim.easy = this.save.settings.mode === 'easy';
     sim.rodLv = this.save.counters.rodLv || 1;

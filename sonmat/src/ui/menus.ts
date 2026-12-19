@@ -515,8 +515,8 @@ export class Menus {
       case 'dm30': this.dateOff += 30; return this.show('map');
       case 'dm0': this.dateOff = 0; return this.show('map');
       case 'auto': this.autoGear(); return this.show('gear');
-      case 'depart': { const l = LOC[this.selLoc]; this.hide(); this.g.startTrip(l.id, this.date(), 'now'); return; }
-      case 'applyGear': this.hide(); this.g.gearChanged(); this.g.resume(); return;
+      case 'depart': { const l = LOC[this.selLoc]; this.hide(); (this.g as any).targetId = this.target; this.g.startTrip(l.id, this.date(), 'now'); return; }
+      case 'applyGear': (this.g as any).targetId = this.target; this.hide(); this.g.gearChanged(); this.g.resume(); return;
       case 'resume': this.hide(); this.g.resume(); return;
       case 'gearTrip': this.selLoc = this.g.tripEnv()!.loc.id; return this.show('gear');
       case 'endTrip': return this.confirm('입항할까요?', '오늘 낚시를 마치고 항구로 돌아갑니다. 쿨러에 담은 고기는 모두 기록돼요.', [['no', '더 낚을래요', () => { }], ['yes', '입항하기', () => this.g.endTrip()]]);

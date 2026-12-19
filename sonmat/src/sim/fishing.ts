@@ -32,6 +32,7 @@ function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v 
 const CHUM_K: Record<string, number> = { gamseong: 1.4, bengeo: 1.6, doldom: .35, bollak: 1, jeongaeng: 1.3, godeungeo: 1.3, noraemi: .8, chamdom: .9, ureok: .5, nongeo: .5, galchi: .4, gapo: .3, muneo: .1, jjukkumi: 0, hongeo: 0 };
 
 export class FishingSim {
+  targetId = '';
   phase: Phase = 'ready'; env!: Env; gear!: Gear; loc!: Location;
   events: SimEvent[] = [];
   // 지형·채비
@@ -497,11 +498,17 @@ export class FishingSim {
         this.approach.t += dt; if (this.approach.t >= this.approach.dur) { const sp = this.approach.sp; this.approach = null; this.startBite(sp); }
         return;
       }
+      // 대상어: 선택한 어종은 입질 확률을 크게 높여 준다 (활성 어종이면 채비가 조금 안 맞아도 물어줌)
+      if (this.targetId) {
+        const ti = rates.findIndex(q => q[0].id === this.targetId);
+        if (ti >= 0) { const add = rates[ti][1] * 3; rates[ti][1] += add; total += add; }
+        else if (this.easy) { const ta = activeSpecies({ ...this.env, lightBoost: this.lampOn ? this.lampBoost : 1 }).find(q => q.s.id === this.targetId); if (ta) { const r = .05 + ta.a * .08; rates.push([ta.s, r]); total += r; } }
+      }
       total *= this.boost * (1 + (this.rodLv - 1) * .04);
       // 간단 모드: 채비·미끼가 그 포인트와 안 맞아도 최소한 10초 안팎엔 한 번은 물어준다 (그 포인트·시간대 고기 중에서)
       if (this.easy && total < .1) {
         const act = activeSpecies({ ...this.env, lightBoost: this.lampOn ? this.lampBoost : 1 }).slice(0, 6); const sa = act.reduce((a, q) => a + q.a, 0);
-        if (sa > 0) { rates.length = 0; for (const q of act) rates.push([q.s, q.a / sa * .1]); total = .1; }
+        if (sa > 0) { rates.length = 0; for (const q of act) rates.push([q.s, q.a / sa * .1 * (q.s.id === this.targetId ? 4 : 1)]); total = rates.reduce((a, q) => a + q[1], 0); }
       }
       if (total > 0 && Math.random() < 1 - Math.exp(-total * dt)) {
         let x = Math.random() * total; for (const [s, r] of rates) { x -= r; if (x <= 0) { this.approach = { sp: s, t: 0, dur: 1 + Math.random() * 1.2 }; this.emit('approach', undefined, undefined, { sp: s.id }); break; } }
