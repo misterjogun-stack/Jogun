@@ -386,3 +386,4 @@ body.simple.canwalk #reelPad,body.simple.candrive #reelPad,body.simple.swimming 
 .credit button,.credit a{background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;color:inherit;text-decoration:none}
 .ch .shr{flex:1 1 100%;margin-top:8px;border-radius:14px;padding:10px;font-weight:800;background:rgba(255,255,255,.14);border:1px solid var(--line);color:inherit}
 #reveal .ch{flex-wrap:wrap}
+#reveal .ch .shr{flex:1 1 100%;margin-top:6px;white-space:nowrap}
