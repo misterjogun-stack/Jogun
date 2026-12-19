@@ -372,3 +372,11 @@ body.simple.canwalk #reelPad,body.simple.candrive #reelPad,body.simple.swimming 
 #netBadge.on{display:block}
 
 .dxh{margin:14px 2px 6px;font-size:15px;color:var(--org)}.dxh small{color:var(--mute);font-size:12px;margin-left:6px}
+
+#nav{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 62px);display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:16px;background:rgba(6,18,30,.72);border:1px solid var(--line);color:#fff;z-index:5;pointer-events:none}
+#nav[hidden]{display:none}
+#nav .nvc{position:relative;width:46px;height:46px;border-radius:50%;border:2px solid rgba(255,255,255,.35);display:grid;place-items:center}
+#nav .nvc i{position:absolute;left:50%;top:3px;width:0;height:0;margin-left:-5px;border:5px solid transparent;border-bottom:14px solid var(--org);transform-origin:50% 20px}
+#nav .nvc b{font-size:12px;margin-top:10px}
+#nav .nvt{display:flex;flex-direction:column;gap:2px;font-size:12px;min-width:112px}#nav .nvt span:first-child{font-size:15px;font-weight:700}
+#nav .nvb{height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:3px}#nav .nvb u{display:block;height:100%;width:0;background:var(--org)}

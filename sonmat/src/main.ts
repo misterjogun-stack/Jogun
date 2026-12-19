@@ -341,7 +341,7 @@ class Game implements GameAPI {
   landLight: THREE.PointLight | null = null;
   // ── 자유 이동: 걷기 · 점프 · 물에 빠지기 · 헤엄 · 잠수 · 올라가기 / 배 운전 ──
   pl = { mode: 'stand' as 'stand' | 'air' | 'swim', vy: 0, spawn: new THREE.Vector3(), dive: 0, stepT: 0, bob: 0 };
-  drv = { v: 0, dist: 0, idle: 0 }; school: FishModel[] = [];
+  drv = { v: 0, dist: 0, idle: 0, head: 0 }; school: FishModel[] = [];
   ground(x: number, z: number): number | null {
     const sc = this.trip?.loc.scene;
     if (sc === 'pier' || sc === 'pierin') return x > -1.9 && x < 6.0 && z > -60 && z < 360 ? 3.0 : null;
@@ -373,6 +373,17 @@ class Game implements GameAPI {
       this.drv.dist += this.drv.v * 9 * dt;
       if (thr < .05) this.drv.idle += dt; else this.drv.idle = 0;
       if (this.drv.dist > 20 && this.drv.idle > 1.2 && this.drv.v < .08) { this.drv.dist = 0; s.newSpot(); sfx.voice(Math.random() < .5 ? 'v_drop' : 'v_drop2', .9); this.hud.toast(`🚤 새 포인트 도착! 수심 ${s.spotDepth.toFixed(0)}m · 레벨 좋아요`, 'good', 2600); }
+      { // 항해 내비: 방위 · 속도(노트) · 새 포인트까지 남은 거리
+        this.drv.head = (this.drv.head + W.turn * dt * 6 * 57.3 + 360) % 360;
+        const nav = document.getElementById('nav'); const on = this.drv.v > .03 || (this.drv.dist > .5 && this.drv.dist < 20);
+        if (nav) { nav.hidden = !on; if (on) {
+          const hd = Math.round(this.drv.head); const names = ['북', '북동', '동', '남동', '남', '남서', '서', '북서']; const nm = names[Math.round(hd / 45) % 8];
+          (document.getElementById('nvArrow') as HTMLElement).style.transform = `rotate(${hd}deg)`; document.getElementById('nvHd')!.textContent = nm;
+          document.getElementById('nvSpd')!.textContent = `${(this.drv.v * 14).toFixed(1)} 노트`;
+          const left = Math.max(0, 20 - this.drv.dist); const eta = this.drv.v > .05 ? Math.ceil(left / (this.drv.v * 9)) : 0;
+          document.getElementById('nvDst')!.textContent = left <= 0 ? '도착! 속도를 줄이세요' : `도착까지 ${Math.round(left * 60)}m${eta ? ' · 약 ' + eta + '초' : ''}`;
+          (document.getElementById('nvBar') as HTMLElement).style.width = `${Math.min(100, this.drv.dist / 20 * 100)}%`; } }
+      }
       H.jumpQ = H.climbQ = false; return;
     }
     // ── 걷기 / 점프 / 헤엄 ──
