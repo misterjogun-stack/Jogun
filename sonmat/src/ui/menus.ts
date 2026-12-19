@@ -242,7 +242,7 @@ export class Menus {
     const e = this.s.equip as any;
     const kit = [['rod', '낚싯대'], ['reel', '릴'], ['rig', '채비'], ['bait', '미끼']].map(([k, nm]) => { const it: any = ALL_ITEMS[e[k]] || { name: '-' }; return `<div><span class="ico">${iconFor(k, it, 40)}</span><span><small>${nm}</small><b>${it.name}</b></span></div>`; }).join('');
     const line2 = `<div><span class="ico">${iconFor('sinker', {}, 40)}</span><span><small>봉돌</small><b>${e.sinker}호 (${Math.round(e.sinker * 3.75)}g)</b></span></div>`;
-    const tgs = curM.fish.slice(0, 6).map(f => `<button class="tgt ${this.target === f.s.id ? 'on' : ''}" data-tg="${f.s.id}"><img src="${this.g.thumb(f.s, false)}" alt=""><b>${f.s.name}</b></button>`).join('') || '<span class="muted">이 방법으로 노릴 고기가 없어요.</span>';
+    const tgs = curM.fish.slice(0, 9).map(f => `<button class="tgt ${this.target === f.s.id ? 'on' : ''}" data-tg="${f.s.id}"><img src="${this.g.thumb(f.s, false)}" alt=""><b>${f.s.name}</b></button>`).join('') || '<span class="muted">이 방법으로 노릴 고기가 없어요.</span>';
     return `<div class="wrap">${this.head(inTrip ? '낚시 방법 바꾸기' : '낚시 준비', inTrip ? 'pause' : 'title')}
       <div class="card"><div class="cat" style="color:var(--sea);font-weight:800;font-size:12px">${l.cat}</div><h3>${l.name}</h3>
         <div class="muted">${inTrip ? '지금 조건 기준' : `🕒 지금 시각 ${clockLabel()} 출항 · 하늘도 지금 시간 그대로`}</div>
@@ -401,7 +401,7 @@ export class Menus {
       case 'm_species5': return [n, 5]; case 'm_release3': return [c.illegalRelease || 0, 3]; case 'm_galchi4': return [bl('galchi') >= 105 ? 1 : 0, 1];
       case 'm_chamdom50': return [bl('chamdom') >= 50 ? 1 : 0, 1]; case 'm_squid10': return [cnt('ojing') + cnt('hanchi'), 10]; case 'm_cooler20': return [Math.floor(c.maxTripKg || 0), 20];
       case 'm_gamseong40': return [bl('gamseong') >= 40 ? 1 : 0, 1]; case 'm_daegu70': return [bl('daegu') >= 70 ? 1 : 0, 1]; case 'm_muneo3': return [(d.muneo?.bestW || 0) >= 3 ? 1 : 0, 1];
-      case 'm_blue80': return [Math.max(bl('bangeo'), bl('busiri')) >= 80 ? 1 : 0, 1]; case 'm_species15': return [n, 15]; case 'm_species23': return [n, 23];
+      case 'm_blue80': return [Math.max(bl('bangeo'), bl('busiri')) >= 80 ? 1 : 0, 1]; case 'm_species15': return [n, 15]; case 'm_species23': return [n, 40]; case 'm_species63': return [n, 63];
     }
     return [0, 1];
   }

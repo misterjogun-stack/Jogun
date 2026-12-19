@@ -23,7 +23,7 @@ export const LOCATIONS: Location[] = [
     desc: '빨간 등대가 선 방파제 끝자리. 조류가 잘 흘러 감성돔과 볼락이 붙는다. 배 없이 걸어서 가는 무료 포인트.',
     depth: [7, 13], rocky: .75, current: .65, clarity: 7, water: '#2a6a6a', deep: '#0d3034',
     unlock: 0, travel: 0, departures: ['dawn', 'morning', 'afternoon', 'night'],
-    species: { gamseong: 1, bollak: .9, noraemi: .75, ureok: .4, jeongaeng: .6, godeungeo: .5, nongeo: .4, galchi: .25, muneo: .2, gapo: .2 },
+    species: { sungeo: .5, borimyeolchi: .4, hakkongchi: .5, cheongeo: .3, jwichi: .4, chambok: .2, gajami: .2, dodari: .2, sseobaengi: .3, gaetjangeo: .15, kkongchifish: .2, gamseong: 1, bollak: .9, noraemi: .75, ureok: .4, jeongaeng: .6, godeungeo: .5, nongeo: .4, galchi: .25, muneo: .2, gapo: .2 },
     scene: 'pier', captain: '', hint: '구멍찌 반유동 · 전자찌(밤) · 볼락 지그헤드'
   },
   {
@@ -31,7 +31,7 @@ export const LOCATIONS: Location[] = [
     desc: '검은 바위가 바다로 툭 튀어나온 갯바위. 발밑부터 물살이 세고 수심이 깊어 감성돔·참돔 같은 큰 고기가 붙는다.',
     depth: [10, 18], rocky: .95, current: .75, clarity: 9, water: '#1f6470', deep: '#082a33',
     unlock: 0, travel: 0, departures: ['dawn', 'morning', 'afternoon', 'night'],
-    species: { gamseong: 1, bengeo: 1, doldom: .45, noraemi: .85, bollak: .8, ureok: .55, chamdom: .35, nongeo: .45, jeongaeng: .4, godeungeo: .35, muneo: .3, gapo: .2 },
+    species: { jwichi: .5, sseobaengi: .5, gomchi: .35, chambok: .25, sungeo: .3, hakkongchi: .3, ssugimi: .2, gaetjangeo: .2, gamseong: 1, bengeo: 1, doldom: .45, noraemi: .85, bollak: .8, ureok: .55, chamdom: .35, nongeo: .45, jeongaeng: .4, godeungeo: .35, muneo: .3, gapo: .2 },
     scene: 'rock', captain: '', hint: '구멍찌 반유동 · 감성돔 · 전자찌(밤)'
   },
   {
@@ -39,7 +39,7 @@ export const LOCATIONS: Location[] = [
     desc: '배들이 묶여 있는 잔잔한 항구 안쪽. 물이 얕고 전갱이·고등어가 떼로 들어온다. 처음 낚시하기 가장 좋은 곳.',
     depth: [4, 8], rocky: .3, current: .25, clarity: 5, water: '#2f6a62', deep: '#123832',
     unlock: 0, travel: 0, departures: ['dawn', 'morning', 'afternoon', 'night'],
-    species: { jeongaeng: 1, godeungeo: 1, bollak: .7, noraemi: .5, jjukkumi: .3, gapo: .3, galchi: .2, gamseong: .25 },
+    species: { sungeo: .9, borimyeolchi: .6, hakkongchi: .6, gajami: .4, dodari: .4, seodae: .3, cheongeo: .3, noransgaori: .2, nakji: .2, jeongaeng: 1, godeungeo: 1, bollak: .7, noraemi: .5, jjukkumi: .3, gapo: .3, galchi: .2, gamseong: .25 },
     scene: 'pierin', captain: '', hint: '막대찌 · 카드 채비 · 구멍찌'
   },
   {
@@ -47,7 +47,7 @@ export const LOCATIONS: Location[] = [
     desc: '빨간 등대와 하얀 등대가 마주 선 작은 항구 바로 앞. 수심이 얕고 물이 잔잔해 처음 배를 타는 사람에게 좋다.',
     depth: [7, 22], rocky: .55, current: .45, clarity: 6, water: '#2d6a68', deep: '#0e2f33',
     unlock: 0, travel: 8, departures: ['dawn', 'morning', 'afternoon', 'night'],
-    species: { godeungeo: 1, jeongaeng: 1, bollak: .7, noraemi: .8, bungjang: .7, kkotge: .35, jjukkumi: .4, ureok: .5, gamseong: .35, nongeo: .3, gapo: .3, muneo: .2 },
+    species: { sungeo: .5, borimyeolchi: .5, noransgaori: .3, seodae: .3, chambok: .3, ssugimi: .3, gajami: .3, nakji: .3, godeungeo: 1, jeongaeng: 1, bollak: .7, noraemi: .8, bungjang: .7, kkotge: .35, jjukkumi: .4, ureok: .5, gamseong: .35, nongeo: .3, gapo: .3, muneo: .2 },
     scene: 'harbor', captain: '항구 앞이라 물이 얕습니다. 봉돌 15호 정도면 충분해요.', hint: '카드 채비 · 다운샷 · 볼락 지그헤드'
   },
   {
@@ -55,7 +55,7 @@ export const LOCATIONS: Location[] = [
     desc: '서해 특유의 탁한 물빛과 센 조류. 인공어초와 암반에 우럭·광어가 모여 있는 대표 선상 포인트.',
     depth: [18, 46], rocky: .75, current: 1.15, clarity: 2.6, water: '#4c6a4a', deep: '#1d2a1c',
     unlock: 0, travel: 35, departures: ['dawn', 'morning', 'afternoon'],
-    species: { ureok: 1, gwangeo: 1, noraemi: .6, bungjang: .5, nongeo: .5, chamdom: .35, jjukkumi: .4, gapo: .5, kkotge: .4, samchi: .35, godeungeo: .3, agwi: .15 },
+    species: { hongeo: .4, noransgaori: .35, gopsang: .3, kkachisang: .25, seodae: .4, dodari: .4, gajami: .35, nakji: .3, ssugimi: .3, chambok: .35, gaetjangeo: .25, cheongeo: .3, sanggwaengi: .08, ureok: 1, gwangeo: 1, noraemi: .6, bungjang: .5, nongeo: .5, chamdom: .35, jjukkumi: .4, gapo: .5, kkotge: .4, samchi: .35, godeungeo: .3, agwi: .15 },
     scene: 'west', captain: '어초 위입니다. 바닥 찍고 반 바퀴 감으세요. 밑걸림 많으니 고패질 부지런히!', hint: '편대 생미끼 · 다운샷 · 타이라바'
   },
   {
@@ -63,7 +63,7 @@ export const LOCATIONS: Location[] = [
     desc: '물 빠진 갯벌 너머 모래·뻘 바닥이 넓게 펼쳐진 곳. 봄·가을이면 쭈꾸미·갑오징어 배들이 줄지어 뜬다.',
     depth: [8, 22], rocky: .15, current: .9, clarity: 2, water: '#566c4b', deep: '#222a1a',
     unlock: 0, travel: 25, departures: ['dawn', 'morning', 'afternoon'],
-    species: { jjukkumi: 1, gapo: .8, kkotge: .7, gwangeo: .35, bungjang: .3, ureok: .25 },
+    species: { nakji: .6, seodae: .5, noransgaori: .4, dodari: .4, gajami: .3, sanggwaengi: .05, jjukkumi: 1, gapo: .8, kkotge: .7, gwangeo: .35, bungjang: .3, ureok: .25 },
     scene: 'flat', captain: '쭈꾸미는 바닥입니다. 봉돌 바닥에 붙이고 살짝살짝 들어 보세요.', hint: '쭈꾸미 애기 채비'
   },
   {
@@ -71,7 +71,7 @@ export const LOCATIONS: Location[] = [
     desc: '물 위로 검은 바위섬이 솟은 남해 연안 암초. 해 질 녘부터 볼락이 떠오르고 감성돔·농어가 여를 돈다.',
     depth: [6, 28], rocky: .95, current: .8, clarity: 7, water: '#23605f', deep: '#0b2a2c',
     unlock: 60000, travel: 20, departures: ['dawn', 'afternoon', 'night'],
-    species: { bollak: 1, ureok: .7, noraemi: .7, gamseong: .7, nongeo: .7, yeolgi: .25, muneo: .4, bungjang: .35 },
+    species: { sseobaengi: .7, gomchi: .6, ssugimi: .4, jwichi: .6, chambok: .4, kkachisang: .5, gaetjangeo: .4, bollak: 1, ureok: .7, noraemi: .7, gamseong: .7, nongeo: .7, yeolgi: .25, muneo: .4, bungjang: .35 },
     scene: 'reef', captain: '여 바로 옆입니다. 바닥까지 내리지 말고 중간 수심을 노려 보세요.', hint: '볼락 지그헤드 · 선상 흘림 · 미노우'
   },
   {
@@ -79,7 +79,7 @@ export const LOCATIONS: Location[] = [
     desc: '맑고 푸른 남해 섬 사이 수중여. 참돔과 부시리, 다양한 어종이 섞여 나오는 종합 선물 세트.',
     depth: [24, 68], rocky: .7, current: .9, clarity: 9, water: '#1e6878', deep: '#08283a',
     unlock: 90000, travel: 45, departures: ['dawn', 'morning', 'afternoon', 'night'],
-    species: { chamdom: 1, gamseong: .5, bollak: .4, yeolgi: .45, bangeo: .5, busiri: .6, galchi: .45, noraemi: .5, bungjang: .4, godeungeo: .7, jeongaeng: .7, samchi: .6, muneo: .45, ureok: .5, gwangeo: .4, hanchi: .5, gapo: .35 },
+    species: { okdom: .5, chambok: .4, gaetjangeo: .5, kkachisang: .35, jwichi: .4, sseobaengi: .5, gadarang: .3, mansaegi: .2, dolphin: .06, hongeo: .15, chamdom: 1, gamseong: .5, bollak: .4, yeolgi: .45, bangeo: .5, busiri: .6, galchi: .45, noraemi: .5, bungjang: .4, godeungeo: .7, jeongaeng: .7, samchi: .6, muneo: .45, ureok: .5, gwangeo: .4, hanchi: .5, gapo: .35 },
     scene: 'south', captain: '수심 깊습니다. 타이라바 80g 이상, 바닥 찍으면 바로 감기 시작!', hint: '타이라바 · 지깅 · 카드 채비'
   },
   {
@@ -87,7 +87,7 @@ export const LOCATIONS: Location[] = [
     desc: '해가 지면 수십 척의 갈치배가 집어등을 밝혀 바다 위에 불빛 도시를 만든다. 은빛 갈치가 중층으로 떠오르는 밤.',
     depth: [55, 98], rocky: .3, current: .85, clarity: 12, water: '#12527a', deep: '#04182e',
     unlock: 120000, travel: 90, departures: ['night'],
-    species: { galchi: 1, godeungeo: .5, samchi: .3, hanchi: .45, ojing: .3 },
+    species: { gadarang: .25, hwangsaechi: .1, heunbsang: .2, cheongsang: .15, kkongchifish: .5, cheongeo: .2, gopsang: .15, dolphin: .08, galchi: 1, godeungeo: .5, samchi: .3, hanchi: .45, ojing: .3 },
     scene: 'fleet', captain: '갈치 수심 40에서 60m 사이입니다. 바닥 찍지 말고 중층에서 살살 유혹하세요!', hint: '갈치 기둥줄 채비 · 꽁치살 · 전동릴'
   },
   {
@@ -95,7 +95,7 @@ export const LOCATIONS: Location[] = [
     desc: '수평선까지 짙푸른 동해. 깊고 차가운 물속에 대구·열기·대문어가 살고, 밤이면 오징어배 불빛이 바다를 수놓는다.',
     depth: [38, 125], rocky: .8, current: .6, clarity: 16, water: '#0f4c82', deep: '#031530',
     unlock: 160000, travel: 60, departures: ['dawn', 'morning', 'afternoon', 'night'],
-    species: { daegu: .8, yeolgi: 1, muneo: .9, ojing: 1, bangeo: .7, busiri: .45, godeungeo: .6, ureok: .55, noraemi: .6, agwi: .45, samchi: .35 },
+    species: { myeongtae: .5, imyeonsu: .8, gajami: .6, gopsang: .4, cheongeo: .4, kkongchifish: .6, daege: .5, mink: .05, hongeo: .2, daegu: .8, yeolgi: 1, muneo: .9, ojing: 1, bangeo: .7, busiri: .45, godeungeo: .6, ureok: .55, noraemi: .6, agwi: .45, samchi: .35 },
     scene: 'east', captain: '물이 차고 깊습니다. 전동릴 쓰시는 분들 봉돌 100호 이상 다세요.', hint: '카드 채비 · 지깅 · 문어 채비 · 이카메탈(밤)'
   },
   {
@@ -103,7 +103,7 @@ export const LOCATIONS: Location[] = [
     desc: '화산섬이 아득히 보이는 남쪽 먼바다. 깊은 수중 절벽을 따라 대형 방어·부시리 떼가 회유한다.',
     depth: [70, 150], rocky: .85, current: 1.05, clarity: 26, water: '#0b3f7c', deep: '#020f26',
     unlock: 320000, travel: 120, departures: ['dawn', 'morning', 'afternoon'],
-    species: { bangeo: 1, busiri: 1, chamdom: .55, agwi: .55, yeolgi: .5, samchi: .7, galchi: .3, ojing: .3 },
+    species: { chamchi: .35, hwangdarang: .5, gadarang: .6, cheongsaechi: .3, hwangsaechi: .35, mansaegi: .6, gaebokchi: .35, cheongsang: .35, heunbsang: .4, baeksang: .08, gosangeo: .08, dolphin: .2, mink: .1, humpback: .05, okdom: .3, bangeo: 1, busiri: 1, chamdom: .55, agwi: .55, yeolgi: .5, samchi: .7, galchi: .3, ojing: .3 },
     scene: 'ocean', captain: '대물 포인트입니다! 드랙 점검하시고, 걸리면 옆 사람에게 크게 외쳐 주세요.', hint: '대물 지깅 · 탑워터'
   },
 ];
@@ -254,5 +254,6 @@ export const MISSIONS: Mission[] = [
   { id: 'm_muneo3', name: '빨판과의 줄다리기', desc: '문어 3kg 이상 1마리', reward: 100000 },
   { id: 'm_blue80', name: '회유어 사냥꾼', desc: '방어 또는 부시리 80cm 이상', reward: 150000 },
   { id: 'm_species15', name: '도감 수집가', desc: '도감에 15종 등록', reward: 200000 },
-  { id: 'm_species23', name: '바다의 명인', desc: '23종 모두 도감에 등록', reward: 500000 },
+  { id: 'm_species23', name: '바다의 명인', desc: '도감에 40종 등록', reward: 500000 },
+  { id: 'm_species63', name: '바다의 전설', desc: '도감 63종 모두 등록', reward: 2000000 },
 ];
