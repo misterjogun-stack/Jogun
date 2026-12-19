@@ -205,7 +205,7 @@ export class Menus {
   }
   locCard(l: Location, d: Date) {
     const w = weatherFor(d, l); const temp = surfaceTemp(d, l); const env = this.envFor(l, d, this.depart);
-    const act = activeSpecies(env).slice(0, 6); const mx = Math.max(.01, ...act.map(a => a.a));
+    const act = activeSpecies(env).slice(0, 9); const mx = Math.max(.01, ...act.map(a => a.a));
     const closed = closedList(d, l.id).filter(s => l.species[s.id]);
     const locked = !this.s.unlocked.includes(l.id);
     const canDepart = l.departures.includes(this.depart as any);
@@ -216,8 +216,8 @@ export class Menus {
       <h3>${l.name}</h3>
       <div class="desc">${l.desc}</div>
       <div class="kv"><span>${w.label}</span><span>${w.windLabel} ${w.wind}m/s</span><span>파고 ${w.wave}m</span><span>수온 ${temp}℃</span><span>수심 ${l.depth[0]}~${l.depth[1]}m</span><span>조류 ${td.stage}</span></div>
-      <div class="muted" style="margin-top:6px">출현 예상 어종</div>
-      <div class="sp">${act.length ? act.map(a => `<div class="spb">${a.s.name}<i style="--w:${Math.round(a.a / mx * 100)}%"></i></div>`).join('') : '<span class="muted">이 시기엔 입질이 거의 없어요</span>'}</div>
+      <div class="muted" style="margin-top:6px">출현 예상 어종 <small>(🆕 도감 미등록 · ⭐ 희귀)</small> · 이 포인트 전체 ${Object.keys(l.species).length}종</div>
+      <div class="sp">${act.length ? act.map(a => `<div class="spb">${this.s.dex[a.s.id] ? '' : '🆕 '}${a.s.rarity >= 4 ? '⭐' : ''}${a.s.name}<i style="--w:${Math.round(a.a / mx * 100)}%"></i></div>`).join('') : '<span class="muted">이 시기엔 입질이 거의 없어요</span>'}</div>
       ${closed.length ? `<div class="muted" style="margin-top:6px;color:#ffb3a0">금어기: ${closed.map(s => s.name).join(', ')}</div>` : ''}
       <div class="row" style="margin-top:10px;justify-content:space-between"><span class="muted">추천: ${l.hint}</span>
       ${warn ? `<button class="btn g" disabled>풍랑주의보 · 출항 통제</button>` : !canDepart ? `<button class="btn g" disabled>${l.departures.includes('night') && l.departures.length === 1 ? '야간 출항만 가능' : '이 시간 출항 없음'}</button>` : `<button class="btn" data-loc="${l.id}">채비 준비</button>`}</div>
