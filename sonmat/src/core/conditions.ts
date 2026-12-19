@@ -10,7 +10,7 @@ export interface Weather {
 
 export const SEA_TEMP: Record<string, number[]> = {
   west: [5, 4, 6, 10, 14, 19, 23, 26, 23, 19, 14, 9],
-  south: [12, 11, 12, 14, 17, 20, 23, 26, 24, 21, 18, 14],
+  south: [12, 11, 12, 14, 17, 20, 22, 25, 24, 20, 17, 14],
   far: [14, 13, 14, 16, 18, 21, 24, 27, 25, 22, 19, 16],
   east: [10, 9, 10, 12, 15, 18, 21, 24, 22, 19, 16, 13],
   jeju: [15, 14, 14, 16, 18, 21, 25, 27, 26, 23, 20, 17],
@@ -70,7 +70,7 @@ export function weatherFor(date: Date, loc: Location): Weather {
   if (r() < 0.07) wind += 5; // 가끔 강풍
   wind = Math.round(wind * 10) / 10;
   const dirIdx = winter ? (r() < .7 ? 7 : 0) : summer ? (r() < .6 ? 4 : 5) : Math.floor(r() * 8);
-  const wave = Math.round((0.25 + wind * 0.14 + r() * 0.3) * 10) / 10;
+  const wave = Math.round((0.2 + wind * 0.1 + r() * 0.25) * 10) / 10;
   const cloud = kind === 'clear' ? 0.1 + r() * .15 : kind === 'cloudy' ? .45 + r() * .2 : kind === 'fog' ? .5 : .85;
   const fog = kind === 'fog' ? 0.75 + r() * .25 : kind === 'rain' ? .35 : kind === 'overcast' ? .15 : .03;
   const rain = kind === 'rain' ? .5 + r() * .5 : 0;
@@ -129,6 +129,39 @@ function monthFactor(s: Species, date: Date): number {
   return s.months[m] * (1 - f) + s.months[(m + 1) % 12] * f;
 }
 
+
+// ── 실제 바다낚시 지수(물때·수온·파고·풍속)를 근거로 한 보정 ──
+// 파고 1m 이상이면 선상낚시 자제 권고, 1.5m 이상은 '매우 나쁨'. 입질은 완전히 끊기지 않게 하한을 둔다.
+export function seaFactor(w: Weather): number {
+  const wv = w.wave;
+  const fw = wv <= .6 ? 1 : wv <= 1 ? 1 - (wv - .6) * .375 : wv <= 1.5 ? .85 - (wv - 1) * .5 : Math.max(.4, .6 - (wv - 1.5) * .3);
+  const fd = w.wind <= 8 ? 1 : w.wind <= 12 ? 1 - (w.wind - 8) * .0375 : .7;
+  return Math.max(.4, fw * fd);
+}
+const WEAK_CURRENT = ['jjukkumi', 'gapo', 'muneo', 'nakji', 'ojing', 'hanchi'];       // 두족류: 조류가 약한 소조기에 유리
+const STRONG_CURRENT = ['chamdom', 'gamseong', 'nongeo', 'bangeo', 'doldom', 'gwangeo']; // 조류 센 사리(대조기)에 활발
+export function tideKindFactor(id: string, strength: number): number {
+  const k = Math.max(0, Math.min(1, (strength - .32) / .68)); // 0=조금 · 1=사리
+  if (WEAK_CURRENT.includes(id)) return 1.1 - k * .2;
+  if (STRONG_CURRENT.includes(id)) return .9 + k * .3;
+  return .95 + k * .1;
+}
+export function tideKindLabel(strength: number): string {
+  return strength > .8 ? '사리(대조기)' : strength < .5 ? '조금(소조기)' : '중물';
+}
+// 낚시지수 0~100: 물때 · 수온 · 파고 · 풍속 종합
+export function fishingIndex(env: Env): { score: number; label: string; color: string } {
+  const t = surfaceTemp(env.date, env.loc);
+  const tideS = .3 + (env.tideStrength - .32) / .68 * .7;
+  const tempS = t >= 15 && t <= 22 ? 1 : t < 15 ? Math.max(0, (t - 5) / 10) : Math.max(0, (30 - t) / 8);
+  const wv = env.weather.wave, wd = env.weather.wind;
+  const waveS = wv <= .5 ? 1 : wv <= 1 ? 1 - (wv - .5) * .8 : wv <= 1.5 ? .6 - (wv - 1) * 1.0 : Math.max(0, .1 - (wv - 1.5) * .1);
+  const windS = wd <= 5 ? 1 : wd <= 10 ? 1 - (wd - 5) * .08 : wd <= 14 ? .6 - (wd - 10) * .14 : 0;
+  const score = Math.round(100 * (.25 * tideS + .2 * tempS + .4 * waveS + .15 * windS));
+  const [label, color] = score >= 80 ? ['매우좋음', '#7dffb0'] : score >= 65 ? ['좋음', '#b6f07a'] : score >= 52 ? ['보통', '#ffe48a'] : score >= 38 ? ['나쁨', '#ffb070'] : ['매우나쁨', '#ff7a6a'];
+  return { score, label, color };
+}
+
 // 포인트 · 시간에 따른 어종별 활성도 (0~1.5)
 export function speciesActivity(env: Env, s: Species): number {
   const base = env.loc.species[s.id] || 0;
@@ -143,11 +176,12 @@ export function speciesActivity(env: Env, s: Species): number {
   const wk = env.weather.kind;
   if (wk === 'overcast' || wk === 'rain') w *= s.murky > 0 ? 1.15 : 0.9;
   if (wk === 'clear' && p === 'day') w *= s.murky < 0 ? 1.05 : 0.92;
-  if (env.weather.wave > 2) w *= 0.8;
+  w *= seaFactor(env.weather);
   // 물때: 적당한 조류가 최고, 물돌이 때 입질 상승
   const tide = tideAt(env.date, env.hour, env.tideStrength);
   const c = tide.speed * env.loc.current;
   let tf2 = 0.75 + 0.45 * Math.exp(-Math.pow((c - 0.55) / 0.35, 2));
+  tf2 *= tideKindFactor(s.id, env.tideStrength);
   if (tide.slack && (s.id === 'chamdom' || s.id === 'gamseong' || s.id === 'nongeo' || s.id === 'bangeo')) tf2 += 0.25;
   // 달빛: 오징어·갈치는 어두운 밤에 집어등 효과 ↑
   let moon = 1;

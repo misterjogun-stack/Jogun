@@ -2,7 +2,7 @@
 import { SPECIES, SP, Species, isClosed, legalLimit } from '../data/species';
 import { LOCATIONS, LOC, RODS, REELS, LINES, LEADERS, RIGS, BAITS, HOOKS, NETS, COOLERS, LIGHTS, SINKERS, SINKER_PRICE, MISSIONS, ALL_ITEMS, CAT_LABEL, Location, Item, Rig } from '../data/world';
 import { SaveData, level, save as persist } from '../core/save';
-import { weatherFor, surfaceTemp, lunarAge, mulTtae, moonPhaseLabel, activeSpecies, DEPART_HOUR, DEPART_LABEL, fmtDate, closedList, recommendedSinker, tideAt, Env } from '../core/conditions';
+import { fishingIndex, tideKindLabel, weatherFor, surfaceTemp, lunarAge, mulTtae, moonPhaseLabel, activeSpecies, DEPART_HOUR, DEPART_LABEL, fmtDate, closedList, recommendedSinker, tideAt, Env } from '../core/conditions';
 import { rigAccepts, resolveGear } from '../sim/fishing';
 import { sfx } from '../core/audio';
 import { josa } from '../core/josa';
@@ -215,7 +215,7 @@ export class Menus {
       <div class="cat">${l.cat} · ${l.platform === 'pier' ? '걸어서 · 무료' : `배 이동 ${l.travel}분`}</div>
       <h3>${l.name}</h3>
       <div class="desc">${l.desc}</div>
-      <div class="kv"><span>${w.label}</span><span>${w.windLabel} ${w.wind}m/s</span><span>파고 ${w.wave}m</span><span>수온 ${temp}℃</span><span>수심 ${l.depth[0]}~${l.depth[1]}m</span><span>조류 ${td.stage}</span></div>
+      <div class="kv"><span>${w.label}</span><span>${w.windLabel} ${w.wind}m/s</span><span>파고 ${w.wave}m</span><span>수온 ${temp}℃</span><span>수심 ${l.depth[0]}~${l.depth[1]}m</span><span>조류 ${td.stage}</span><span>${tideKindLabel(env.tideStrength)}</span><span>낚시지수 <b style="color:${fishingIndex(env).color}">${fishingIndex(env).label}</b></span></div>
       <div class="muted" style="margin-top:6px">출현 예상 어종 <small>(🆕 도감 미등록 · ⭐ 희귀)</small> · 이 포인트 전체 ${Object.keys(l.species).length}종</div>
       <div class="sp">${act.length ? act.map(a => `<div class="spb">${this.s.dex[a.s.id] ? '' : '🆕 '}${a.s.rarity >= 4 ? '⭐' : ''}${a.s.name}<i style="--w:${Math.round(a.a / mx * 100)}%"></i></div>`).join('') : '<span class="muted">이 시기엔 입질이 거의 없어요</span>'}</div>
       ${closed.length ? `<div class="muted" style="margin-top:6px;color:#ffb3a0">금어기: ${closed.map(s => s.name).join(', ')}</div>` : ''}

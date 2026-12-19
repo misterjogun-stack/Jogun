@@ -1,6 +1,6 @@
 // 인게임 HUD — 조작 패드 · 장력계 · 어군탐지기 · 알림 · 어획 카드
 import { FishingSim } from '../sim/fishing';
-import { Env, fmtHour, periodOf, PERIOD_LABEL, tideAt, mulTtae, surfaceTemp, activeSpecies } from '../core/conditions';
+import { Env, fmtHour, periodOf, PERIOD_LABEL, tideAt, mulTtae, surfaceTemp, activeSpecies, fishingIndex, tideKindLabel } from '../core/conditions';
 import { Species, galchiJi } from '../data/species';
 import { sfx, vibrate } from '../core/audio';
 import { Underwater } from './underwater';
@@ -260,9 +260,9 @@ export class Hud {
     this.mBottom.textContent = `바닥 ${sim.bottom.toFixed(1)}m`;
     const [kg, cap] = this.ctl.coolerInfo();
     // 상단 조건
-    const h = env.hour; const p = periodOf(h, env.date.getMonth()); const td = tideAt(env.date, h, env.tideStrength);
+    const h = env.hour; const p = periodOf(h, env.date.getMonth()); const td = tideAt(env.date, h, env.tideStrength); const fi = fishingIndex(env);
     this.cLoc.textContent = env.loc.name;
-    this.cRow.innerHTML = `<span><b>${fmtHour(h)}</b> ${PERIOD_LABEL[p]}</span><span>${env.weather.label}</span><span>${env.weather.windLabel} <b>${env.weather.wind}</b>m/s</span><span>파고 ${env.weather.wave}m</span><span>수온 <b>${surfaceTemp(env.date, env.loc)}</b>℃</span><span>${mulTtae(env.moonAge).label} · ${td.stage}</span><span>쿨러 <b>${kg.toFixed(1)}</b>/${cap}kg</span>`;
+    this.cRow.innerHTML = `<span><b>${fmtHour(h)}</b> ${PERIOD_LABEL[p]}</span><span>${env.weather.label}</span><span>${env.weather.windLabel} <b>${env.weather.wind}</b>m/s</span><span>파고 ${env.weather.wave}m</span><span>수온 <b>${surfaceTemp(env.date, env.loc)}</b>℃</span><span>${mulTtae(env.moonAge).label} ${tideKindLabel(env.tideStrength)} · ${td.stage}</span><span>낚시지수 <b style="color:${fi.color}">${fi.label}</b></span><span>쿨러 <b>${kg.toFixed(1)}</b>/${cap}kg</span>`;
     this.updateButtons(sim);
     this.tutorial(sim);
   }
