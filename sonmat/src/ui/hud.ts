@@ -306,7 +306,7 @@ export class Hud {
       case 'tangle': label = '엉킨 줄 푸는 중…'; dis = true; break;
       case 'moving': label = '포인트로 이동 중…'; dis = true; break;
       case 'reup': label = `채비 거두는 중… ${sim.lineOut.toFixed(0)}m`; cls += ' wait'; break;
-      default: label = '잡았다!'; dis = true;
+      default: label = '잡았다!'; dis = true; cls += ' gone';
     }
     if (b.textContent !== label) b.textContent = label;
     if (b.className !== cls) b.className = cls; b.disabled = dis;

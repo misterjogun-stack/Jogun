@@ -7,6 +7,7 @@ import { Menus, GameAPI } from './ui/menus';
 import { Hud } from './ui/hud';
 import { load, save as persist, reset, SaveData } from './core/save';
 import { sfx, vibrate } from './core/audio';
+function tapPattern(st: string | undefined, str: number): number | number[] { switch (st) { case 'squid': return [10, 60, 28]; case 'ribbon': return [8, 40, 8, 40, 8]; case 'cautious': return 8 + str * 6; case 'eel': return [12, 30, 12, 30, 40]; case 'heavy': case 'weight': case 'flounder': return 28 + str * 18; case 'strike': case 'tairaba': return [30, 25, 30]; default: return 15 + str * 15; } }
 import { LOC, RIGS, COOLERS, MISSIONS, Location, LOCATIONS, ALL_ITEMS } from './data/world';
 import { SP, Species, legalMeasure, legalLimit, weightOf } from './data/species';
 import { makeFishModel, FishModel, renderThumb } from './gfx/fishmodels';
@@ -37,7 +38,7 @@ class Game implements GameAPI {
   splash: { pts: THREE.Points; pos: Float32Array; vel: Float32Array; life: Float32Array; n: number };
   peers: Peer[] = [];
   targetId = '';
-  dragVibT = 0;
+  dragVibT = 0; fightVibT = 0;
   thumbs = new Map<string, string>(); frameT = 0; frames = 0; pr = 1; prMax = 1.5; timeAcc = 0;
   npc: { name?: string; st: number; t: number; fish: FishModel | null; seat: number; next: number; line?: THREE.Line; sp?: Species; len: number; dur: number; from?: THREE.Vector3; tag?: THREE.Sprite; tagName?: string }[] = [];
   lastT = performance.now(); setT = 0;
@@ -253,7 +254,7 @@ class Game implements GameAPI {
       case 'drop': sfx.clutch(); break;
       case 'clutch': sfx.clutch(); break;
       case 'bottom': sfx.bottom(); vibrate(vib, 25); hud.toast(`바닥! 수심 ${s.rigDepth.toFixed(1)}m — 살짝 감아 띄우세요`, 'info', 2200); this.world.tackle.vib = .5; break;
-      case 'tap': { const str = e.data.str; if (!s.isFloat()) sfx.tick(Math.min(1.2, str)); vibrate(vib, 15 + str * 15); this.world.tackle.vib = Math.max(this.world.tackle.vib, (s.isFloat() ? .15 : .4) + str * (s.isFloat() ? .2 : .6)); if (assist) hud.cue(s.isFloat() ? '찌 깜빡…' : '툭', '', 350); if (s.isFloat()) this.ripple(this.world.tackle.float.position, .5 + str * .3); break; }
+      case 'tap': { const str = e.data.str; if (!s.isFloat()) sfx.tick(Math.min(1.2, str)); vibrate(vib, tapPattern(s.bite?.sp.bite, str)); this.world.tackle.vib = Math.max(this.world.tackle.vib, (s.isFloat() ? .15 : .4) + str * (s.isFloat() ? .2 : .6)); if (assist) hud.cue(s.isFloat() ? '찌 깜빡…' : '툭', '', 350); if (s.isFloat()) this.ripple(this.world.tackle.float.position, .5 + str * .3); break; }
       case 'pull': if (s.isFloat()) { this.ripple(this.world.tackle.float.position, 1.4); setTimeout(() => this.ripple(this.world.tackle.float.position, 1), 180); } sfx.thump(1); vibrate(vib, 45); this.world.tackle.vib = 1.2; if (assist) hud.cue(s.isFloat() ? '찌가 쑥! 챔질!' : e.data?.squid ? '멈칫! 챔질!' : e.data?.strike ? '쾅! 챔질!' : '끌고 간다! 챔질!', 'warn', this.save.settings.mode === 'easy' ? 1800 : 900); if (s.isFloat()) this.spawnSplash(new THREE.Vector3(s.rigPos.x, 0, s.rigPos.z), 4, .6); break;
       case 'weight': vibrate(vib, 20); if (assist) hud.cue('묵직…', '', 900); break;
       case 'bitestart': break;
@@ -268,10 +269,10 @@ class Game implements GameAPI {
         if (this.hud.tutStep >= 0) this.hud.tutStep = 1; break;
       }
       case 'multi': { hud.toast(e.text!, 'good'); const f = s.fish[s.fish.length - 1]; const m = makeFishModel(f.sp, f.len); m.setPose('fight'); this.world.scene.add(m.group); this.fishM.push(m); sfx.thump(.7); break; }
-      case 'run': break;
+      case 'run': vibrate(vib, [30, 20, 55]); break;
       case 'shake': vibrate(vib, [20, 30, 20]); break;
-      case 'jump': hud.cue('점프!', 'warn'); hud.toast(e.text!, 'warn', 1800); sfx.splash(1.2); this.spawnSplash(s.fish[0].pos, 22, 3); break;
-      case 'charge': hud.toast(e.text!, 'warn', 1800); break;
+      case 'jump': vibrate(vib, [70, 30, 70]); hud.cue('점프!', 'warn'); hud.toast(e.text!, 'warn', 1800); sfx.splash(1.2); this.spawnSplash(s.fish[0].pos, 22, 3); break;
+      case 'charge': vibrate(vib, [18, 18, 18, 18, 18, 18]); hud.toast(e.text!, 'warn', 1800); break;
       case 'spin': if (Math.random() < .5) hud.toast('몸을 비틀며 버틴다!', 'warn', 1400); break;
       case 'surface': {
         const f = s.fish[0]; sfx.splash(1); this.spawnSplash(f.pos, 18, 2);
@@ -332,8 +333,8 @@ class Game implements GameAPI {
     { const W = this.world, B = W.tackle.board, L0 = list[0].len; const LA: any = this.land;
       LA.bx0 = B.position.x; LA.zk = 1;
       // 보이는 가로 폭이 고기 길이의 1.5배쯤 되도록 줄자까지의 거리를 정한다
-      const Ld = Math.min(L0, 220); const wantW = Math.max(.24, Ld / 100 * 1.55); const half = THREE.MathUtils.degToRad(W.camera.fov / 2);
-      LA.bd = THREE.MathUtils.clamp(1.5 * wantW / (2 * Math.tan(half) * W.camera.aspect), .45, 7); LA.fc = -.63 + Ld / 200; W.scene.attach(B); }
+      const sq0 = ['squid', 'cuttle'].includes(list[0].sp.body); const Ld = Math.min(L0, 220); const wantW = Math.max(.24, Ld / 100 * (sq0 ? 1.8 : 1.55)); const half = THREE.MathUtils.degToRad(W.camera.fov / 2);
+      LA.bd = THREE.MathUtils.clamp(1.5 * wantW / (2 * Math.tan(half) * W.camera.aspect), .45, 7); LA.fc = -.63 + Ld / (sq0 ? 147 : 200); W.scene.attach(B); }
     (this.splash.pts.material as THREE.PointsMaterial).size = .028;
     setTimeout(() => sfx.drip(), 350);
     if (this.hud.tutStep >= 0) { this.hud.endTutorial(); this.save.tutorial = true; this.save.counters.simpleTut = 1; persist(this.save); }
@@ -448,7 +449,7 @@ class Game implements GameAPI {
       W.lookPitch += (-1.36 - W.lookPitch) * Math.min(1, dt * 4); W.lookYaw += (0 - W.lookYaw) * Math.min(1, dt * 4);
       const k = Math.min(1, L.t / 1.15); const e = k * k * (3 - 2 * k);
       L.models.forEach((m, i) => {
-        const L0 = L.list[i]?.len || 30; const target = bw.clone().addScaledVector(bx, -.63 + Math.min(L0, 220) / 200).add(new THREE.Vector3(0, .05 + i * .06, (i - (L.models.length - 1) / 2) * .12));
+        const L0 = L.list[i]?.len || 30; const target = bw.clone().addScaledVector(bx, -.63 + Math.min(L0, 220) / (['squid', 'cuttle'].includes(L.list[i]?.sp.body) ? 100 : 200)).add(new THREE.Vector3(0, .05 + i * .06, (i - (L.models.length - 1) / 2) * .12));
         const p = L.from[i].clone().lerp(target, e); p.y += Math.sin(e * Math.PI) * 1.4; m.group.position.copy(p);
         m.setPose('hold'); m.update(dt, W.t);
         if (k >= 1) {
@@ -805,6 +806,8 @@ class Game implements GameAPI {
     }
     // 드랙이 풀리면 초릿대가 부르르
     if (s.dragSlip > .05) W.tackle.vib = Math.max(W.tackle.vib, Math.min(.9, .25 + s.dragSlip * .35));
+    // 파이팅 중 묵직한 떨림: 고기 무게와 줄 장력에 비례
+    if (s.phase === 'fight' && s.fish[0]) { this.fightVibT -= dt; if (this.fightVibT <= 0) { const k = Math.min(1, s.tension / Math.max(.1, Math.min(s.gear.line.str, s.gear.leader.str))); this.fightVibT = .5 - k * .22; if (k > .3) vibrate(this.save.settings.vibrate, 8 + k * 16 + Math.min(14, s.fish[0].w * 1.4)); } }
     if (s.dragSlip > .05) { this.dragVibT -= dt; if (this.dragVibT <= 0) { this.dragVibT = .28; vibrate(this.save.settings.vibrate, 12 + Math.min(20, s.dragSlip * 20)); } }
     // 소리
     const night = W.night;

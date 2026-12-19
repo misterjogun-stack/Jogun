@@ -380,3 +380,4 @@ body.simple.canwalk #reelPad,body.simple.candrive #reelPad,body.simple.swimming 
 #nav .nvc b{font-size:12px;margin-top:10px}
 #nav .nvt{display:flex;flex-direction:column;gap:2px;font-size:12px;min-width:112px}#nav .nvt span:first-child{font-size:15px;font-weight:700}
 #nav .nvb{height:5px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:3px}#nav .nvb u{display:block;height:100%;width:0;background:var(--org)}
+#bMain.gone{opacity:0;pointer-events:none}
