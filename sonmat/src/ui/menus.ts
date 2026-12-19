@@ -93,6 +93,7 @@ export class Menus {
             <button class="tile" data-go="settings">설정<small>그래픽·소리</small></button>
             <button class="tile" data-act="howto">조작법<small>처음이라면</small></button>
           </div>
+          <div class="credit"><span>만든 사람 <b>조군</b></span><button data-go="feedback">💬 건의·개선 보내기</button><a href="https://instagram.com/soowan_jg" target="_blank" rel="noopener">@soowan_jg</a></div>
           ${isInstalled() ? '' : `<button class="install" data-act="install"><img src="./icon-192.png" alt=""><span><b>홈 화면에 앱으로 설치</b><small>전체 화면 · 아이콘으로 바로 실행 · 한 번 열면 오프라인으로도 실행</small></span></button>`}
         </div>
       </div></div>`;
@@ -116,6 +117,7 @@ export class Menus {
             <button class="tile" data-go="settings">⚙ 설정<small>그래픽·소리</small></button>
           </div>
           <div class="pbar"><span>보유 <b>${won(s.money)}</b></span><span>잡은 고기 <b>${s.stats.fish}</b>마리</span></div>
+          <div class="credit"><span>만든 사람 <b>조군</b></span><button data-go="feedback">💬 건의·개선 보내기</button><a href="https://instagram.com/soowan_jg" target="_blank" rel="noopener">@soowan_jg</a></div>
         </div>
       </div></div>`;
   }
@@ -421,6 +423,14 @@ export class Menus {
       return `<div class="card"><div class="row" style="justify-content:space-between"><div><h3 style="font-size:16px">${m.name}</h3><div class="muted">${m.desc}</div></div><div style="text-align:right"><div class="pr" style="color:var(--gold);font-weight:800">${won(m.reward)}</div>${claimed ? '<span class="badge ok">완료</span>' : done ? `<button class="btn" data-claim="${m.id}">보상 받기</button>` : ''}</div></div><div class="prog"><i style="width:${Math.min(100, a / b * 100)}%"></i></div><div class="muted" style="margin-top:4px">${Math.min(a, b)} / ${b}</div></div>`;
     }).join('')}</div>`;
   }
+  r_feedback() {
+    const kinds: [string, string][] = [['개선', '👍 개선했으면 해요'], ['오류', '🐞 오류 신고'], ['아이디어', '💡 이런 기능 넣어줘요']];
+    return `<div class="wrap" style="max-width:520px">${this.head('건의·개선 보내기', 'settings')}
+      <div class="card"><p class="muted">적어서 보내기를 누르면 내용이 복사되고 인스타그램 <b>@soowan_jg</b> DM 창이 열려요. 붙여넣기만 하면 돼요.</p>
+      <div class="seg" id="fbKind">${kinds.map(([k, l], i) => `<button class="${i === 0 ? 'on' : ''}" data-fbk="${k}">${l}</button>`).join('')}</div>
+      <textarea id="fbText" rows="6" maxlength="800" placeholder="예) 대구가 너무 안 물어요 / 찌낚시 화면이 어두워요" style="width:100%;margin-top:10px;border-radius:12px;padding:10px;background:rgba(255,255,255,.08);color:inherit;border:1px solid var(--line);font:inherit"></textarea>
+      <button class="big" data-act="fbsend" style="margin-top:10px">📨 복사하고 DM 열기</button></div></div>`;
+  }
   // ── 설정 ──
   r_settings() {
     const st = this.s.settings;
@@ -433,6 +443,7 @@ export class Menus {
       <div class="card"><h3 style="font-size:15px">시간 흐름</h3>${seg('timeSpeed', [[15, '느리게'], [30, '보통'], [60, '빠르게']])}<p class="muted">보통: 실제 2분 = 게임 1시간</p></div>
       <div class="card"><h3 style="font-size:15px">입질 도우미</h3>${seg('assist', [[true, '켜기'], [false, '끄기 (실전)']])}<p class="muted">켜면 입질·챔질 타이밍을 글자로도 알려 줘요. 끄면 초릿대·소리·장력만으로 읽어야 해요.</p></div>
       <div class="card"><h3 style="font-size:15px">조작 위치</h3>${seg('lefty', [[false, '오른손 릴'], [true, '왼손 릴']])}</div>
+      <div class="card"><h3 style="font-size:15px">만든 사람</h3><p class="muted">바다 손맛은 미용실 원장 조군이 만들었어요. 불편한 점이나 바라는 점을 인스타 DM으로 보내 주세요.</p><button class="btn" data-go="feedback">💬 건의·개선 보내기</button></div>
       <div class="card"><button class="btn g" data-act="reset">모든 기록 초기화</button></div></div>`;
   }
   // ── 일시정지 ──
@@ -507,6 +518,7 @@ export class Menus {
     if (d.buys) { const h = Number(d.buys); if (s.money >= SINKER_PRICE[h]) { s.money -= SINKER_PRICE[h]; s.sinkers.push(h); s.sinkers.sort((a, b) => a - b); persist(s, true); sfx.coin(); } return this.show('shop'); }
     if (d.dex) { this.dexSel = d.dex; return this.show('dex'); }
     if (d.claim) { const m = MISSIONS.find(x => x.id === d.claim)!; if (s.missions[m.id] !== 2) { s.missions[m.id] = 2; s.money += m.reward; persist(s, true); sfx.mission(); } return this.show('missions'); }
+    if ((d as any).fbk) { this.el.querySelectorAll('#fbKind button').forEach(b => b.classList.toggle('on', b === (e.target as HTMLElement).closest('button'))); return; }
     if (d.set) {
       const v = d.v === 'true' ? true : d.v === 'false' ? false : isNaN(Number(d.v)) ? d.v : Number(d.v);
       (s.settings as any)[d.set] = v; persist(s, true); this.g.applySettings(); return this.show('settings');
@@ -531,6 +543,14 @@ export class Menus {
       case 'endTrip': return this.confirm('입항할까요?', '오늘 낚시를 마치고 항구로 돌아갑니다. 쿨러에 담은 고기는 모두 기록돼요.', [['no', '더 낚을래요', () => { }], ['yes', '입항하기', () => this.g.endTrip()]]);
       case 'tourclaim': { const wk = weekKey(), mine = this.s.counters['tour_' + wk] || 0; const rk = standings(mine).findIndex(x => x.me); if (mine && rk >= 0 && rk < 3 && !this.s.counters['tourc_' + wk]) { this.s.counters['tourc_' + wk] = 1; this.s.money += TOUR_REWARD[rk]; persist(this.s, true); sfx.mission(); } return this.show('tour'); }
       case 'dexback': this.dexSel = ''; return this.show('dex');
+      case 'fbsend': {
+        const kind = (this.el.querySelector('#fbKind .on') as HTMLElement | null)?.dataset.fbk || '개선';
+        const t = ((this.el.querySelector('#fbText') as HTMLTextAreaElement | null)?.value || '').trim();
+        const msg = `[바다 손맛 ${kind}]\n${t || '(내용을 적어 주세요)'}\n— ${navigator.userAgent.includes('iPhone') ? 'iPhone' : '기기'} · v40`;
+        try { navigator.clipboard?.writeText(msg).catch(() => { }); } catch { /* 복사 실패해도 DM은 연다 */ }
+        window.open('https://ig.me/m/soowan_jg', '_blank', 'noopener');
+        return;
+      }
       case 'howto': return this.howto();
       case 'install': return this.install();
       case 'reset': return this.confirm('정말 초기화할까요?', '보유 금액, 장비, 도감, 기록이 모두 지워지고 되돌릴 수 없어요.', [['no', '취소', () => { }], ['yes', '초기화', () => { this.g.resetAll(); this.show('title'); }]]);
