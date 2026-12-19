@@ -370,3 +370,5 @@ body.simple.canwalk #reelPad,body.simple.candrive #reelPad,body.simple.swimming 
 
 #netBadge{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--st,0px) + 6px);z-index:30;padding:3px 10px;border-radius:12px;background:rgba(8,24,38,.62);color:#cfeaff;font:600 12px/1.4 system-ui,sans-serif;display:none;pointer-events:none}
 #netBadge.on{display:block}
+
+.dxh{margin:14px 2px 6px;font-size:15px;color:var(--org)}.dxh small{color:var(--mute);font-size:12px;margin-left:6px}

@@ -79,7 +79,7 @@ export class Menus {
     return `<div class="wrap title">
       <div><div class="logo">바다 손맛<small>한국 바다낚시 시뮬레이터 · 선상 · 방파제</small></div></div>
       <div>
-        <div class="pbar"><span>낚시 레벨 <b>Lv.${lv.lv}</b></span><span>보유 <b>${won(this.s.money)}</b></span><span>도감 <b>${dexN}/23</b></span></div>
+        <div class="pbar"><span>낚시 레벨 <b>Lv.${lv.lv}</b></span><span>보유 <b>${won(this.s.money)}</b></span><span>도감 <b>${dexN}/${SPECIES.length}</b></span></div>
         <div class="tmenu">
           <div class="seg mode"><button class="${(this.s.settings.mode as string) === 'easy' ? 'on' : ''}" data-act="mode_easy">🎣 초보 모드<small>채비 자동 · 쉬운 조작</small></button><button class="${this.s.settings.mode === 'pro' ? 'on' : ''}" data-act="mode_pro">🏆 선수 모드<small>채비·드랙 직접</small></button></div>
           <button class="big" data-go="map">낚시 시작</button>
@@ -351,8 +351,8 @@ export class Menus {
   r_dex() {
     const n = Object.keys(this.s.dex).length;
     if (this.dexSel) return this.dexDetail(SP[this.dexSel]);
-    return `<div class="wrap">${this.head(`어종 도감 ${n}/23`, this.g.inTrip ? 'pause' : 'title')}
-      <div class="dex">${SPECIES.map(s => { const d = this.s.dex[s.id]; return `<button class="dx ${d ? '' : 'no'}" data-dex="${s.id}"><img data-th="${s.id}" alt="${d ? s.name : '미발견'}"><b>${d ? s.name : '???'}</b><small>${d ? `최대 ${d.bestLen}cm · ${d.count}마리` : '아직 못 잡았어요'}</small></button>`; }).join('')}</div></div>`;
+    return `<div class="wrap">${this.head(`어종 도감 ${n}/${SPECIES.length}`, this.g.inTrip ? 'pause' : 'title')}
+      ${[4, 3, 2, 1].map(r => { const L = SPECIES.filter(s => s.rarity === r); if (!L.length) return ''; const got = L.filter(s => this.s.dex[s.id]).length; const nm = ['', '흔함', '보통', '귀함', '희귀'][r]; return `<h3 class="dxh">${'★'.repeat(r)} ${nm} <small>${got}/${L.length}</small></h3><div class="dex">${L.map(s => { const d = this.s.dex[s.id]; return `<button class="dx ${d ? '' : 'no'}" data-dex="${s.id}"><img data-th="${s.id}" alt="${d ? s.name : '미발견'}"><b>${d ? s.name : '???'}</b><small>${d ? `최대 ${d.bestLen}cm · ${d.count}마리` : '아직 못 잡았어요'}</small></button>`; }).join('')}</div>`; }).join('')}</div>`;
   }
   dexDetail(s: Species) {
     const d = this.s.dex[s.id]; const mx = Math.max(...s.months);

@@ -109,7 +109,7 @@ function makeUniforms(sp: Species): FU {
     uTime: { value: 0 }, uAmp: { value: .02 }, uFreq: { value: 6 }, uK: { value: 4 }, uCurl: { value: 0 }, uMode: { value: 0 },
     uCA: { value: new THREE.Color(sp.col[0]) }, uCB: { value: new THREE.Color(sp.col[1]) }, uCC: { value: new THREE.Color(sp.col[2]) }, uCD: { value: new THREE.Color(sp.col[3]) },
     uPat: { value: sp.pattern }, uUnder: { value: 0 }, uWater: { value: new THREE.Color('#0e2f33') },
-    uScaleK: { value: sp.body === 'octopus' || sp.body === 'squid' || sp.body === 'cuttle' || sp.body === 'crab' ? 0 : sp.body === 'ribbon' ? .12 : sp.body === 'eel' ? .3 : sp.body === 'angler' ? .08 : sp.body === 'flat' ? .75 : 1 }, uBump: { value: .0006 },
+    uScaleK: { value: sp.body === 'octopus' || sp.body === 'whale' || sp.body === 'squid' || sp.body === 'cuttle' || sp.body === 'crab' ? 0 : sp.body === 'shark' ? .12 : sp.body === 'ribbon' ? .12 : sp.body === 'eel' ? .3 : sp.body === 'angler' ? .08 : sp.body === 'flat' ? .75 : 1 }, uBump: { value: .0006 },
   };
 }
 function fishMat(U: FU, kind: number, opts: THREE.MeshPhysicalMaterialParameters) {
@@ -189,8 +189,8 @@ const BASE: Record<string, Cfg> = {
   deep: { h: [[0, 0], [.04, .09], [.12, .2], [.32, .25], [.55, .21], [.78, .115], [.9, .08], [1, .07]], w: .36, tail: 'fork', tailS: .2, dorsal: [[.16, .66, .075, true]], anal: [[.55, .72, .06]], eye: .036, eyeU: .1, eyeY: .05, pect: .09, mode: 0, k: 4 },
   rock: { h: [[0, 0], [.04, .1], [.15, .17], [.35, .18], [.62, .13], [.85, .085], [1, .075]], w: .5, tail: 'round', tailS: .17, dorsal: [[.15, .58, .085, true], [.6, .78, .06, false]], anal: [[.58, .74, .06]], eye: .045, eyeU: .11, eyeY: .05, pect: .1, mode: 0, k: 4 },
   ribbon: { h: [[0, 0], [.015, .03], [.06, .05], [.3, .055], [.7, .035], [.95, .006], [1, 0]], w: .22, tail: 'none', tailS: 0, dorsal: [[.06, .97, .022, false]], anal: [], eye: .018, eyeU: .045, eyeY: .012, pect: .025, mode: 1, k: 10 },
-  shark: { h: [[0, 0], [.03, .04], [.1, .085], [.3, .125], [.55, .115], [.78, .072], [.92, .05], [1, .045]], w: .85, tail: 'fork', tailS: .26, dorsal: [[.32, .45, .13, false], [.68, .76, .04, false]], anal: [[.7, .8, .03]], eye: .011, eyeU: .06, eyeY: .02, pect: .15, mode: 0, k: 3.4 },
-  whale: { h: [[0, 0], [.02, .06], [.08, .13], [.3, .18], [.5, .19], [.75, .11], [.92, .045], [1, .025]], w: .85, tail: 'fork', tailS: .2, dorsal: [[.64, .74, .05, false]], anal: [], eye: .012, eyeU: .12, eyeY: .01, pect: .12, mode: 0, k: 3 },
+  shark: { h: [[0, 0], [.015, .018], [.06, .06], [.14, .105], [.3, .135], [.5, .125], [.74, .078], [.9, .045], [1, .035]], w: .9, tail: 'fork', tailS: .32, dorsal: [[.34, .5, .2, false], [.7, .78, .05, false]], anal: [[.72, .82, .035]], eye: .009, eyeU: .07, eyeY: .015, pect: .26, mode: 0, k: 3.4 },
+  whale: { h: [[0, 0], [.015, .05], [.07, .125], [.3, .185], [.5, .195], [.75, .105], [.92, .04], [1, .02]], w: .8, tail: 'fork', tailS: .26, dorsal: [[.66, .76, .06, false]], anal: [], eye: .008, eyeU: .14, eyeY: -.01, pect: .24, mode: 0, k: 3 },
   eel: { h: [[0, 0], [.02, .028], [.08, .04], [.5, .042], [.85, .028], [1, .004]], w: .9, tail: 'none', tailS: 0, dorsal: [[.22, 1.0, .018, false]], anal: [[.42, 1.0, .016]], eye: .013, eyeU: .035, eyeY: .012, pect: .025, mode: 1, k: 9 },
 };
 const SPECIFIC: Record<string, Partial<Cfg> & { hs?: number }> = {
