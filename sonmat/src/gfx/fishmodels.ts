@@ -251,6 +251,17 @@ function buildFish(sp: Species, U: FU, g: THREE.Group) {
   }
   const eu = cfg.eyeU; const ey = cfg.eyeY ?? lerpProf(hP, eu) * .35;
   addEyes(g, U, .5 - eu, ey, lerpProf(wP, eu) * .82, cfg.eye * .8, sp.id === 'galchi' ? '#e8eef2' : sp.id === 'chamdom' ? '#e0b070' : '#c9b87a');
+  // 아가미뚜껑 + 옆줄 (실제 물고기 느낌)
+  if (sp.body !== 'ribbon' && sp.body !== 'eel' && sp.body !== 'flat') {
+    const lineM = fishMat(U, 2, { color: new THREE.Color(sp.col[2]).multiplyScalar(.55), roughness: .6 });
+    const gu = cfg.eyeU + .075;
+    for (const side of [-1, 1]) {
+      const gp: THREE.Vector3[] = []; for (let k = 0; k <= 8; k++) { const t = k / 8; const y = lerpProf(hP, gu) * (.55 - t * 1.1); gp.push(new THREE.Vector3(.5 - gu - Math.sin(t * Math.PI) * .012, y, side * lerpProf(wP, gu) * .985)); }
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(gp), 16, .0016, 5, false), lineM));
+      const lp: THREE.Vector3[] = []; for (let k = 0; k <= 16; k++) { const u = gu + (.9 - gu) * k / 16; lp.push(new THREE.Vector3(.5 - u, lerpProf(hP, u) * (.12 - .1 * (k / 16)), side * lerpProf(wP, u) * .99)); }
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lp), 40, .0011, 4, false), lineM));
+    }
+  }
   // 입 (암초고기는 크게)
   const mouth = fishMat(U, 2, { color: '#2a1c1a', roughness: .8 });
   const mw = sp.body === 'rock' ? .07 : sp.body === 'ribbon' ? .045 : .035;

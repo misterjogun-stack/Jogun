@@ -13,6 +13,7 @@ import { makeFishModel, FishModel, renderThumb } from './gfx/fishmodels';
 import { josa } from './core/josa';
 import { initPWA } from './core/pwa';
 import { net, Peer } from './core/net';
+import { weekKey, tourSpecies } from './core/tournament';
 import { todayMission, dayKey, emptyRun, RunStats, DAILY_REWARD } from './core/daily';
 import { weatherFor, lunarAge, mulTtae, DEPART_HOUR, Env, fmtDate, activeSpecies } from './core/conditions';
 
@@ -555,6 +556,7 @@ class Game implements GameAPI {
       const kept = keep && f.legal; const d = s.dex[f.sp.id];
       if (!d) s.dex[f.sp.id] = { count: 1, bestLen: f.len, bestW: f.w, bestDate: ds, bestLoc: this.trip!.loc.id, first: ds };
       else { d.count++; if (f.w > d.bestW) { d.bestW = f.w; d.bestLen = f.len; d.bestDate = ds; d.bestLoc = this.trip!.loc.id; } }
+      { const tk = 'tour_' + weekKey(); if (f.sp.id === tourSpecies().id && f.len > (s.counters[tk] || 0)) { s.counters[tk] = Math.round(f.len * 10) / 10; this.hud.toast(`🏁 주간 대회 기록 갱신! ${f.sp.name} ${s.counters[tk]}cm`, 'good', 3500); } }
       let xp = Math.round(f.sp.xp * (1 + f.w * .25));
       if (!f.legal) { xp = Math.round(xp * 1.5); s.counters.illegalRelease = (s.counters.illegalRelease || 0) + 1; }
       else if (!kept) xp = Math.round(xp * 1.3);

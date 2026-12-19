@@ -344,8 +344,9 @@ export class FishingSim {
   }
   multiLeft = 0;
   makeFish(sp: Species, len: number, w: number, pos: THREE.Vector3): FishInst {
-    const fMax = sp.fight.power * Math.pow(Math.max(w, .05), .68) + .25;
-    const staminaMax = sp.fight.stamina * Math.pow(Math.max(w, .1), .22);
+    const we = w < 25 ? w : 25 + Math.pow(w - 25, .6); // 대형 고래·상어는 무게에 비례해 힘이 폭증하지 않게 완화
+    const fMax = sp.fight.power * Math.pow(Math.max(we, .05), .68) * (w > 100 ? .8 : 1) + .25;
+    const staminaMax = sp.fight.stamina * Math.pow(Math.max(we, .1), .22);
     return {
       sp, len, w, trophy: len > sp.len[2] + (sp.len[1] - sp.len[2]) * .5, pos, vel: new THREE.Vector3(), stamina: 1, staminaMax,
       hold: .8, behavior: 'run', bt: .8 + Math.random(), dir: new THREE.Vector3(-1, -.5, 0).normalize(), fMax, vMax: sp.fight.speed * Math.pow(Math.max(w, .1), .12),

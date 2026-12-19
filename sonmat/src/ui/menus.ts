@@ -8,6 +8,7 @@ import { sfx } from '../core/audio';
 import { josa } from '../core/josa';
 import { iconFor, methodIcon } from './icons';
 import { isInstalled, platform, canPrompt, promptInstall } from '../core/pwa';
+import { weekKey, tourSpecies, standings, TOUR_REWARD } from '../core/tournament';
 import { todayMission, dayKey, DAILY_REWARD } from '../core/daily';
 
 // 간단 모드 장소: 잡은 마릿수로 열림
@@ -87,6 +88,7 @@ export class Menus {
             <button class="tile" data-go="dex">어종 도감<small>${dexN}종 등록</small></button>
             <button class="tile" data-go="shop">장비 상점<small>로드·릴·채비</small></button>
             <button class="tile" data-go="missions">미션<small>${this.missionReady()}개 보상 대기</small></button>
+            <button class="tile" data-go="tour">🏁 주간 대회<small>${tourSpecies().name} 대어전</small></button>
             <button class="tile" data-go="records">어획 기록<small>${this.s.stats.fish}마리</small></button>
             <button class="tile" data-go="settings">설정<small>그래픽·소리</small></button>
             <button class="tile" data-act="howto">조작법<small>처음이라면</small></button>
@@ -406,6 +408,13 @@ export class Menus {
     return [0, 1];
   }
   missionReady() { return MISSIONS.filter(m => { const [a, b] = this.progress(m.id); return a >= b && this.s.missions[m.id] !== 2; }).length; }
+  r_tour() {
+    const sp = tourSpecies(); const k = 'tour_' + weekKey(); const mine = this.s.counters[k] || 0; const st = standings(mine); const rank = mine ? st.findIndex(x => x.me) + 1 : 0; const claimed = !!this.s.counters['tourc_' + weekKey()];
+    return `<div class="wrap">${this.head('🏁 주간 대어 대회')}
+      <div class="card" style="text-align:center"><div class="muted">이번 주 대상어</div><b style="font-size:26px">${sp.name}</b><br><small class="muted">가장 길게 낚은 사람이 1등 · 어디서든 OK · 매주 월요일 바뀌어요</small></div>
+      <div class="card" style="margin-top:10px">${st.map((x, i) => `<div style="display:flex;justify-content:space-between;padding:6px 2px;${x.me ? 'color:var(--org);font-weight:700' : ''}"><span>${i + 1}위 ${x.name}</span><span>${x.len}cm</span></div>`).join('')}${mine ? '' : '<div class="muted" style="text-align:center;padding:6px">아직 기록이 없어요. 대상어를 낚아 보세요!</div>'}</div>
+      <button class="big" style="margin-top:10px" data-act="tourclaim" ${rank && rank <= 3 && !claimed ? '' : 'disabled'}>${claimed ? '이번 주 보상 받음' : rank && rank <= 3 ? `${rank}위 보상 받기 ${won(TOUR_REWARD[rank - 1])}` : '3위 안에 들면 보상!'}</button></div>`;
+  }
   r_missions() {
     return `<div class="wrap">${this.head('미션', this.g.inTrip ? 'pause' : 'title')}${MISSIONS.map(m => {
       const [a, b] = this.progress(m.id); const done = a >= b; const claimed = this.s.missions[m.id] === 2;
@@ -520,6 +529,7 @@ export class Menus {
       case 'resume': this.hide(); this.g.resume(); return;
       case 'gearTrip': this.selLoc = this.g.tripEnv()!.loc.id; return this.show('gear');
       case 'endTrip': return this.confirm('입항할까요?', '오늘 낚시를 마치고 항구로 돌아갑니다. 쿨러에 담은 고기는 모두 기록돼요.', [['no', '더 낚을래요', () => { }], ['yes', '입항하기', () => this.g.endTrip()]]);
+      case 'tourclaim': { const wk = weekKey(), mine = this.s.counters['tour_' + wk] || 0; const rk = standings(mine).findIndex(x => x.me); if (mine && rk >= 0 && rk < 3 && !this.s.counters['tourc_' + wk]) { this.s.counters['tourc_' + wk] = 1; this.s.money += TOUR_REWARD[rk]; persist(this.s, true); sfx.mission(); } return this.show('tour'); }
       case 'dexback': this.dexSel = ''; return this.show('dex');
       case 'howto': return this.howto();
       case 'install': return this.install();
