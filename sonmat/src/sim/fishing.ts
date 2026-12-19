@@ -29,6 +29,13 @@ export interface SimEvent { type: string; text?: string; kind?: string; data?: a
 
 function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 
+export type ChumType = 'krill' | 'bread' | 'sardine' | 'worm';
+// 밑밥 종류별로 잘 듣는 어종 (없으면 .08)
+const CHUM_T: Record<string, Record<string, number>> = {
+  bread: { sungeo: 1.8, hakkongchi: 1.6, borimyeolchi: 1.2, jwichi: 1.2, bengeo: 1.0, doldom: .8, gamseong: .7, cheongeo: .9, dodari: .5 },
+  sardine: { bangeo: 1.5, busiri: 1.5, samchi: 1.5, godeungeo: 1.2, galchi: 1.0, gadarang: 1.6, chamchi: 1.4, hwangdarang: 1.4, cheongsaechi: 1.2, hwangsaechi: 1.0, mansaegi: 1.2, kkongchifish: 1.0, cheongsang: .9, heunbsang: .9, gopsang: .7, dolphin: .5, nongeo: .8, ojing: .3 },
+  worm: { gajami: 1.6, seodae: 1.5, noraemi: 1.5, gwangeo: 1.0, bungjang: 1.5, gaetjangeo: 1.5, hongeo: .7, noransgaori: .9, dodari: 1.0, nakji: .8, ssugimi: .9, gomchi: .8, sseobaengi: .8, ureok: .7 },
+};
 const CHUM_K: Record<string, number> = { gamseong: 1.4, bengeo: 1.6, doldom: .35, bollak: 1, jeongaeng: 1.3, godeungeo: 1.3, noraemi: .8, chamdom: .9, ureok: .5, nongeo: .5, galchi: .4, gapo: .3, muneo: .1, jjukkumi: 0, hongeo: 0 };
 
 export class FishingSim {
@@ -89,8 +96,8 @@ export class FishingSim {
   easy = false; floatDepth = 0; floatSet = false;
   // 집어등(켜짐/세기) · 밑밥(농도 0~1, 90초에 걸쳐 흩어짐)
   approach: { sp: Species; t: number; dur: number } | null = null; rodLv = 1; boost = 1;
-  lampOn = true; lampBoost = 1; chum = 0;
-  throwChum() { this.chum = Math.min(1, this.chum + .45); }
+  lampOn = true; lampBoost = 1; chum = 0; chumOther: Record<string, number> = { bread: 0, sardine: 0, worm: 0 };
+  throwChum(type: ChumType = 'krill') { if (type === 'krill') this.chum = Math.min(1, this.chum + .45); else this.chumOther[type] = Math.min(1, this.chumOther[type] + .5); }
   // 찌밑수심 자동: 바닥 고기는 바닥 바로 위, 그 외엔 중층
   autoFloatDepth() { return Math.max(1.5, this.bottom - .7); }
   adjFloat(d: number) { this.floatDepth = Math.max(1, Math.min(this.bottom - .2, (this.floatDepth || this.autoFloatDepth()) + d)); this.floatSet = true; this.msg(`찌밑수심 ${this.floatDepth.toFixed(1)}m`); }
@@ -228,6 +235,7 @@ export class FishingSim {
     if (this.arrivedBoost > 0) f *= 1.3;
     // 밑밥: 크릴 냄새에 모이는 고기일수록 효과 큼 (찌낚시와 궁합)
     if (this.chum > 0) f *= 1 + this.chum * (CHUM_K[s.id] ?? .25) * (this.isFloat() ? 1.3 : .8);
+    for (const t of ['bread', 'sardine', 'worm']) { const lv = this.chumOther[t]; if (lv > 0) f *= 1 + lv * (CHUM_T[t][s.id] ?? .08) * (this.isFloat() ? 1.3 : .9); }
     return f * .26 * (1 + this.skill * .02);
   }
 
@@ -356,7 +364,7 @@ export class FishingSim {
 
   // ── 메인 업데이트 ──
   update(dt: number, tipWorld: THREE.Vector3) {
-    this.chum = Math.max(0, this.chum - dt / 90);
+    this.chum = Math.max(0, this.chum - dt / 90); for (const t in this.chumOther) this.chumOther[t] = Math.max(0, this.chumOther[t] - dt / 90);
     this.t += dt; this.tipPos.copy(tipWorld); this.events.length = this.events.length; // keep
     this.updateBottom(dt);
     if (this.arrivedBoost > 0) this.arrivedBoost -= dt;

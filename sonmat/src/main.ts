@@ -14,6 +14,7 @@ import { josa } from './core/josa';
 import { initPWA } from './core/pwa';
 import { net, Peer } from './core/net';
 import { weekKey, tourSpecies } from './core/tournament';
+import type { ChumType } from './sim/fishing';
 import { todayMission, dayKey, emptyRun, RunStats, DAILY_REWARD } from './core/daily';
 import { weatherFor, lunarAge, mulTtae, DEPART_HOUR, Env, fmtDate, activeSpecies } from './core/conditions';
 
@@ -47,7 +48,7 @@ class Game implements GameAPI {
     this.world = new World(document.getElementById('gl') as HTMLCanvasElement, q);
     this.applyPR();
     this.menus = new Menus(this); this.hud = new Hud({
-      sim: () => (this.paused || this.land ? null : this.sim), assist: () => this.save.settings.assist || this.save.settings.mode === 'easy', easy: () => this.save.settings.mode === 'easy', view: () => this.cycleView(), lamp: () => this.toggleLamp(), chum: () => this.throwChum(), lefty: () => this.save.settings.lefty,
+      sim: () => (this.paused || this.land ? null : this.sim), assist: () => this.save.settings.assist || this.save.settings.mode === 'easy', easy: () => this.save.settings.mode === 'easy', view: () => this.cycleView(), lamp: () => this.toggleLamp(), chum: () => this.throwChum(), chumNext: () => { const o: ChumType[] = ['krill', 'bread', 'sardine', 'worm']; this.chumType = o[(o.indexOf(this.chumType) + 1) % 4]; this.refreshTools(); }, lefty: () => this.save.settings.lefty,
       look: (dx, dy) => { if (!this.land) this.world.look(dx, dy); }, hookset: () => this.hookset(), menu: () => this.openPause(),
       landing: m => this.sim?.land(m), netKind: () => this.sim?.gear.net.kind || 'net', isCounter: () => !!this.sim?.gear.reel.counter,
       coolerInfo: () => [this.trip?.stats.kg || 0, (COOLERS.find(c => c.id === this.save.equip.cooler) || COOLERS[0]).cap],
@@ -75,7 +76,7 @@ class Game implements GameAPI {
     setTimeout(() => { boot.style.opacity = '0'; setTimeout(() => boot.remove(), 650); }, 250);
     requestAnimationFrame(() => this.loop());
   }
-  slowN = 0; sprayT = 0; floatY = 0; chumLeft = 30; chumCd = 0;
+  slowN = 0; sprayT = 0; floatY = 0; chumLeft = 30; chumCd = 0; chumType: ChumType = 'krill'; chumStock: Record<ChumType, number> = { krill: 30, bread: 20, sardine: 15, worm: 15 };
   chumFx: { pts: THREE.Points; vel: Float32Array; t: number; target: THREE.Vector3; landed: boolean }[] = []; chumCloud: THREE.Sprite[] = [];
   // ── 시점: 1인칭 → 3인칭 → 전경 ──
   cycleView() {
@@ -93,9 +94,9 @@ class Game implements GameAPI {
   // ── 밑밥 던지기: 찌(또는 채비) 근처로 크릴 한 주걱 ──
   throwChum() {
     const s = this.sim; if (!s || this.chumCd > 0) return;
-    if (this.chumLeft <= 0) { this.hud.toast('밑밥을 다 썼어요.', 'warn', 1500); return; }
+    if (this.chumStock[this.chumType] <= 0) { this.hud.toast('이 밑밥을 다 썼어요. 🔄로 다른 밑밥을 고르세요.', 'warn', 1800); return; }
     if (['moving', 'fight', 'surface'].includes(s.phase)) return;
-    this.chumLeft--; this.chumCd = 2.2; s.throwChum(); sfx.cast();
+    this.chumStock[this.chumType]--; this.chumCd = 2.2; s.throwChum(this.chumType); sfx.cast();
     const W = this.world; const from = W.tackle.tipWorld.clone().lerp(new THREE.Vector3().setFromMatrixPosition(W.body.matrixWorld), .7);
     const target = (s.isCastRig() && s.rigH > 3 ? new THREE.Vector3(s.rigPos.x, 0, s.rigPos.z) : new THREE.Vector3(s.rigPos.x - 1.5, 0, s.rigPos.z)).add(new THREE.Vector3((Math.random() - .5) * 2, 0, (Math.random() - .5) * 2));
     const n = 40, pos = new Float32Array(n * 3), vel = new Float32Array(n * 3);
@@ -103,7 +104,7 @@ class Game implements GameAPI {
     for (let i = 0; i < n; i++) { pos[i * 3] = from.x; pos[i * 3 + 1] = from.y; pos[i * 3 + 2] = from.z;
       vel[i * 3] = d.x / T + (Math.random() - .5) * 1.6; vel[i * 3 + 1] = (d.y + 4.9 * T * T) / T + (Math.random() - .5) * 1.2; vel[i * 3 + 2] = d.z / T + (Math.random() - .5) * 1.6; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: '#d9784a', size: .09, sizeAttenuation: true })); pts.frustumCulled = false; W.scene.add(pts);
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: { krill: '#d9784a', bread: '#e8d9b0', sardine: '#aab8c8', worm: '#8a4a4a' }[this.chumType], size: .09, sizeAttenuation: true })); pts.frustumCulled = false; W.scene.add(pts);
     this.chumFx.push({ pts, vel, t: 0, target, landed: false }); this.refreshTools();
   }
   updateChum(dt: number) {
@@ -126,7 +127,7 @@ class Game implements GameAPI {
     const s = this.sim; const v = this.save.settings.view || 'fp';
     const bv = document.getElementById('bView')!; bv.querySelector('small')!.textContent = { fp: '1인칭', tp: '3인칭', wide: '전경' }[v];
     const bl = document.getElementById('bLamp')!; bl.classList.toggle('on', !!s?.lampOn);
-    const bc = document.getElementById('bChum') as HTMLButtonElement; bc.querySelector('small')!.textContent = `밑밥 ${this.chumLeft}`; bc.disabled = this.chumLeft <= 0;
+    const bc = document.getElementById('bChum') as HTMLButtonElement; const cn = { krill: '크릴', bread: '떡밥', sardine: '정어리', worm: '지렁이' }, ci = { krill: '🦐', bread: '🍞', sardine: '🐟', worm: '🪱' }; bc.querySelector('small')!.textContent = `${cn[this.chumType]} ${this.chumStock[this.chumType]}`; bc.querySelector('span')!.textContent = ci[this.chumType]; bc.disabled = this.chumStock[this.chumType] <= 0; const bt = document.getElementById('bChumT'); if (bt) bt.querySelector('small')!.textContent = cn[this.chumType];
   }
   qualityLevel() { const q = this.save.settings.quality; return q === 'low' ? 0 : q === 'mid' ? 1 : q === 'high' ? 2 : isMobile ? 1 : 2; }
   applyPR() {
@@ -179,7 +180,7 @@ class Game implements GameAPI {
     sim.rodLv = this.save.counters.rodLv || 1;
     // 첫 고기는 꼭 잡히게, 간단 모드는 입질이 조금 더 잦게
     sim.boost = this.save.stats.fish === 0 ? 10 : sim.easy ? 10 : 1;
-    sim.lampBoost = pier ? 1.35 : gear.lightBoost; sim.lampOn = !pier; this.world.pierLampOn = 0; this.chumLeft = 30; this.chumCd = 0;
+    sim.lampBoost = pier ? 1.35 : gear.lightBoost; sim.lampOn = !pier; this.world.pierLampOn = 0; this.chumLeft = 30; this.chumStock = { krill: 30, bread: 20, sardine: 15, worm: 15 }; this.chumCd = 0;
     this.world.view = this.save.settings.view || 'fp';
     if (pier) { sim.newSpot(); sim.phase = 'ready'; this.trip.travelLeft = 0; } else { sim.phase = 'moving'; sim.moveT = 6; }
     this.sim = sim; this.applyGearVisual(gear); this.refreshTools();

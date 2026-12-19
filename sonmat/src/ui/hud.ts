@@ -7,7 +7,7 @@ import { Underwater } from './underwater';
 
 const $ = (id: string) => document.getElementById(id)!;
 export interface Ctl {
-  sim(): FishingSim | null; assist(): boolean; lefty(): boolean; easy(): boolean; view(): void; lamp(): void; chum(): void;
+  sim(): FishingSim | null; assist(): boolean; lefty(): boolean; easy(): boolean; view(): void; lamp(): void; chum(): void; chumNext(): void;
   look(dx: number, dy: number): void; hookset(): void; menu(): void; landing(m: 'net' | 'lift' | 'gaff'): void;
   netKind(): string; isCounter(): boolean; coolerInfo(): [number, number];
 }
@@ -34,7 +34,7 @@ export class Hud {
     $('bMenu').addEventListener('click', () => { sfx.click(); ctl.menu(); });
     $('bView').addEventListener('click', () => { sfx.click(); ctl.view(); });
     $('bLamp').addEventListener('click', () => { sfx.click(); ctl.lamp(); });
-    $('bChum').addEventListener('click', () => ctl.chum());
+    $('bChum').addEventListener('click', () => ctl.chum()); $('bChumT').addEventListener('click', () => ctl.chumNext());
     $('dMinus').addEventListener('click', () => this.adjDrag(-.5));
     $('dPlus').addEventListener('click', () => this.adjDrag(.5));
     this.sub.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (b) this.subAct(b.dataset.a!); });
