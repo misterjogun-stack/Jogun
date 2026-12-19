@@ -552,7 +552,7 @@ class Game implements GameAPI {
     this.checkDaily();
     const sp = f.sp; const img = `<img src="${this.thumb(sp, false)}" alt="">`;
     // 먼저 줄자 위의 고기를 보여주고, 잠시 뒤 결과 카드 (카드는 위쪽에 작게)
-    setTimeout(() => this.hud.reveal({ name: sp.name + (items.length > 1 ? ` ×${items.length}` : ''), img, len: f.len, rank, isNew: f.isNew, combo: tr.combo, points: pts, legal: f.legal }, keep => {
+    setTimeout(() => this.hud.reveal({ name: sp.name + (items.length > 1 ? ` ×${items.length}` : ''), img, len: f.len, rank, isNew: f.isNew, combo: tr.combo, points: pts, legal: f.legal, card: { big: () => renderThumb(this.world.renderer, sp, 720, false), place: this.trip!.loc.name, date: fmtDate(new Date()), name: sp.name } } as any, keep => {
       if (!keep || !f.legal) { R.released = (R.released || 0) + items.length; R.score += 10; this.save.counters.released = (this.save.counters.released || 0) + items.length; this.hud.toast('💙 놓아줬어요! 바다로 돌아갔어요 (+10점)', 'good', 2400); }
       this.resolveCatch(items, keep && f.legal);
     }), 1500);

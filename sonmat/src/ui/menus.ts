@@ -205,6 +205,18 @@ export class Menus {
   envFor(l: Location, d: Date, depart: string): Env {
     return { date: d, hour: nowHour(), loc: l, weather: weatherFor(d, l), tideStrength: mulTtae(lunarAge(d)).strength, moonAge: lunarAge(d), lightBoost: 1 };
   }
+  // 오늘의 입질 시간대 (24시간 막대 + 추천 3시간)
+  bitePlan(l: Location, d: Date): string {
+    const base = this.envFor(l, d, this.depart); const v: number[] = [];
+    for (let h = 0; h < 24; h++) { const e = { ...base, hour: h }; v.push(activeSpecies(e).slice(0, 5).reduce((a, x) => a + x.a, 0)); }
+    const mx = Math.max(.01, ...v); let bi = 0, bs = -1;
+    for (let h = 0; h < 24; h++) { const sc = v[h] + v[(h + 1) % 24] + v[(h + 2) % 24]; if (sc > bs) { bs = sc; bi = h; } }
+    const inBest = (h: number) => ((h - bi + 24) % 24) < 3;
+    const nowH = Math.floor(base.hour);
+    const bars = v.map((x, h) => { const pc = Math.max(6, Math.round(x / mx * 100)); return `<i style="flex:1;height:${pc}%;border-radius:2px;background:${inBest(h) ? '#c8ff3a' : 'rgba(125,211,252,.55)'};${h === nowH ? 'outline:1.5px solid #fff;' : ''}"></i>`; }).join('');
+    const rng = `${String(bi).padStart(2, '0')}~${String((bi + 3) % 24).padStart(2, '0')}시`;
+    return `<div style="margin-top:8px"><div class="muted">오늘 입질 시간대 · 추천 <b style="color:#c8ff3a">${rng}</b></div><div style="display:flex;gap:2px;align-items:flex-end;height:34px;margin-top:4px">${bars}</div><div style="display:flex;justify-content:space-between;font-size:10px;opacity:.6;margin-top:2px"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div></div>`;
+  }
   locCard(l: Location, d: Date) {
     const w = weatherFor(d, l); const temp = surfaceTemp(d, l); const env = this.envFor(l, d, this.depart);
     const act = activeSpecies(env).slice(0, 9); const mx = Math.max(.01, ...act.map(a => a.a));
@@ -218,6 +230,7 @@ export class Menus {
       <h3>${l.name}</h3>
       <div class="desc">${l.desc}</div>
       <div class="kv"><span>${w.label}</span><span>${w.windLabel} ${w.wind}m/s</span><span>파고 ${w.wave}m</span><span>수온 ${temp}℃</span><span>수심 ${l.depth[0]}~${l.depth[1]}m</span><span>조류 ${td.stage}</span><span>${tideKindLabel(env.tideStrength)}</span><span>낚시지수 <b style="color:${fishingIndex(env).color}">${fishingIndex(env).label}</b></span></div>
+      ${this.bitePlan(l, d)}
       <div class="muted" style="margin-top:6px">출현 예상 어종 <small>(🆕 도감 미등록 · ⭐ 희귀)</small> · 이 포인트 전체 ${Object.keys(l.species).length}종</div>
       <div class="sp">${act.length ? act.map(a => `<div class="spb">${this.s.dex[a.s.id] ? '' : '🆕 '}${a.s.rarity >= 4 ? '⭐' : ''}${a.s.name}<i style="--w:${Math.round(a.a / mx * 100)}%"></i></div>`).join('') : '<span class="muted">이 시기엔 입질이 거의 없어요</span>'}</div>
       ${closed.length ? `<div class="muted" style="margin-top:6px;color:#ffb3a0">금어기: ${closed.map(s => s.name).join(', ')}</div>` : ''}

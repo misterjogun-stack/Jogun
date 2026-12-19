@@ -4,6 +4,7 @@ import { Env, fmtHour, periodOf, PERIOD_LABEL, tideAt, mulTtae, surfaceTemp, act
 import { Species, galchiJi } from '../data/species';
 import { sfx, vibrate } from '../core/audio';
 import { Underwater } from './underwater';
+import { shareCatchCard } from './sharecard';
 
 const $ = (id: string) => document.getElementById(id)!;
 export interface Ctl {
@@ -331,7 +332,12 @@ export class Hud {
     el.className = 'on';
     let closed = false; const close = (keep: boolean) => { if (closed) return; closed = true; el.className = ''; el.innerHTML = ''; done(keep); };
     setTimeout(() => { el.querySelector('.img')?.classList.remove('sil'); el.querySelectorAll('.hide').forEach(x => x.classList.replace('hide', 'show')); sfx.coin(); }, 650);
-    setTimeout(() => { el.querySelectorAll('.ch button').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); sfx.click(); if ((b as HTMLElement).dataset.sh) { const txt = `바다 손맛에서 ${o.len ? o.len + 'cm ' : ''}${o.name} 낚았어요! 🎣`; const url = location.origin; if (navigator.share) navigator.share({ title: '바다 손맛', text: txt, url }).catch(() => { }); else { try { navigator.clipboard?.writeText(`${txt} ${url}`).catch(() => { }); } catch { /* 무시 */ } (b as HTMLElement).textContent = '복사됐어요!'; } return; } close((b as HTMLElement).dataset.k === '1'); })); }, 600);
+    setTimeout(() => { el.querySelectorAll('.ch button').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); sfx.click(); if ((b as HTMLElement).dataset.sh) { const bt = b as HTMLElement; const cd = (o as any).card; const txt = `바다 손맛에서 ${o.len ? o.len + 'cm ' : ''}${o.name} 낚았어요! 🎣`;
+          if (cd) { if (bt.dataset.busy) return; bt.dataset.busy = '1'; const old = bt.textContent; bt.textContent = '카드 만드는 중…';
+            let src = ''; try { src = cd.big(); } catch { src = (/src="([^"]+)"/.exec(o.img) || [])[1] || ''; }
+            shareCatchCard({ imgSrc: src, name: cd.name, len: o.len, place: cd.place, date: cd.date, rank: o.rank, isNew: o.isNew }, txt).then(r => { bt.dataset.busy = ''; bt.textContent = r === 'saved' ? '카드 저장됐어요!' : r === 'fail' ? '다시 눌러 주세요' : old; });
+          } else { const url = location.origin; if (navigator.share) navigator.share({ title: '바다 손맛', text: txt, url }).catch(() => { }); else { try { navigator.clipboard?.writeText(`${txt} ${url}`).catch(() => { }); } catch { /* 무시 */ } bt.textContent = '복사됐어요!'; } }
+          return; } close((b as HTMLElement).dataset.k === '1'); })); }, 600);
   }
   tutorial(sim: FishingSim) {
     if (this.tutStep < 0) { if (this.tutEl) this.tutEl.style.display = 'none'; return; }
