@@ -289,8 +289,14 @@ function iosTick() {
 export function vibrate(on: boolean, p: number | number[]) {
   if (!on) return;
   const nv = (navigator as any).vibrate;
-  if (typeof nv === 'function') { try { nv.call(navigator, p); } catch { /* 무시 */ } return; }
-  const now = performance.now(); if (now - hapT < 40) return; hapT = now;
-  const tot = Array.isArray(p) ? p.reduce((a, b, k) => a + (k % 2 === 0 ? b : 0), 0) : p;   // 진동 시간 합 → 세기로 환산
-  iosTick(); if (tot >= 40) setTimeout(iosTick, 70); if (tot >= 110) setTimeout(iosTick, 140);
+  const BOOST = 2.2;   // 진동 세기: 안드로이드는 길이를 늘려 더 세게
+  if (typeof nv === 'function') {
+    const q = Array.isArray(p) ? p.map((v, k) => k % 2 === 0 ? Math.round(v * BOOST) : v) : Math.round(p * BOOST);
+    try { nv.call(navigator, q); } catch { /* 무시 */ } return;
+  }
+  const now = performance.now(); if (now - hapT < 30) return; hapT = now;
+  // 아이폰은 세기 조절이 안 돼서, 짧은 틱을 연달아 눌러 강하게 느끼게 한다.
+  const tot = Array.isArray(p) ? p.reduce((a, b, k) => a + (k % 2 === 0 ? b : 0), 0) : p;
+  const n = tot < 20 ? 2 : tot < 50 ? 3 : tot < 120 ? 5 : 8;
+  for (let i = 0; i < n; i++) setTimeout(iosTick, i * 45);
 }
