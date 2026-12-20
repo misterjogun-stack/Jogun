@@ -51,6 +51,8 @@ class Game implements GameAPI {
     this.menus = new Menus(this); this.hud = new Hud({
       sim: () => (this.paused || this.land ? null : this.sim), assist: () => this.save.settings.assist || this.save.settings.mode === 'easy', easy: () => this.save.settings.mode === 'easy', view: () => this.cycleView(), lamp: () => this.toggleLamp(), chum: () => this.throwChum(), canSail: () => !!this.trip && !!this.sim && this.world.platform !== 'pier' && this.sim.phase === 'ready' && !this.land && !this.paused && !this.trip.ending, sail: () => { this.drv.auto = !this.drv.auto; if (this.drv.auto) sfx.navStart(); this.hud.toast(this.drv.auto ? '🚤 새 포인트로 출발! 도착하면 자동으로 멈춰요' : '배를 세웁니다', 'info', 2200); }, chumNext: () => { const o: ChumType[] = ['krill', 'bread', 'sardine', 'worm']; this.chumType = o[(o.indexOf(this.chumType) + 1) % 4]; this.refreshTools(); }, lefty: () => this.save.settings.lefty,
       look: (dx, dy) => { if (!this.land) this.world.look(dx, dy); }, hookset: () => this.hookset(), menu: () => this.openPause(),
+      speed: () => ({ reelSpeed: this.save.settings.reelSpeed || 1, sinkSpeed: this.save.settings.sinkSpeed || 1, stopAt: this.save.settings.stopAt || 'bottom' }),
+      setSpeed: (k, v) => { (this.save.settings as any)[k] = v; persist(this.save, true); this.applySimSettings(this.sim); },
       landing: m => this.sim?.land(m), netKind: () => this.sim?.gear.net.kind || 'net', isCounter: () => !!this.sim?.gear.reel.counter,
       coolerInfo: () => [this.trip?.stats.kg || 0, (COOLERS.find(c => c.id === this.save.equip.cooler) || COOLERS[0]).cap],
     });

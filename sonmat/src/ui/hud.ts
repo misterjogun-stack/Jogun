@@ -11,6 +11,7 @@ export interface Ctl {
   sim(): FishingSim | null; assist(): boolean; lefty(): boolean; easy(): boolean; view(): void; lamp(): void; chum(): void; chumNext(): void; canSail(): boolean; sail(): void;
   look(dx: number, dy: number): void; hookset(): void; menu(): void; landing(m: 'net' | 'lift' | 'gaff'): void;
   netKind(): string; isCounter(): boolean; coolerInfo(): [number, number];
+  speed(): { reelSpeed: number; sinkSpeed: number; stopAt: string }; setSpeed(k: string, v: number | string): void;
 }
 export class Hud {
   el = $('hud'); ctl: Ctl;
@@ -30,6 +31,13 @@ export class Hud {
     this.uw = new Underwater($('uw') as HTMLCanvasElement);
     $('sonarBox').addEventListener('click', () => { if (this.simple) return; this.uwOn = !this.uwOn; $('sonarBox').classList.toggle('uw', this.uwOn); sfx.click(); });
     $('bMore').addEventListener('click', () => { sfx.click(); $('tools').classList.toggle('open'); });
+    $('bSpd').addEventListener('click', e => { e.stopPropagation(); sfx.click(); const p = $('spdPop'); if (p.hidden) this.renderSpd(); p.hidden = !p.hidden; });
+    $('spdPop').addEventListener('click', e => {
+      e.stopPropagation(); const b = (e.target as HTMLElement).closest('button') as HTMLElement | null; if (!b) return;
+      if (b.dataset.close) { $('spdPop').hidden = true; return; }
+      const k = b.dataset.k!, v = b.dataset.v!; sfx.click(); this.ctl.setSpeed(k, k === 'stopAt' ? v : Number(v)); this.renderSpd();
+    });
+    $('spdPop').addEventListener('pointerdown', e => e.stopPropagation());
     this.bindJoy();
     this.bindPads(); this.bindMain();
     $('bMenu').addEventListener('click', () => { sfx.click(); ctl.menu(); });
@@ -339,7 +347,32 @@ export class Hud {
           } else { const url = location.origin; if (navigator.share) navigator.share({ title: '바다 손맛', text: txt, url }).catch(() => { }); else { try { navigator.clipboard?.writeText(`${txt} ${url}`).catch(() => { }); } catch { /* 무시 */ } bt.textContent = '복사됐어요!'; } }
           return; } close((b as HTMLElement).dataset.k === '1'); })); }, 600);
   }
+  renderSpd() {
+    const st = this.ctl.speed() as any;
+    const row = (k: string, t: string, o: [number | string, string][]) => `<div class="sp-r"><span>${t}</span><div class="seg">${o.map(([v, l]) => `<button class="${st[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div></div>`;
+    (document.getElementById('spdPop') as HTMLElement).innerHTML = `<div class="sp-h"><b>⚡ 내 손맛 맞추기</b><button data-close="1" aria-label="닫기">✕</button></div>
+      ${row('reelSpeed', '릴 감기', [[0.7, '천천히'], [1, '보통'], [1.4, '빠르게'], [1.8, '아주 빠르게']])}
+      ${row('sinkSpeed', '채비 하강', [[0.6, '천천히'], [1, '보통'], [1.6, '빠르게'], [2.2, '아주 빠르게']])}
+      ${row('stopAt', '멈추는 곳', [['bottom', '바닥까지'], ['mid', '중간 수심']])}
+      <p>바로 적용돼요 · 내려가는 중 화면을 톡 누르면 그 자리에서 멈춰요</p>`;
+  }
+  // 첫 고기 잡을 때까지 손가락으로 어디를 누를지 보여 줌
+  hand(sim: FishingSim) {
+    const h = document.getElementById('tutHand') as HTMLElement; if (!h) return;
+    if (this.tutStep < 0 || !this.simple) { h.hidden = true; return; }
+    const ph = sim.phase; let mode = '', target: HTMLElement | null = this.bMain;
+    if (ph === 'ready') mode = sim.isCastRig() ? 'swipe' : 'tap';
+    else if (ph === 'dropping') mode = 'tap-soft';
+    else if (ph === 'biting' || (ph === 'fishing' && sim.approach)) mode = 'tap';
+    else if (ph === 'fight') { const r = document.getElementById('reelPad'); if (r && r.offsetParent) { target = r; mode = 'circle'; } else mode = 'hold'; }
+    if (!mode || !target) { h.hidden = true; return; }
+    const rc = target.getBoundingClientRect(); const pr = this.el.getBoundingClientRect();
+    h.style.left = (rc.left - pr.left + rc.width * (mode === 'circle' ? .5 : .84)) + 'px'; h.style.top = (rc.top - pr.top + rc.height * .55) + 'px';
+    if (h.dataset.m !== mode) { h.dataset.m = mode; h.className = 'th-' + mode; }
+    h.hidden = false;
+  }
   tutorial(sim: FishingSim) {
+    this.hand(sim);
     if (this.tutStep < 0) { if (this.tutEl) this.tutEl.style.display = 'none'; return; }
     const steps: Record<string, string> = {
       ready: sim.isCastRig() ? '① 가운데 버튼을 <b>길게 눌렀다 떼면</b> 캐스팅! 오래 누를수록 멀리 날아가요.' : '① <b>채비 내리기</b>를 누르세요. 봉돌이 바닥에 닿으면 "툭" 하고 멈춰요.',
@@ -363,7 +396,7 @@ export class Hud {
     if (!this.tutEl) { this.tutEl = document.createElement('div'); this.tutEl.className = 'tut'; this.el.appendChild(this.tutEl); }
     if (t) { this.tutEl.style.display = ''; if (this.tutEl.innerHTML !== t) this.tutEl.innerHTML = t; } else this.tutEl.style.display = 'none';
   }
-  endTutorial() { this.tutStep = -1; this.tutEl?.remove(); this.tutEl = null; }
+  endTutorial() { this.tutStep = -1; this.tutEl?.remove(); this.tutEl = null; const h = document.getElementById('tutHand'); if (h) h.hidden = true; }
 
   // 어군탐지기
   drawSonar(dt: number, sim: FishingSim, env: Env) {
