@@ -359,9 +359,16 @@ export function makeScenery(kind: string, seed: number): Scenery {
     islands(2, 3000, 5000, 200, 400, 'green', .4);
     for (let i = 0; i < 4; i++) { const b = makeFarBoat(); const a = rnd() * 6.28, d = 400 + rnd() * 1500; b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = rnd() * 6; add(b); boats.push(b); }
   }
+  // 부표: 파도에 맞춰 까딱이는 실사 소품
+  const bobs: THREE.Object3D[] = [];
+  if (['harbor', 'pier', 'pierin', 'rock', 'west', 'flat', 'south'].includes(kind)) for (let i = 0; i < 4; i++) {
+    const a = rnd() * 6.28, d = 60 + rnd() * 160; const px = Math.cos(a) * d, pz = Math.sin(a) * d;
+    makeProp('buoy', 1.3, 'y').then(m => { if (!m) return; const h = new THREE.Group(); h.position.set(px, 0, pz); h.add(m); group.add(h); bobs.push(h); });
+  }
   for (const b of boats) b.userData.dynamic = true; for (const b of beams) b.userData.dynamic = true;
   bakeStatic(group, false, true);
   const sc = { update(t: number, night: number, wave: (x: number, z: number) => number) {
+    for (const h of bobs) { h.position.y = wave(h.position.x, h.position.z) - .25; h.rotation.z = Math.sin(t * 1.3 + h.position.x) * .12; h.rotation.x = Math.cos(t * 1.1 + h.position.z) * .1; }
     for (const l of lights) {
       const m = (l as any).material; if (!m) continue;
       if (l === (l.parent?.userData.blink)) m.opacity = night * (Math.sin(t * 2.4 + l.parent!.position.x) > .55 ? 1 : 0.0);
