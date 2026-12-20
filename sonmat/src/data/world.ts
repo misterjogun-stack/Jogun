@@ -87,7 +87,7 @@ export const LOCATIONS: Location[] = [
     desc: '해가 지면 수십 척의 갈치배가 집어등을 밝혀 바다 위에 불빛 도시를 만든다. 은빛 갈치가 중층으로 떠오르는 밤.',
     depth: [55, 98], rocky: .3, current: .85, clarity: 12, water: '#12527a', deep: '#04182e',
     unlock: 120000, travel: 90, departures: ['night'],
-    species: { gadarang: .25, hwangsaechi: .1, heunbsang: .2, cheongsang: .15, kkongchifish: .5, cheongeo: .2, gopsang: .15, dolphin: .08, galchi: 1, godeungeo: .5, samchi: .3, hanchi: .45, ojing: .3 },
+    species: { gadarang: .25, heunbsang: .08, cheongsang: .05, kkongchifish: .15, cheongeo: .2, gopsang: .15, galchi: 1, godeungeo: .5, samchi: .3, hanchi: .45, ojing: .3 },
     scene: 'fleet', captain: '갈치 수심 40에서 60m 사이입니다. 바닥 찍지 말고 중층에서 살살 유혹하세요!', hint: '갈치 기둥줄 채비 · 꽁치살 · 전동릴'
   },
   {
@@ -95,7 +95,7 @@ export const LOCATIONS: Location[] = [
     desc: '수평선까지 짙푸른 동해. 깊고 차가운 물속에 대구·열기·대문어가 살고, 밤이면 오징어배 불빛이 바다를 수놓는다.',
     depth: [38, 125], rocky: .8, current: .6, clarity: 16, water: '#0f4c82', deep: '#031530',
     unlock: 160000, travel: 60, departures: ['dawn', 'morning', 'afternoon', 'night'],
-    species: { myeongtae: .5, imyeonsu: .8, gajami: .6, gopsang: .4, cheongeo: .4, kkongchifish: .6, daege: .5, mink: .05, hongeo: .2, daegu: .8, yeolgi: 1, muneo: .9, ojing: 1, bangeo: .7, busiri: .45, godeungeo: .6, ureok: .55, noraemi: .6, agwi: .45, samchi: .35 },
+    species: { myeongtae: .05, imyeonsu: .8, gajami: .6, gopsang: .4, cheongeo: .4, kkongchifish: .6, daege: .5, mink: .02, hongeo: .2, daegu: .8, yeolgi: 1, muneo: .9, ojing: 1, bangeo: .7, busiri: .45, godeungeo: .6, ureok: .55, noraemi: .6, agwi: .45, samchi: .35 },
     scene: 'east', captain: '물이 차고 깊습니다. 전동릴 쓰시는 분들 봉돌 100호 이상 다세요.', hint: '카드 채비 · 지깅 · 문어 채비 · 이카메탈(밤)'
   },
   {
@@ -103,7 +103,7 @@ export const LOCATIONS: Location[] = [
     desc: '화산섬이 아득히 보이는 남쪽 먼바다. 깊은 수중 절벽을 따라 대형 방어·부시리 떼가 회유한다.',
     depth: [70, 150], rocky: .85, current: 1.05, clarity: 26, water: '#0b3f7c', deep: '#020f26',
     unlock: 320000, travel: 120, departures: ['dawn', 'morning', 'afternoon'],
-    species: { chamchi: .35, hwangdarang: .5, gadarang: .6, cheongsaechi: .3, hwangsaechi: .35, mansaegi: .6, gaebokchi: .35, cheongsang: .35, heunbsang: .4, baeksang: .15, gosangeo: .15, dolphin: .2, mink: .1, humpback: .2, okdom: .3, bangeo: 1, busiri: 1, chamdom: .55, agwi: .55, yeolgi: .5, samchi: .7, galchi: .3, ojing: .3 },
+    species: { chamchi: .35, hwangdarang: .5, gadarang: .6, cheongsaechi: .3, hwangsaechi: .35, mansaegi: .6, gaebokchi: .35, cheongsang: .35, heunbsang: .4, baeksang: .15, gosangeo: .15, dolphin: .06, mink: .03, humpback: .04, okdom: .3, bangeo: 1, busiri: 1, chamdom: .55, agwi: .55, yeolgi: .5, samchi: .7, galchi: .3, ojing: .3 },
     scene: 'ocean', captain: '대물 포인트입니다! 드랙 점검하시고, 걸리면 옆 사람에게 크게 외쳐 주세요.', hint: '대물 지깅 · 탑워터'
   },
 ];

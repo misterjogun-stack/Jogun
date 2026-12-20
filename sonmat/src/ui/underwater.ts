@@ -9,6 +9,8 @@ export class Underwater {
   c: HTMLCanvasElement; x: CanvasRenderingContext2D; W = 150; H = 130; hookLbl: { d: number; x: number; y: number } | null = null; zoom = 1; zc = { x: 75, y: 65 }; dpr = 2;
   agents: Agent[] = []; spawnT = 0; t = 0; bubbles: { x: number; y: number; r: number; v: number }[] = [];
   drawT = 0; lastCnt = 0; swing = 0;
+  // 밑밥: 수면에서 퍼지며 천천히 가라앉는 크릴 알갱이 + 번지는 구름
+  chum: { x: number; y: number; vx: number; vy: number; r: number; a: number; t: number; c: string }[] = []; chumHaze: { x: number; y: number; t: number; c: string }[] = []; chumSeen = 0;
   constructor(c: HTMLCanvasElement) {
     this.c = c; this.x = c.getContext('2d')!;
     this.dpr = Math.min(2, window.devicePixelRatio || 1) * 1.9; // 크게 볼 때도 선명하게
@@ -18,6 +20,7 @@ export class Underwater {
   isLureRig(sim: FishingSim) { const r = sim.gear.rig; return r.tech !== 'float' && !(r.tech === 'vertical' && r.cat === 'natural'); }
   castMode(sim: FishingSim) { return !sim.isFloat() && (sim.isCastRig() || (sim.gear.rig.tech === 'both' && sim.rigH > 3 && sim.castDist > 0)); }
   lure(sim: FishingSim) { return this.castMode(sim) || this.isLureRig(sim); }
+  rgba(hex: string, a: number) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a.toFixed(3)})`; }
   hxOf(sim: FishingSim) {
     if (this.castMode(sim)) { const k = Math.max(0, Math.min(1, sim.rigH / Math.max(10, sim.castDist || sim.rigH))); return 22 + k * (this.W - 50); }
     if (this.isLureRig(sim)) return this.W * .5 + 14 + this.swing; // 지깅·타이라바: 오른쪽으로 흘러갔다가 고패질·감기에 맞춰 사용자 쪽으로 끌려온다
@@ -68,6 +71,18 @@ export class Underwater {
     this.agents.push({ sp: s, x: dir > 0 ? -size : this.W + size, d, vx: dir * (10 + Math.random() * 14), size, dir, t: Math.random() * 10, role: 'amb', fade: 0, td: d });
   }
   update(dt: number, sim: FishingSim, env: Env) {
+    if (sim.chumN !== this.chumSeen) {
+      const n = sim.chumN - this.chumSeen; this.chumSeen = sim.chumN;
+      if (n > 0 && n < 5) { const col = ({ krill: '#ff8a55', bread: '#f2e4bf', sardine: '#c9d6e3', worm: '#b0605a' } as any)[sim.chumKind] || '#ff8a55';
+        const cx = this.hxOf(sim) + (Math.random() - .5) * 20;
+        for (let i = 0; i < 110; i++) { const a = Math.random() * Math.PI * 2, sp = Math.random() * 16;
+          this.chum.push({ x: cx + (Math.random() - .5) * 8, y: 13 + Math.random() * 3, vx: Math.cos(a) * sp, vy: 2 + Math.random() * 9 + Math.abs(Math.sin(a)) * 4, r: .5 + Math.random() * 1.2, a: .9, t: 0, c: col }); }
+        this.chumHaze.push({ x: cx, y: 16, t: 0, c: col }); }
+    }
+    for (const p of this.chum) { p.t += dt; p.vx *= Math.pow(.55, dt); p.vy = p.vy * Math.pow(.7, dt) + 1.2 * dt; p.x += (p.vx + Math.sin(this.t * 1.3 + p.r * 9) * 1.5 + .8) * dt; p.y += p.vy * dt; p.a = Math.max(0, .9 * (1 - p.t / 30)); }
+    this.chum = this.chum.filter(p => p.a > .02 && p.y < this.H + 4);
+    for (const h of this.chumHaze) { h.t += dt; h.y += dt * 2.2; h.x += dt * .8; }
+    this.chumHaze = this.chumHaze.filter(h => h.t < 30);
     this.t += dt; this.updateSwing(dt, sim);
     const hd = this.hookDepth(sim); const hx = this.hxOf(sim);
     // 주변 물고기 유지
@@ -162,6 +177,10 @@ export class Underwater {
     if (hd !== null) { this.zc.x += (hx - this.zc.x) * .2; this.zc.y += (this.y(hd, sim) - this.zc.y) * .2; }
     const z = this.zoom; const cx = this.zc.x, cy = Math.max(H * .5 / z, Math.min(H - H * .5 / z, this.zc.y));
     c.save(); if (z > 1.01) { c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-cx, -cy); }
+    // 밑밥 구름 (번짐 + 알갱이)
+    for (const h of this.chumHaze) { const R = 8 + h.t * 2.6; const al = .32 * Math.min(1, h.t * 2) * (1 - h.t / 30);
+      const rg = c.createRadialGradient(h.x, h.y, 0, h.x, h.y, R); rg.addColorStop(0, this.rgba(h.c, al)); rg.addColorStop(1, this.rgba(h.c, 0)); c.fillStyle = rg; c.beginPath(); c.ellipse(h.x, h.y, R, R * .75, 0, 0, Math.PI * 2); c.fill(); }
+    for (const p of this.chum) { c.fillStyle = this.rgba(p.c, p.a); c.beginPath(); c.arc(p.x, p.y, p.r, 0, Math.PI * 2); c.fill(); }
     for (const a of this.agents) this.fish(c, a, sim);
     // 줄 · 찌 · 바늘
     if (hd !== null) {

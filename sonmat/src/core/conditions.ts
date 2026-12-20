@@ -80,8 +80,7 @@ export function weatherFor(date: Date, loc: Location): Weather {
 }
 
 export function surfaceTemp(date: Date, loc: Location): number {
-  const t = SEA_TEMP[loc.sea]; const m = date.getMonth(); const d = date.getDate() / 31;
-  const v = t[m] * (1 - d) + t[(m + 1) % 12] * d;
+  const t = SEA_TEMP[loc.sea]; const v = midMonth(t, date);
   const jitter = (hash(dayIndex(date) + loc.id.length) - .5) * 1.6;
   return Math.round((v + jitter) * 10) / 10;
 }
@@ -124,9 +123,21 @@ function tempFactor(s: Species, t: number): number {
   const d = Math.abs(t - s.temp[2]) / Math.max(2, (s.temp[1] - s.temp[0]) / 2);
   return Math.max(0.3, 1 - d * 0.55);
 }
-function monthFactor(s: Species, date: Date): number {
-  const m = date.getMonth(); const f = date.getDate() / 31;
-  return s.months[m] * (1 - f) + s.months[(m + 1) % 12] * f;
+// 월별 표는 '그 달 평균(15일 기준)'이라, 15일을 중심으로 앞뒤 달과 섞는다 (예전엔 반 달 앞당겨져 12월 20일이 1월처럼 계산됐음)
+export function midMonth(t: number[], date: Date): number {
+  const m = date.getMonth(); const f = (date.getDate() - 15) / 30.4;
+  return f >= 0 ? t[m] * (1 - f) + t[(m + 1) % 12] * f : t[m] * (1 + f) + t[(m + 11) % 12] * -f;
+}
+function monthFactor(s: Species, date: Date): number { return midMonth(s.months, date); }
+// 이름에 어종이 붙은 포인트(갈치 선단·쭈꾸미 밭·볼락 포인트)의 대표 어종
+export function mainSpeciesOf(loc: Location): string {
+  const e = Object.entries(loc.species || {}).sort((a: any, b: any) => b[1] - a[1]);
+  for (const [id] of e.slice(0, 3)) { const sp = SPECIES.find(x => x.id === id); if (sp && (loc.name + loc.cat).includes(sp.name)) return id; }
+  return '';
+}
+// 이 포인트 수심에서 실제로 살 수 있는 어종인지
+export function livesAt(loc: Location, s: Species): boolean {
+  return !!loc.species[s.id] && !(s.depth[0] > loc.depth[1] + 10 || s.depth[1] < loc.depth[0] * 0.3);
 }
 
 
@@ -168,7 +179,7 @@ export function speciesActivity(env: Env, s: Species): number {
   if (!base) return 0;
   if (isClosed(s, env.date.getMonth() + 1, env.date.getDate(), env.loc.id)) return 0;
   const mid = (Math.max(env.loc.depth[0], s.depth[0]) + Math.min(env.loc.depth[1], s.depth[1])) / 2;
-  if (s.depth[0] > env.loc.depth[1] + 10 || s.depth[1] < env.loc.depth[0] * 0.3) return 0;
+  if (!livesAt(env.loc, s)) return 0;
   const temp = tempAtDepth(env.date, env.loc, s.zone === 'surface' ? 2 : mid);
   const p = periodOf(env.hour, env.date.getMonth());
   const tf = s.time[{ dawn: 0, day: 1, dusk: 2, night: 3 }[p]];
@@ -190,7 +201,10 @@ export function speciesActivity(env: Env, s: Species): number {
     moon = 1.15 - bright * 0.35;
     moon *= env.lightBoost;
   } else if (p === 'night' && s.id === 'bollak') moon *= (env.lightBoost > 1 ? 1 + (env.lightBoost - 1) * .6 : 1);
-  return base * monthFactor(s, env.date) * tempFactor(s, temp) * tf * w * tf2 * moon;
+  let mf = monthFactor(s, env.date), tpf = tempFactor(s, temp);
+  // 대표 어종은 철이 조금 지나도 그 포인트에선 꾸준히 나온다 (선단·배가 그 고기를 쫓아 나가는 곳)
+  if (s.id === mainSpeciesOf(env.loc)) { mf = Math.max(mf, .6); tpf = Math.max(tpf, .7); }
+  return base * mf * tpf * tf * w * tf2 * moon;
 }
 
 export function activeSpecies(env: Env): { s: Species; a: number }[] {

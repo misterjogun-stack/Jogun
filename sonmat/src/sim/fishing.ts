@@ -51,6 +51,7 @@ export class FishingSim {
   baitOk = true; lastAction = -99; lastJerk = -99; lastReel = -99; reelHist: number[] = []; t = 0;
   schoolDepth: Record<string, number> = {};
   // 입력
+  rodSide = 0; fishSide = 0; sideHintT = 0; sideGood = 0;
   reel = 0; rodLift = .35; rodTarget = .35; drag = 3; liftVel = 0; prevLift = .35;
   // 파이팅
   fish: FishInst[] = []; bite: Bite | null = null; tension = 0; tensionN = 0; dragSlip = 0; stress = 0; hookHold = .8;
@@ -100,7 +101,8 @@ export class FishingSim {
   // 집어등(켜짐/세기) · 밑밥(농도 0~1, 90초에 걸쳐 흩어짐)
   approach: { sp: Species; t: number; dur: number } | null = null; rodLv = 1; boost = 1;
   lampOn = true; lampBoost = 1; chum = 0; chumOther: Record<string, number> = { bread: 0, sardine: 0, worm: 0 };
-  throwChum(type: ChumType = 'krill') { if (type === 'krill') this.chum = Math.min(1, this.chum + .45); else this.chumOther[type] = Math.min(1, this.chumOther[type] + .5); }
+  chumN = 0; chumKind: ChumType = 'krill';
+  throwChum(type: ChumType = 'krill') { this.chumN++; this.chumKind = type; if (type === 'krill') this.chum = Math.min(1, this.chum + .45); else this.chumOther[type] = Math.min(1, this.chumOther[type] + .5); }
   // 찌밑수심 자동: 바닥 고기는 바닥 바로 위, 그 외엔 중층
   autoFloatDepth() { return Math.max(1.5, this.bottom - .7); }
   adjFloat(d: number) { this.floatDepth = Math.max(1, Math.min(this.bottom - .2, (this.floatDepth || this.autoFloatDepth()) + d)); this.floatSet = true; this.msg(`찌밑수심 ${this.floatDepth.toFixed(1)}m`); }
@@ -583,6 +585,12 @@ export class FishingSim {
       if (this.reel > 0 && (T < this.drag * .97 || tiredEz)) this.lineOut = Math.max(.8, this.lineOut - reelV * (tiredEz ? 4 : 1) * h);
       // 물고기 운동
       const v = lead.vel;
+      // 사이드 프레셔: 화면 기준 고기가 옆으로 차고 나가는 방향(fishSide)과 반대로 대를 눕히면(rodSide) 고기 머리가 돌아가고 힘이 빨리 빠진다
+      const dh = new THREE.Vector3(P.x, 0, P.z); if (dh.lengthSq() < .01) dh.set(0, 0, -1); dh.normalize();
+      const right = new THREE.Vector3(-dh.z, 0, dh.x); const vl = v.length();
+      this.fishSide += ((vl > .15 ? v.dot(right) / vl : 0) - this.fishSide) * Math.min(1, h * 4);
+      const sp2 = this.rodSide * this.fishSide; this.sideGood = Math.abs(this.rodSide) > .35 && Math.abs(this.fishSide) > .3 ? (sp2 < 0 ? 1 : -1) : 0;
+      if (this.sideGood > 0) v.addScaledVector(right, Math.sign(this.rodSide) * h * 2.4 * Math.min(1.5, T / Math.max(.3, lead.fMax)));
       const cw = lead.fMax / (lead.vMax * lead.vMax);
       const drag = v.clone().multiplyScalar(-cw * v.length());
       let ax = (fx + T * u.x + drag.x) / mass, ay = (fy + T * u.y + drag.y) / mass, az = (fz + T * u.z + drag.z) / mass;
@@ -595,12 +603,13 @@ export class FishingSim {
       if (P.y > -.15 && lead.jumpT <= 0) { P.y = -.15; v.y = Math.min(0, v.y); }
       if (lead.jumpT > 0) { const jd = this.boss ? 1.8 : .9, jh = this.boss ? this.boss.jh : Math.min(1.4, .5 + lead.len / 90); lead.jumpT -= h; P.y = Math.max(-.1, .2 + Math.sin((1 - Math.max(0, lead.jumpT) / jd) * Math.PI) * jh); if (this.boss && lead.jumpT <= 0) this.emit('bosssplash', '', 'info', { x: P.x, z: P.z }); }
       if (Math.hypot(P.x, P.z * .3) < 2.3 && P.y > -1.6) { P.x = Math.min(P.x, -2.3); } // 선체 회피(좌현)
-      this.tension = T;
+      this.tension = T * (this.sideGood < 0 ? 1.12 : this.sideGood > 0 ? .92 : 1);
       for (const f of this.fish) { if (f !== lead) { f.pos.copy(P).add(new THREE.Vector3(0, .25 * (this.fish.indexOf(f)), .1)); } }
       // 체력
       for (const f of this.fish) {
         const exert = this.behaviorMul(f) * (.5 + .5 * Math.min(1.5, T / f.fMax)) + (T >= this.drag * .97 ? .35 : 0) + Math.min(.4, T / f.fMax * .25);
-        f.stamina = Math.max(0, Math.min(1, f.stamina - h * exert * Math.pow(this.reelMul, 1.3) / (f.staminaMax * (this.easy ? .35 : 1)) + (f.behavior === 'rest' && T < f.fMax * .3 ? h * .01 : 0)));
+        const sideK = this.sideGood > 0 ? 1.9 : this.sideGood < 0 ? .8 : 1;
+        f.stamina = Math.max(0, Math.min(1, f.stamina - h * exert * sideK * Math.pow(this.reelMul, 1.3) / (f.staminaMax * (this.easy ? .35 : 1)) + (f.behavior === 'rest' && T < f.fMax * .3 ? h * .01 : 0)));
       }
       stretch = D - this.lineOut;
       this.slack = Math.max(0, -stretch);

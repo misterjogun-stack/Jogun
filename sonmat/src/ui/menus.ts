@@ -2,6 +2,7 @@
 import { SPECIES, SP, Species, isClosed, legalLimit, BOSSES } from '../data/species';
 import { LOCATIONS, LOC, RODS, REELS, LINES, LEADERS, RIGS, BAITS, HOOKS, NETS, COOLERS, LIGHTS, SINKERS, SINKER_PRICE, MISSIONS, ALL_ITEMS, CAT_LABEL, Location, Item, Rig } from '../data/world';
 import { SaveData, level, save as persist } from '../core/save';
+import { livesAt } from '../core/conditions';
 import { fishingIndex, tideKindLabel, weatherFor, surfaceTemp, lunarAge, mulTtae, moonPhaseLabel, activeSpecies, DEPART_HOUR, DEPART_LABEL, fmtDate, closedList, recommendedSinker, tideAt, Env } from '../core/conditions';
 import { rigAccepts, resolveGear } from '../sim/fishing';
 import { sfx } from '../core/audio';
@@ -260,7 +261,7 @@ export class Menus {
       <div class="muted" style="margin-top:6px">잘 나오는 어종: <b style="color:#fff">${act.slice(0, 3).map(a => a.s.name).join(' · ') || '입질 적음'}</b></div>
       <details class="more"><summary>자세히 보기 (날씨·물때·전체 어종)</summary>
       <div class="kv"><span>${w.label}</span><span>${w.windLabel} ${w.wind}m/s</span><span>파고 ${w.wave}m</span><span>수온 ${temp}℃</span><span>수심 ${l.depth[0]}~${l.depth[1]}m</span><span>조류 ${td.stage}</span><span>${tideKindLabel(env.tideStrength)}</span><span>물때 ${mulTtae(env.moonAge).label}</span></div>
-      <div class="muted" style="margin-top:6px">출현 예상 어종 <small>(🆕 도감 미등록 · ⭐ 희귀)</small> · 이 포인트 전체 ${Object.keys(l.species).length}종</div>
+      <div class="muted" style="margin-top:6px">출현 예상 어종 <small>(🆕 도감 미등록 · ⭐ 희귀)</small> · 이 포인트 전체 ${SPECIES.filter(x => livesAt(l, x)).length}종</div>
       <div class="sp">${act.length ? act.map(a => `<div class="spb">${this.s.dex[a.s.id] ? '' : '🆕 '}${a.s.rarity >= 4 ? '⭐' : ''}${a.s.name}<i style="--w:${Math.round(a.a / mx * 100)}%"></i></div>`).join('') : '<span class="muted">이 시기엔 입질이 거의 없어요</span>'}</div>
       </details>
       ${closed.length ? `<div class="muted" style="margin-top:6px;color:#ffb3a0">금어기: ${closed.map(s => s.name).join(', ')}</div>` : ''}
@@ -414,7 +415,7 @@ export class Menus {
     const nowM = this.date().getMonth() + 1;
     const lim = legalLimit(s);
     const months = s.months.map((v, i) => `<i class="${isClosed(s, i + 1, 15) ? 'x' : ''}" style="height:${Math.max(4, v / mx * 100)}%"></i>`).join('');
-    const where = LOCATIONS.filter(l => l.species[s.id]).map(l => l.name).join(', ');
+    const where = LOCATIONS.filter(l => livesAt(l, s)).map(l => l.name).join(', ');
     const closed = s.closed ? s.closed.map(([a, b, c, e]) => `${a}/${b}~${c}/${e}`).join(', ') : '';
     return `<div class="wrap"><div class="hd"><button class="ib" data-act="dexback" aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>${d ? s.name : '???'}</h2></div>
       <div class="card" style="text-align:center"><img data-th="${s.id}" style="width:100%;max-width:420px;aspect-ratio:1.6;object-fit:contain"></div>

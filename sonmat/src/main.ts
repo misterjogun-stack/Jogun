@@ -358,7 +358,7 @@ class Game implements GameAPI {
         tr.bossDone = true; document.getElementById('bossBar')!.hidden = true;
         hud.cue('🏆 보스 격파!', 'good', 2600); sfx.fanfare(); vibrate(vib, [100, 60, 100, 60, 200]); this.moment(1.2, 1);
         this.bossWin = { id, sec, reward, first };
-        const bf = s.bossFish; if (bf && this.fishM.length) { s.fish = [bf]; this.startLanding([{ sp: bf.sp, len: 95, w: B.w, trophy: true }], 'net'); s.fish = []; for (const m of this.land!.models) { m.group.scale.setScalar(.95 / B.scale); m.group.visible = true; m.group.traverse(o => { o.visible = true; }); if ((m.U as any).uUnder) (m.U as any).uUnder.value = 0; } }
+        const bf = s.bossFish; if (bf && this.fishM.length) { s.fish = [bf]; this.startBossLanding(bf.sp, B); s.fish = []; }
         else { this.clearFish(); setTimeout(() => this.bossResult(true, id, sec, reward, first), 2000); }
         break;
       }
@@ -418,6 +418,62 @@ class Game implements GameAPI {
     setTimeout(() => sfx.drip(), 350);
     document.body.classList.remove('firstrun');
     if (this.hud.tutStep >= 0) { this.hud.endTutorial(); this.save.tutorial = true; this.save.counters.simpleTut = 1; persist(this.save); }
+  }
+  // 보스는 줄자 판에 올리지 않고, 배 옆으로 실제 크기 그대로 끌어올려 세로로 매단다 + 몇 미터짜리 줄자를 이어 붙여 옆에 세운다
+  startBossLanding(sp: Species, B: any) {
+    const W = this.world; sfx.splash(1.4); sfx.bigSplash?.();
+    const m = this.fishM[0]; this.fishM = [];
+    W.scene.attach(m.group); m.group.visible = true; m.group.traverse(o => { o.visible = true; }); if ((m.U as any).uUnder) (m.U as any).uUnder.value = 0;
+    m.group.scale.setScalar(1); m.group.quaternion.identity(); m.group.position.set(0, 0, 0); m.group.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(m.group); const size = bb.getSize(new THREE.Vector3()); const Lm = Math.max(size.x, size.y, size.z);
+    // 세로 화각에 길이의 80%가 들어오는 거리
+    const vf = THREE.MathUtils.degToRad(W.camera.fov * 1.15 / 2); const D = Math.max(4, Lm / (2 * Math.tan(vf) * .62));
+    const cp = W.camera.getWorldPosition(new THREE.Vector3()); const f = W.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
+    const right = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize();
+    const base = cp.clone().addScaledVector(f, D); base.y = 0;
+    // 테이프 자: 노란 줄자, 1m마다 눈금과 숫자
+    const meters = Math.round(B.len / 100); const cv = document.createElement('canvas'); cv.width = 128; cv.height = 2048; const c = cv.getContext('2d')!;
+    c.fillStyle = '#f5c518'; c.fillRect(0, 0, 128, 2048); c.fillStyle = '#111'; c.font = 'bold 44px sans-serif'; c.textAlign = 'center';
+    for (let i = 0; i <= meters * 10; i++) { const y = 2048 - i / (meters * 10) * 2048; const big = i % 10 === 0; c.fillRect(0, y - (big ? 3 : 1), big ? 70 : i % 5 === 0 ? 46 : 28, big ? 6 : 2); if (big && i > 0 && (meters <= 12 || (i / 10) % 2 === 0)) { c.save(); c.translate(98, y + 8); c.fillText(String(i / 10), 0, 14); c.restore(); } }
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const tape = new THREE.Mesh(new THREE.PlaneGeometry(Lm * .03 + .12, Lm), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+    W.scene.add(tape);
+    const lit = new THREE.PointLight('#fff4e0', 0, D * 4, 1); W.scene.add(lit);
+    this.land = { t: 0, list: [{ sp, len: B.len, w: B.w, trophy: true }], models: [m], from: [m.group.position.clone()], method: 'boss', stage: 0, ink: false } as any;
+    const LA: any = this.land; LA.boss = { base, right, f, Lm, D, tape, size, scale: B.scale, fov0: W.camera.fov, lit }; LA.fov0 = W.camera.fov; LA.dripT = 0;
+    this.hud.cue(`🐉 ${sp.name} 끌어올리기!`, 'good', 1800);
+  }
+  updateBossLanding(dt: number) {
+    const L: any = this.land; const W = this.world; const Bo = L.boss; const m = L.models[0]; L.t += dt;
+    W.camera.fov += (Bo.fov0 * 1.15 - W.camera.fov) * Math.min(1, dt * 3); W.camera.updateProjectionMatrix();
+    W.lookPitch += (.1 - W.lookPitch) * Math.min(1, dt * 3);
+    Bo.lit.position.copy(W.camera.getWorldPosition(new THREE.Vector3())).addScaledVector(Bo.f, Bo.D * .4).add(new THREE.Vector3(0, Bo.Lm * .3, 0)); Bo.lit.intensity = (1 + W.night * 4) * Math.max(1, Bo.D / 4);
+    const yawTo = Math.atan2(-Bo.f.x, -Bo.f.z); void yawTo;
+    if (L.stage < 2) {
+      const k = Math.min(1, L.t / 1.8); const e = 1 - Math.pow(1 - k, 3);
+      // 머리를 위로, 몸 옆면이 카메라를 보게 세운다
+      { const X = new THREE.Vector3(0, 1, 0), Z = Bo.f.clone().negate(), Y = new THREE.Vector3().crossVectors(Z, X); m.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); }
+      m.group.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), Math.sin(L.t * 1.3) * .12);
+      m.group.position.copy(Bo.base).addScaledVector(Bo.right, -Bo.Lm * .08); m.group.position.y = 0; m.group.updateMatrixWorld(true);
+      { const bb = new THREE.Box3().setFromObject(m.group); const want = -Bo.Lm * 1.05 + Bo.Lm * .93 * e + Math.sin(L.t * 1.7) * Bo.Lm * .01; m.group.position.y += want - bb.min.y; }
+      m.setPose(L.stage === 1 ? 'flop' : 'hold'); m.update(dt * (L.stage === 1 ? .35 : 1), W.t);
+      // 줄자는 몸 옆에 같이 올라온다
+      const tb = new THREE.Box3().setFromObject(m.group);
+      Bo.tape.position.copy(Bo.base).addScaledVector(Bo.right, Bo.size.y * .42 + .15); Bo.tape.position.y = (tb.min.y + tb.max.y) / 2;
+      Bo.tape.scale.y = Math.max(.01, (tb.max.y - tb.min.y) / Bo.Lm);
+      Bo.tape.lookAt(W.camera.getWorldPosition(new THREE.Vector3()).setY(Bo.tape.position.y));
+      L.dripT -= dt; if (L.dripT <= 0) { L.dripT = .06; const wp = Bo.base.clone().addScaledVector(Bo.right, (Math.random() - .5) * Bo.Lm * .25); wp.y = 0; this.spawnSplash(wp, 3, 1.2 + Bo.Lm * .05); }
+      if (L.stage === 0 && L.t > 1.8) { L.stage = 1; L.t = 0; sfx.bigSplash?.(); vibrate(this.save.settings.vibrate, [60, 40, 120]); this.hud.cue(`📏 ${(L.list[0].len / 100).toFixed(1)}m!!`, 'good', 2200); }
+      if (L.stage === 1 && !L.shown && L.t > 3.2) { L.shown = true; this.showResult(); }
+    } else {
+      // 놓아주기: 그대로 물속으로 미끄러져 들어간다
+      const k = Math.min(1, L.t / 1.6); m.group.position.y -= dt * Bo.Lm * 1.1 * (0.3 + k); m.update(dt, W.t);
+      Bo.tape.position.y -= dt * Bo.Lm * .6; if (Math.random() < dt * 20) { const wp = Bo.base.clone(); wp.y = 0; this.spawnSplash(wp, 6, 2); }
+      if (k >= 1) {
+        sfx.splash(1.3); W.scene.remove(m.group); m.dispose(); W.scene.remove(Bo.tape); W.scene.remove(Bo.lit); (Bo.tape.material as any).map.dispose(); Bo.tape.geometry.dispose();
+        W.camera.fov = Bo.fov0; W.camera.updateProjectionMatrix(); this.land = null; W.lookPitch = -.12; this.sim!.resetRig(); this.checkMissions();
+      }
+    }
   }
   landLight: THREE.PointLight | null = null;
   // ── 자유 이동: 걷기 · 점프 · 물에 빠지기 · 헤엄 · 잠수 · 올라가기 / 배 운전 ──
@@ -616,9 +672,9 @@ class Game implements GameAPI {
   bossWin: { id: string; sec: number; reward: number; first: boolean } | null = null;
   bossMeasure() {
     const bw = this.bossWin!; this.bossWin = null; const B = BOSSES.find(b => b.id === bw.id)!; const sp = SP[bw.id]; const W = this.world;
-    const n = Math.ceil(B.len / 100); setTimeout(() => this.hud.toast(`📏 줄자가 모자라서 ${n}번 이어서 쟀어요!`, 'cap', 2600), 600);
+    const n = Math.ceil(B.len / 100); setTimeout(() => this.hud.toast(`📏 1m 줄자를 ${n}개 이어 붙여서 쟀어요! ${(B.len / 100).toFixed(1)}m`, 'cap', 2600), 600);
     setTimeout(() => this.hud.reveal({ name: sp.name, img: `<img src="${this.thumb(sp, false)}" alt="">`, len: B.len, rank: 2, isNew: false, combo: 1, points: 0, legal: false, only: '💙 바다로 돌려보내기', badge: '🐉 보스 격파', card: { big: () => renderThumb(W.renderer, sp, 720, false), place: `보스 도전 · ${bw.sec}초 만에 격파`, date: fmtDate(new Date()), name: sp.name } } as any, () => {
-      const L2 = this.land; if (L2) { L2.stage = 2; L2.t = 0; L2.kind = 'release'; L2.to = W.tackle.tipWorld.clone().setY(0).add(new THREE.Vector3(-1.5, 0, 0)); for (const m of L2.models) { W.scene.attach(m.group); m.group.userData.p0 = m.group.position.clone(); } }
+      const L2 = this.land; if (L2 && (L2 as any).boss) { L2.stage = 2; L2.t = 0; } else if (L2) { L2.stage = 2; L2.t = 0; L2.kind = 'release'; L2.to = W.tackle.tipWorld.clone().setY(0).add(new THREE.Vector3(-1.5, 0, 0)); for (const m of L2.models) { W.scene.attach(m.group); m.group.userData.p0 = m.group.position.clone(); } }
       this.hud.toast(`💙 ${sp.name}가 바다로 돌아갔어요!`, 'good', 2400);
       setTimeout(() => this.bossResult(true, bw.id, bw.sec, bw.reward, bw.first), 2200);
     }), 1600);
@@ -867,6 +923,12 @@ class Game implements GameAPI {
     T.update(dt, W.t, load, pd, s.gear.rod.soft, s.reel * s.gear.reel.speed);
     if (run && !this.land) {
       s.update(dt, T.tipWorld);
+      { const fighting = s.phase === 'fight' || s.phase === 'surface'; if (!fighting) s.rodSide = 0;
+        this.world.rodSide += (s.rodSide - this.world.rodSide) * Math.min(1, dt * 8);
+        // 사이드 프레셔 안내: 고기가 옆으로 차고 나가면 반대쪽으로 대를 눕히라고 알려 준다
+        if (fighting && !s.boss) { s.sideHintT -= dt;
+          if (Math.abs(s.fishSide) > .55 && s.sideGood <= 0 && s.sideHintT <= 0) { s.sideHintT = 5; this.hud.cue(s.fishSide > 0 ? '고기가 오른쪽으로! ⬅ 로드를 왼쪽으로 눕혀요' : '고기가 왼쪽으로! 로드를 오른쪽으로 눕혀요 ➡', 'warn', 1500); }
+          if (s.sideGood > 0 && s.sideHintT < 3.5 && s.sideHintT > -100) { s.sideHintT = -200; this.hud.toast('👍 사이드 프레셔! 고기 머리가 돌아가요 — 힘이 빨리 빠져요', 'good', 1800); setTimeout(() => { if (this.sim) this.sim.sideHintT = 0; }, 6000); } } }
       const evs = s.events.splice(0); for (const e of evs) this.handle(e);
     }
     // 원줄·채비
@@ -895,7 +957,7 @@ class Game implements GameAPI {
     // 간단 모드: 수면에 뜬 고기 쪽으로 시선을 내려 준다
     if (tr.simple && s.phase === 'surface' && lead && !this.land) { const cp = W.camera.position; const d = Math.hypot(lead.pos.x - cp.x, lead.pos.z - cp.z); const want = Math.max(-1.2, Math.atan2(lead.pos.y - cp.y, Math.max(.5, d)) + .06); W.lookPitch += (want - W.lookPitch) * Math.min(1, dt * 3); }
     if (s.phase === 'surface' && lead && Math.random() < dt * 4) { this.spawnSplash(lead.pos, 4, 1.3); if (Math.random() < .25) sfx.splash(.5); }
-    if (this.land) this.updateLanding(dt);
+    if (this.land) { if ((this.land as any).boss) this.updateBossLanding(dt); else this.updateLanding(dt); }
     // 물보라: 달릴 때 뱃머리, 멈춰 있을 땐 파도가 선체를 칠 때
     this.sprayT -= dt;
     if (this.sprayT < 0) {

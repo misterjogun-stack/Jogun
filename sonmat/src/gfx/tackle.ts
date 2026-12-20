@@ -242,17 +242,18 @@ export class Tackle {
     }
     const axis = new THREE.Vector3(0, 1, 0);
     const perp = dir.clone().sub(axis.clone().multiplyScalar(dir.dot(axis)));
-    const amt = Math.min(1.25, load) * (0.55 + softness * .6);
+    const amt = Math.min(1.7, load) * (0.6 + softness * .65);
     this.bendAmt += (amt - this.bendAmt) * Math.min(1, dt * 12);
-    this.bendLocal.copy(perp).multiplyScalar(this.bendAmt * this.rodLen * .62);
+    this.bendLocal.copy(perp).multiplyScalar(this.bendAmt * this.rodLen * .72);
+    const heavy = Math.max(0, Math.min(1, (this.bendAmt - .45) / .8)); // 큰 고기일수록 끝만이 아니라 대 전체가 반원으로 휜다
     this.vib *= Math.pow(.02, dt);
     const vib = this.vib * Math.sin(t * 55) * .04;
     const L = this.rodLen;
     for (let i = 0; i <= this.N; i++) {
-      const s = i / this.N; const def = s * s * (3 - s) / 2;
+      const s = i / this.N; const def = (s * s * (3 - s) / 2) * (1 - heavy) + Math.pow(s, 1.3) * heavy;
       const p = this.pts[i]; p.set(0, .15 + s * (L - .15), 0).addScaledVector(this.bendLocal, def);
       const along = p.clone().sub(new THREE.Vector3(0, .15, 0)); const len0 = s * (L - .15);
-      if (along.length() > 1e-4 && len0 > 0) { along.setLength(len0 * (1 - this.bendAmt * .06 * s)); p.copy(along).add(new THREE.Vector3(0, .15, 0)); }
+      if (along.length() > 1e-4 && len0 > 0) { along.setLength(len0 * (1 - this.bendAmt * (.06 + heavy * .12) * s)); p.copy(along).add(new THREE.Vector3(0, .15, 0)); }
       p.z += vib * s * s; p.x += vib * .5 * s * s;
     }
     const up = new THREE.Vector3(0, 1, 0); let gi = 0;

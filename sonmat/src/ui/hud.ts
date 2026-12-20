@@ -76,12 +76,13 @@ export class Hud {
       s.rodTarget = nt;
       // 손잡이: 가로·세로·사선 어디든 따라 움직임
       const kx = Math.max(-34, Math.min(34, e.clientX - this.rodStartX)); (this.rodKnob as HTMLElement).style.transform = `translateX(${kx}px)`;
+      if (['fight', 'surface'].includes(s.phase)) s.rodSide = kx / 34;
       // 어느 방향이든(사선 포함) 빠르게 툭 치면 입질=챔질 / 아니면 고패질. 계속 흔들면 연속 고패질
       if (this.rodVel > 420 && now - this.rodGestT > 320 && ['biting', 'fishing'].includes(s.phase)) { this.rodGestT = now; this.rodGesture(s); this.rodVel = 0; }
     });
     const up = () => {
       (this.rodKnob as HTMLElement).style.transform = '';
-      if (!this.rodHeld) return; this.rodHeld = false; const s = this.ctl.sim(); if (!s) return;
+      if (!this.rodHeld) return; this.rodHeld = false; const s = this.ctl.sim(); if (!s) return; s.rodSide = 0;
       if (!['fight', 'surface', 'snag'].includes(s.phase)) s.rodTarget = .35;
     };
     rod.addEventListener('pointerup', up); rod.addEventListener('pointercancel', up);
