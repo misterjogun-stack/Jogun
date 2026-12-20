@@ -69,7 +69,7 @@
  },
  "gaebokchi": {
   "file": "gaebokchi.glb",
-  "rot": 0
+  "rot": 90
  },
  "gaetjangeo": {
   "file": "gaetjangeo.glb",
@@ -166,5 +166,33 @@
  "baeksang": {
   "file": "baeksang.glb",
   "rot": 90
+ },
+ "gapo": {
+  "file": "gapo.glb",
+  "rot": 90
+ },
+ "gosangeo": {
+  "file": "gosangeo.glb",
+  "rot": 90
+ },
+ "gomchi": {
+  "file": "gomchi.glb",
+  "rot": 90
+ },
+ "bollak": {
+  "file": "ureok.glb",
+  "rot": 180
+ },
+ "yeolgi": {
+  "file": "ureok.glb",
+  "rot": 180
+ },
+ "samchi": {
+  "file": "godeungeo.glb",
+  "rot": 180
+ },
+ "hanchi": {
+  "file": "ojing.glb",
+  "rot": 0
  }
 }

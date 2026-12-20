@@ -179,6 +179,7 @@ export class World {
     this.day = THREE.MathUtils.clamp((elDeg + 6) / 16, 0, 1); this.night = 1 - THREE.MathUtils.clamp((elDeg + 3) / 8, 0, 1);
     // 달빛 하늘
     pal.zen.lerp(new THREE.Color('#0c1a33'), this.night * moonLight * .5); pal.hor.lerp(new THREE.Color('#1c2c48'), this.night * moonLight * .5);
+    pal.zen.lerp(new THREE.Color('#1b3763'), this.night * .55); pal.hor.lerp(new THREE.Color('#3a5686'), this.night * .55); // 밤 하늘·수평선을 푸르게 밝혀 산·방파제 윤곽이 보이게
     // 날씨: 흐림·비·해무
     const gray = w.kind === 'overcast' || w.kind === 'rain' ? .75 : w.kind === 'fog' ? .65 : w.cloud * .35;
     const lum = (c: THREE.Color) => c.r * .3 + c.g * .59 + c.b * .11;
@@ -194,20 +195,20 @@ export class World {
     this.horizon.copy(pal.hor);
     // 조명
     const sunI = Math.pow(THREE.MathUtils.clamp(elDeg / 12, 0, 1), .7) * 2.7 * (1 - w.cloud * .55);
-    const moonI = moonLight * .35 * this.night * (1 - w.cloud * .6);
+    const moonI = Math.max(moonLight, .6) * .55 * this.night * (1 - w.cloud * .4); // 달이 없어도 은은한 푸른 달빛 바탕
     if (sunI > moonI) { this.sun.position.copy(sunDir).multiplyScalar(100); this.sun.color.setRGB(1, .72 + this.day * .25, .5 + this.day * .45); this.sun.intensity = sunI; }
     else { this.sun.position.copy(moonDir).multiplyScalar(100); this.sun.color.set('#9fb4e0'); this.sun.intensity = moonI; }
     this.hemi.color.copy(pal.zen).lerp(new THREE.Color('#ffffff'), .3); this.hemi.groundColor.copy(this.deepCol).multiplyScalar(.6 + this.day * .4);
-    this.hemi.intensity = .12 + this.day * 1.15 + moonLight * this.night * .15 + this.night * .42; // 밤에도 방파제·등대 실루엣이 보이게 기본 밝기
+    this.hemi.intensity = .12 + this.day * 1.15 + moonLight * this.night * .15 + this.night * 1.0; // 밤에도 방파제·등대 실루엣이 보이게 기본 밝기
     (this.scene.fog as THREE.FogExp2).color.copy(pal.hor).lerp(new THREE.Color('#22345a'), this.night * .6); (this.scene.fog as THREE.FogExp2).density = .00028 + w.fog * .0019 + (w.kind === 'rain' ? .0004 : 0);
     if (this.underwater) { (this.scene.fog as THREE.FogExp2).color.set(this.night > .5 ? '#04182a' : '#145a78'); (this.scene.fog as THREE.FogExp2).density = .085; } // 물속: 10m 앞이 뿌옇게
-    this.renderer.toneMappingExposure = .9 + this.night * .65;
+    this.renderer.toneMappingExposure = .9 + this.night * .95;
     if (this.bloom) { const hi = this.quality >= 2 ? 1 : 0; this.bloom.strength = (.2 + this.night * .14 + hi * this.day * .1 + this.punch * .25) * this.landDim; this.bloom.threshold = this.landDim < 1 ? 1.0 : this.night > .5 ? .9 : 1.15 - hi * .12; }
     if (this.grade) { const g = this.grade.uniforms; g.uTime.value = (performance.now() % 1e5) * .001; g.uSat.value = 1.12 - gray * .12 + this.night * .05 + this.vivid * .14; g.uCon.value = 1.06 + this.vivid * .04; g.uVig.value = .3 + this.night * .15; const gold = Math.max(0, 1 - Math.abs(elDeg - 6) / 14) * (1 - w.cloud * .5); g.uGain.value.set(1.04 * (1 + gold * .1), 1.0 * (1 + gold * .02), 0.96 * (1 - gold * .1)); }
     // 바다
     const O = this.oceanU;
     O.uDeep.value.copy(this.deepCol).multiplyScalar(.2 + .8 * this.day); O.uShallow.value.copy(this.waterCol);
-    O.uDayLight.value = Math.max(.03, this.day); O.uFogCol.value.copy(pal.hor).lerp(new THREE.Color('#22345a'), this.night * .6); O.uFogD.value = .00012 + w.fog * .0016 + (w.kind === 'rain' ? .0003 : 0);
+    O.uDayLight.value = Math.max(.22, this.day); O.uFogCol.value.copy(pal.hor).lerp(new THREE.Color('#22345a'), this.night * .6); O.uFogD.value = .00012 + w.fog * .0016 + (w.kind === 'rain' ? .0003 : 0);
     O.uDetail.value = .7 + Math.min(1, w.wind / 8) * .6;
     if (Math.abs(this.wf.h - w.wave) > .01 || this.wf.dir !== w.windDir) this.wf.set(w.wave, w.windDir);
     this.rain.U.uOp.value = w.rain; this.oceanU.uRain.value = w.rain;

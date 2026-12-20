@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-20",
+ "checked": "2026-12-21",
  "note": "Mint CC0 판정은 파일명+바이트 용량이 Mint 카탈로그 File size와 일치 + 저장소 파일과 삼각형 수·크기 동일 확인. CC BY는 GLB 메타데이터(extras)에서 출처·라이선스 확인. sales_build:false 는 판매용 빌드에 넣지 않는 파일.",
  "models": [
   {
@@ -312,42 +312,6 @@
    "status": "not_used"
   },
   {
-   "name": "갑오징어(gapo.glb)",
-   "id": "gapo",
-   "game_file": "gapo.glb",
-   "file": null,
-   "license": "unknown",
-   "attribution": null,
-   "source": null,
-   "sales_build": false,
-   "status": "held_out",
-   "action": "출처 미확인 기존 파일 → 판매 빌드에서 제외, sonmat/models-hold/ 로 이동. 해당 어종은 그림(프로시저럴) 모델로 표시"
-  },
-  {
-   "name": "고래상어(gosangeo.glb)",
-   "id": "gosangeo",
-   "game_file": "gosangeo.glb",
-   "file": null,
-   "license": "unknown",
-   "attribution": null,
-   "source": null,
-   "sales_build": false,
-   "status": "held_out",
-   "action": "출처 미확인 기존 파일 → 판매 빌드에서 제외, sonmat/models-hold/ 로 이동. 해당 어종은 그림(프로시저럴) 모델로 표시"
-  },
-  {
-   "name": "농어 몸(seabass.glb)",
-   "id": "seabass",
-   "game_file": "seabass.glb",
-   "file": null,
-   "license": "unknown",
-   "attribution": null,
-   "source": null,
-   "sales_build": false,
-   "status": "held_out",
-   "action": "출처 미확인 기존 파일 → 판매 빌드에서 제외, sonmat/models-hold/ 로 이동. 해당 어종은 그림(프로시저럴) 모델로 표시"
-  },
-  {
    "name": "어종 대부분(약 28종)",
    "license": "CC0",
    "attribution": false,
@@ -362,6 +326,56 @@
    "attribution": true,
    "sales_build": true,
    "action": "GLB 메타데이터에서 자동 크레딧(credits.gen.json)"
+  },
+  {
+   "id": "gapo",
+   "game_file": "gapo.glb",
+   "name": "갑오징어",
+   "file": "11-갑오징어-cuttlefish.glb (업로드 032번 zip)",
+   "license": "CC0 1.0 (추정)",
+   "source": "Mint 생성 형식(pygltflib) — 원본 페이지 주소가 파일에 없음",
+   "attribution": false,
+   "sales_build": false,
+   "action": "2026-12-21 신규 적용. 원본 페이지에서 CC0 재확인 전까지 판매용 빌드 제외",
+   "species_match": "정확(갑오징어류)"
+  },
+  {
+   "id": "gosangeo",
+   "game_file": "gosangeo.glb",
+   "name": "고래상어",
+   "file": "18-고래상어-whale-shark.glb (업로드 039번 zip)",
+   "license": "CC0 1.0 (추정)",
+   "source": "Mint 생성 형식(pygltflib) — 원본 페이지 주소가 파일에 없음",
+   "attribution": false,
+   "sales_build": false,
+   "action": "2026-12-21 신규 적용. 원본 페이지에서 CC0 재확인 전까지 판매용 빌드 제외",
+   "species_match": "정확"
+  },
+  {
+   "id": "gomchi",
+   "game_file": "gomchi.glb",
+   "name": "곰치",
+   "file": "20-곰치.glb (업로드 062번 zip)",
+   "license": "CC BY 4.0",
+   "author": "vaporclaws",
+   "source": "https://sketchfab.com/3d-models/moray-eel-fishy-1300d47937d44bb79d0781cc21ea653d",
+   "attribution": true,
+   "sales_build": true,
+   "action": "2026-12-21 신규 적용. 크레딧 표기",
+   "species_match": "정확(곰치류 moray)"
+  },
+  {
+   "id": "gaebokchi",
+   "game_file": "gaebokchi.glb",
+   "name": "개복치",
+   "file": "개복치.glb (업로드 071번 zip)",
+   "license": "CC BY 4.0",
+   "author": "fikriazzikri",
+   "source": "https://sketchfab.com/3d-models/mola-mola-fish-84126294f8224df79d4fc962edd2ed32",
+   "attribution": true,
+   "sales_build": true,
+   "action": "2026-12-21 재변환(구형 재질 → 텍스처 복원, 방향 수정)",
+   "species_match": "정확"
   }
  ]
 }

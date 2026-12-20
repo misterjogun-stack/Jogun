@@ -42,7 +42,9 @@ function glovedHand(side: number, grip = .8): THREE.Group {
 const GLB = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder as any);
 // 낚싯대 원본 좌표: 손잡이→끝 방향 U, 릴이 달린 쪽 +Z. 게임 로드 좌표(+Y=끝, 릴은 -Z 아래쪽)로 옮기는 회전
 const R_U = new THREE.Vector3(-.768, .640, 0).normalize(), R_E2 = new THREE.Vector3(-.640, -.768, 0), R_E3 = new THREE.Vector3(0, 0, 1);
-const R_Q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(R_E2.x, R_E2.y, R_E2.z, 0, R_U.x, R_U.y, R_U.z, 0, -R_E3.x, -R_E3.y, -R_E3.z, 0, 0, 0, 0, 1));
+// 2026-12-21: 원본 릴은 E2 쪽에 달려 있어 화면 오른쪽으로 튀어나왔다 → 대 축으로 90° 돌려 릴이 대 아래(-Z)로 매달리게
+const R_Q: THREE.Quaternion = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(-R_E3.x, -R_E3.y, -R_E3.z, 0, R_U.x, R_U.y, R_U.z, 0, -R_E2.x, -R_E2.y, -R_E2.z, 0, 0, 0, 0, 1));
+R_Q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -.8)); // 릴이 손 아래 오른쪽으로 살짝 보이게 비튼다
 const R_QI = R_Q.clone().invert();
 const R_A = new THREE.Vector3(1.274, .261, 0); const R_SA = R_A.dot(R_U); // 대 중심선 위의 기준점(Bone001)
 const R_LEN = 7.757; // 원본에서 손잡이 끝 ~ 대 끝 길이
@@ -174,6 +176,9 @@ export class Tackle {
         const gr = this.glbReel.clone(true); gr.position.set(0, .03, -.05); this.reel.add(gr);
         this.spool = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial()); this.spool.visible = false; this.reel.add(this.spool);
         this.handle.position.set(-.06, .03, -.05); this.handle.rotation.set(0, 0, Math.PI / 2);
+        // 모델에 손잡이가 있으므로 그림 손잡이는 숨기고, 오른손만 다시 붙인다 (예전엔 손이 빠져 팔이 길게 늘어났다)
+        while (this.handle.children.length) this.handle.remove(this.handle.children[0]); this.reel.add(this.handle); this.handle.userData.dynamic = true;
+        if (this.handR) { this.handR.userData.dynamic = true; this.reel.add(this.handR); }
         return;
       }
       const stem = new THREE.Mesh(new THREE.BoxGeometry(.01, .045, .016), body); stem.position.set(0, -.02, .0); this.reel.add(stem);
@@ -269,7 +274,7 @@ export class Tackle {
   // 휜 곡선(pts)에 맞춰 낚싯대 뼈대를 굽힌다
   poseGlbRod() {
     const r = this.glbRod; if (!r) return; const L = this.rodLen, k = (L + .478) / R_LEN, yA = -.478 + k * .089;
-    r.g.scale.setScalar(k); r.g.position.set(k * 1.015, yA + k * .811, 0).applyQuaternion(new THREE.Quaternion()); // 기준점이 대 중심선(x=0, 아래로 y=yA)에 오도록
+    r.g.scale.setScalar(k); r.g.position.copy(R_A).applyQuaternion(R_Q).multiplyScalar(-k); r.g.position.y += yA; // 기준점이 대 중심선(x=0, 아래로 y=yA)에 오도록
     const nb = r.bones.length; let parentQ = new THREE.Quaternion(); r.bones[0].parent!.getWorldQuaternion(parentQ); parentQ.identity();
     const Y = new THREE.Vector3(0, 1, 0), tg = new THREE.Vector3(), qb = new THREE.Quaternion(), nq = new THREE.Quaternion();
     const frac = (y: number) => Math.max(0, Math.min(1, (y - .15) / (L - .15)));

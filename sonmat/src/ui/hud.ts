@@ -121,7 +121,7 @@ export class Hud {
     rod.addEventListener('pointerup', up); rod.addEventListener('pointercancel', up);
     const reel = $('reelPad');
     const ang = (e: PointerEvent) => { const r = this.reelRing.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); };
-    reel.addEventListener('pointerdown', e => { e.preventDefault(); reel.setPointerCapture(e.pointerId); this.reelHeld = true; this.lastAng = ang(e); this.angVel = 0; sfx.init(); });
+    reel.addEventListener('pointerdown', e => { e.preventDefault(); try { reel.setPointerCapture(e.pointerId); } catch { } this.reelHeld = true; this.burstT = .4; this.lastAng = ang(e); this.angVel = 0; sfx.init(); });
     reel.addEventListener('pointermove', e => {
       if (!this.reelHeld) return; const a = ang(e); let d = a - this.lastAng; if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2;
       this.lastAng = a; this.angVel = this.angVel * .7 + Math.abs(d) * 60 * .3; this.reelAng += Math.abs(d);
@@ -173,7 +173,7 @@ export class Hud {
       if (!this.simple) return; const s = this.ctl.sim(); if (!s) return; e.preventDefault(); sfx.init();
       try { this.bMain.setPointerCapture(e.pointerId); } catch { }
       this.swY = e.clientY; this.swT = performance.now(); this.swOn = true;
-      if (['fight', 'surface', 'reup'].includes(s.phase)) this.reelHeld = true;
+      if (s.phase === 'reup') this.reelHeld = true; if (s.phase === 'surface' || s.phase === 'fight' && s.lineOut < 4) this.burstT = .4;
       if (s.phase === 'biting' || (s.phase === 'fishing' && s.approach)) { this.ctl.hookset(); this.swOn = false; }
     });
     const sup = (e: PointerEvent) => {
@@ -224,7 +224,7 @@ export class Hud {
       const s = this.ctl.sim(); if (!s || this.el.classList.contains('off')) return; if (keys.has(e.code)) return; keys.add(e.code);
       if (e.code === 'Space') { e.preventDefault(); if (s.phase === 'ready' && s.isCastRig()) s.castStart(); else this.bMain.click(); }
       if (e.code === 'KeyF') this.ctl.hookset();
-      if (e.code === 'KeyR' || e.code === 'Enter') this.reelHeld = true;
+      if (e.code === 'KeyR' || e.code === 'Enter') { this.reelHeld = true; this.keyReel = true; }
       if (e.code === 'ArrowUp') { s.rodTarget = Math.min(1, s.rodTarget + .3); s.action(); }
       if (e.code === 'ArrowDown') s.rodTarget = Math.max(0, s.rodTarget - .3);
       if (e.code === 'BracketLeft') this.adjDrag(-.5); if (e.code === 'BracketRight') this.adjDrag(.5);
@@ -232,22 +232,26 @@ export class Hud {
     });
     window.addEventListener('keyup', e => {
       keys.delete(e.code); const s = this.ctl.sim();
-      if (e.code === 'KeyR' || e.code === 'Enter') this.reelHeld = false;
+      if (e.code === 'KeyR' || e.code === 'Enter') { this.reelHeld = false; this.keyReel = false; }
       if (e.code === 'Space' && s?.phase === 'charging') s.castRelease();
       if (e.code === 'ArrowUp' && s && !['fight', 'surface'].includes(s.phase)) s.rodTarget = .35;
     });
   }
   // 릴 입력 → 시뮬
   lastPct = 0; turnAcc = 0;
+  lastBeh = ''; burstT = 0; fightCue = ''; keyReel = false;
+  // 릴 입력: 원형 패드를 '돌려야' 감긴다(누르고만 있으면 안 감김). 끝자락(수면 근처)에서는 톡 눌러도 한 번 감긴다
   reelInput(dt: number): number {
+    const sm = this.ctl.sim(); const near = !!sm && (sm.phase === 'surface' || sm.phase === 'fight' && sm.lineOut < 4);
+    if (this.burstT > 0) { this.burstT -= dt; if (near) return 1.6; }
+    if (this.keyReel) this.angVel = Math.max(this.angVel, 9); // 키보드: 누르고 있으면 일정 속도로 돌림
     if (!this.reelHeld) { this.reelSpeed = 0; this.angVel *= .8; return 0; }
     const load = Math.max(0, Math.min(1, (this.lastPct - 50) / 45)); // 고기가 당길수록 손잡이가 무겁다
-    const turns = this.angVel / (Math.PI * 2) * (1 - load * .4);
-    // 손잡이 회전에 맞춘 묵직한 '딱' 소리 + 진동 (반 바퀴마다)
+    const turns = this.angVel / (Math.PI * 2) * (1 - load * .4); // 초당 바퀴 수
     this.turnAcc += this.angVel * dt;
     if (this.turnAcc > Math.PI) { this.turnAcc -= Math.PI; if (this.angVel > 2) { sfx.tick(.12 + load * .35); vibrate(true, load > .3 ? 14 : 6); } }
-    this.reelSpeed = turns > .3 ? Math.min(2.2, 1 + (turns - .3) * .8) : 1;
-    if (this.simple && this.lastPct > 86) this.reelSpeed *= Math.max(0, (96 - this.lastPct) / 10); // 간단 모드: 한계 가까우면 릴이 헛돌아 줄을 지켜 준다
+    this.reelSpeed = this.angVel > 1.2 ? Math.min(2.2, .35 + turns * 1.1) : 0; // 돌릴수록 빠르게, 멈추면 정지
+    if (this.simple && this.lastPct > 86) this.reelSpeed *= Math.max(0, (96 - this.lastPct) / 10); // 한계 가까우면 릴이 헛돌아 줄을 지켜 준다
     this.angVel *= Math.pow(.15, dt);
     return this.reelSpeed;
   }
@@ -297,8 +301,12 @@ export class Hud {
     this.tFill.style.width = pct + '%';
     this.tDrag.style.left = Math.min(99, sim.drag / lineStr * 100) + '%';
     if (this.simple) this.tFill.style.background = pct > 86 ? '#ff4d5e' : pct > 65 ? '#ffd166' : pct < 22 && sim.phase === 'fight' ? '#7fa8c9' : '#2fd3a0'; // 초록=좋음 노랑=주의 빨강=위험
-    this.tLbl.textContent = this.simple ? (sim.phase === 'fight' ? (pct > 86 ? '⚠ 손 떼세요! 줄이 끊어져요' : pct > 65 ? '조심! 조금만 풀어 주세요' : pct < 22 ? '줄이 느슨해요 · 더 감으세요' : '✔ 초록 구간 유지 중') : '줄 긴장도') : `장력 ${T.toFixed(1)}kg · 한계 ${lineStr.toFixed(1)}kg`;
+    this.tLbl.textContent = this.simple ? (sim.phase === 'fight' ? (pct > 86 ? '⚠ 손 떼세요! 줄이 끊어져요' : pct > 65 ? '조심! 돌리기를 멈추고 풀어 주세요' : this.fightCue === 'run' ? '🐟 치고 나가는 중 · 버티기' : this.fightCue === 'rest' ? '지금! 패드를 돌려 감기' : pct < 22 ? '줄이 느슨해요 · 더 돌리세요' : '✔ 초록 구간 유지 중') : '줄 긴장도') : `장력 ${T.toFixed(1)}kg · 한계 ${lineStr.toFixed(1)}kg`;
     this.tBar.classList.toggle('danger', pct > 86);
+    // 공방 안내: 고기가 치고 나갈 땐 멈춰서 버티고, 힘이 빠지면 돌려서 감는다
+    { const lead: any = sim.fish[0]; const fighting = sim.phase === 'fight' && !!lead; document.body.classList.toggle('fight2', fighting && !this.simple);
+      if (fighting) { const run = ['run', 'dive', 'charge', 'jump', 'shake', 'jet'].includes(lead.behavior); const st = run ? 'run' : ['rest', 'tired'].includes(lead.behavior) ? 'rest' : 'mid';
+        if (st !== this.lastBeh) { this.lastBeh = st; if (st !== 'mid') { vibrate(true, st === 'run' ? 40 : 12); sfx.tick(st === 'run' ? .5 : .2); } } this.fightCue = st; } else { this.lastBeh = ''; this.fightCue = ''; } }
     this.dVal.textContent = `드랙 ${sim.drag.toFixed(1)}kg`;
     const cnt = this.ctl.isCounter();
     const lo = sim.lineOut; const band = Math.floor(lo / 10) + 1;

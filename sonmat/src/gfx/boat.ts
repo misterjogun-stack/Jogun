@@ -306,7 +306,7 @@ export function makeBoat(): Boat {
   const vestProp = new THREE.Group(); vestProp.name = 'vestProp'; vestProp.position.set(-.65, 1.5, 2.15); vestProp.userData.dynamic = true; group.add(vestProp);
   makeProp('lifejacket', .5, 'max').then(m => { if (m) { m.rotation.y = .4; vestProp.add(m); } });
   // 구명조끼사람(CC BY, drifter33): 갑판 선원으로 서 있는다
-  const hand = new THREE.Group(); hand.name = 'peteDeck'; hand.position.set(-1.35, 1.0, 2.5); hand.rotation.y = -1.2; hand.userData.dynamic = true; group.add(hand);
+  const hand = new THREE.Group(); hand.name = 'peteDeck'; hand.position.set(1.3, 1.0, 3.6); hand.rotation.y = 1.9; hand.userData.dynamic = true; group.add(hand); // 우현 뒤쪽: 좌현으로 끌려오는 고기를 가리지 않게
   (() => { const ld = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder as any); ld.register((p: any) => new SpecGlossFix(p) as any); return ld.loadAsync('./models/lifevestman.glb'); })().then(gl => {
     try {
       const m = SkeletonUtils.clone(gl.scene) as THREE.Object3D; m.updateMatrixWorld(true);

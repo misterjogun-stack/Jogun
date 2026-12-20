@@ -273,7 +273,8 @@ export class FishingSim {
     const b = this.bite!; b.t += dt; const s = b.sp; const style = s.bite;
     const sens = this.gear.rod.sens * (this.gear.sinker > this.recSinker() * 2.2 ? .8 : 1);
     const reeling = this.reel > 0;
-    if (b.open && this.easy && !(b as any).ez) { (b as any).ez = true; b.windowT *= 2.2; }
+    if (b.open && this.easy && !(b as any).ez) { (b as any).ez = true; b.windowT *= 1.35; }
+    if (b.open && !(b as any).nw) { (b as any).nw = true; b.windowT *= .7; } // 챔질 허용 시간 30% 축소
     if (b.open) {
       b.windowT -= dt;
       if (b.windowT <= 0) {
@@ -344,7 +345,7 @@ export class FishingSim {
       p = s.bite === 'flounder' ? .18 : s.bite === 'cautious' ? .15 : s.bite === 'tairaba' ? .2 : s.bite === 'ribbon' ? .3 : s.bite === 'sabiki' ? .55 : .4;
     }
     p = Math.min(.97, p + this.skill * .006);
-    if (this.easy) p = b.open ? .97 : Math.min(.8, p + .3);
+    if (this.easy) p = b.open ? .95 : Math.min(.15, p); else if (!b.open) p *= .5; // 입질 신호 전·후에 누르면 거의 실패
     if (Math.random() < p) { this.hookFish(b, b.open ? .78 + Math.random() * .2 : .5 + Math.random() * .2); this.emit('hookset', '챔질 성공!', 'good'); }
     else {
       this.emit('hookset', b.open ? '아깝다! 헛챔질' : '너무 일렀어요 — 헛챔질', 'miss');

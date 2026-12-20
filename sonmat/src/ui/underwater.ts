@@ -227,8 +227,11 @@ export class Underwater {
   }
   fish(c: CanvasRenderingContext2D, a: Agent, sim: FishingSim) {
     const s = a.sp; const L = a.size; const x = a.x, y = this.y(a.d, sim); const dir = a.dir; const sw = Math.sin(a.t * (a.role === 'hook' ? 16 : 6)) * .25;
-    c.save(); const hooked = sim.phase === 'fight' || sim.phase === 'surface'; c.globalAlpha = a.fade * (a.role === 'amb' ? .85 : a.role !== 'hook' && !hooked && sim.phase !== 'biting' ? .3 : 1); c.translate(x, y); c.scale(dir, 1); // 입질 전엔 흐릿한 그림자만
-    const [back, side, belly, fin] = s.col;
+    const hooked = sim.phase === 'fight' || sim.phase === 'surface';
+    const shadow = !hooked; // 챔질 성공 전에는 어종을 알 수 없게 실루엣만
+    c.save(); c.globalAlpha = a.fade * (shadow ? (a.role === 'amb' ? .5 : sim.phase === 'biting' ? .85 : .7) : 1); c.translate(x, y); c.scale(dir, 1);
+    const [back0, side0, belly0, fin0] = s.col; const SH = '#061a30';
+    const back = shadow ? SH : back0, side = shadow ? SH : side0, belly = shadow ? SH : belly0, fin = shadow ? SH : fin0;
     if (['octopus', 'squid', 'cuttle'].includes(s.body)) {
       c.fillStyle = side; c.beginPath(); c.ellipse(-L * .15, 0, L * .32, L * .2, 0, 0, Math.PI * 2); c.fill();
       c.strokeStyle = back; c.lineWidth = 1.5;
@@ -236,11 +239,11 @@ export class Underwater {
     } else {
       const ry = s.body === 'flat' ? L * .32 : s.body === 'ribbon' ? L * .07 : L * .2; const rx = s.body === 'ribbon' ? L * .75 : L * .5;
       c.fillStyle = fin; c.beginPath(); c.moveTo(-rx * .85, 0); c.lineTo(-rx * 1.3, -ry * .9 + sw * ry); c.lineTo(-rx * 1.3, ry * .9 + sw * ry); c.fill();
-      const gr = c.createLinearGradient(0, -ry, 0, ry); gr.addColorStop(0, back); gr.addColorStop(.5, side); gr.addColorStop(1, belly);
-      c.fillStyle = gr; c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); c.fill();
+      if (shadow) c.fillStyle = SH; else { const gr = c.createLinearGradient(0, -ry, 0, ry); gr.addColorStop(0, back); gr.addColorStop(.5, side); gr.addColorStop(1, belly); c.fillStyle = gr; }
+      c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); c.fill();
       c.fillStyle = fin; c.beginPath(); c.moveTo(-rx * .3, -ry * .9); c.lineTo(rx * .1, -ry * 1.45); c.lineTo(rx * .3, -ry * .85); c.fill();
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(rx * .62, -ry * .2, Math.max(1.3, L * .06), 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#111'; c.beginPath(); c.arc(rx * .64, -ry * .2, Math.max(.8, L * .035), 0, Math.PI * 2); c.fill();
+      if (!shadow) { c.fillStyle = '#fff'; c.beginPath(); c.arc(rx * .62, -ry * .2, Math.max(1.3, L * .06), 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#111'; c.beginPath(); c.arc(rx * .64, -ry * .2, Math.max(.8, L * .035), 0, Math.PI * 2); c.fill(); }
     }
     c.restore();
     if (a.role !== 'amb' && hooked) { c.fillStyle = 'rgba(255,255,255,.9)'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.fillText(s.name, x, y + L * .3 + 10); c.textAlign = 'left'; }

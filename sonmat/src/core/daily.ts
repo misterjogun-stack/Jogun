@@ -3,7 +3,7 @@ export interface RunStats { count: number; maxLen: number; legend: number; big: 
 interface Daily { id: string; label: string; goal: number; get: (r: RunStats) => number; }
 const LIST: Daily[] = [
   { id: 'count5', label: '한 판에 5마리 잡기', goal: 5, get: r => r.count },
-  { id: 'len30', label: '30cm 넘는 고기 잡기', goal: 30, get: r => r.maxLen },
+  { id: 'len30', label: '30cm 넘는 고기 잡기', goal: 30, get: r => r.maxLen > 30 ? r.maxLen : Math.min(r.maxLen, 29.9) }, // '넘는' = 30cm 초과만 달성
   { id: 'big1', label: '대물 이상 1마리 잡기', goal: 1, get: r => r.big + r.legend },
   { id: 'combo3', label: '콤보 x3 만들기', goal: 3, get: r => r.maxCombo },
   { id: 'score300', label: '한 판에 300점 넘기', goal: 300, get: r => r.score },

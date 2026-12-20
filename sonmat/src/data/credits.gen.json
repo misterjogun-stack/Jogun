@@ -29,6 +29,13 @@
    "url": "https://sketchfab.com/micaelsampaio"
   },
   {
+   "id": "gomchi",
+   "name": "곰치",
+   "author": "vaporclaws",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/vaporclaws"
+  },
+  {
    "id": "hongeo",
    "name": "홍어(가오리)",
    "author": "Ian Christopher",
@@ -72,5 +79,8 @@
   }
  ],
  "cc0": 46,
- "unknown": []
+ "unknown": [
+  "gapo",
+  "gosangeo"
+ ]
 }

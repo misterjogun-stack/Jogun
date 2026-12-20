@@ -281,7 +281,7 @@ class Game implements GameAPI {
     void net.join(locId, {
       onPeers: ps => { this.peers = ps; if (badge) { badge.textContent = ps.length ? `👥 함께 낚시 ${ps.length + 1}명` : ''; badge.classList.toggle('on', ps.length > 0); } },
       onJoin: p => { if (this.inTrip) this.hud.toast(`👋 <b>${p.nick}</b>님이 같은 포인트에 왔어요!`, 'npc', 2600); },
-      onCatch: (nick, sp, len) => { if (this.inTrip) { this.hud.toast(`🐟 <b>${nick}</b>님 ${sp} ${len}cm!`, 'npc', 2800); sfx.thump(.3); } },
+      onCatch: (nick, sp, len) => { if (this.inTrip && !this.busyFish()) { this.hud.toast(`🐟 <b>${nick}</b>님 ${sp} ${len}cm!`, 'npc', 2800); sfx.thump(.3); } },
     });
   }
   lvSeen = -1; lvN = 0;
@@ -314,6 +314,8 @@ class Game implements GameAPI {
     this.trip = null; document.getElementById('edge')!.className = ''; document.getElementById('reveal')!.className = '';
     this.world.setCam('title'); this.world.moving = 0;
   }
+  peteObj: THREE.Object3D | null = null; peteT = 0;
+  busyFish() { const p = this.sim?.phase; return p === 'biting' || p === 'fight' || p === 'surface' || !!this.sim?.approach; }
   hookset() {
     const s = this.sim; if (!s) return; this.kick = .55; s.hookset();
   }
@@ -430,11 +432,11 @@ class Game implements GameAPI {
     { const W = this.world, B = W.tackle.board, L0 = list[0].len; const LA: any = this.land;
       LA.bx0 = B.position.x; LA.zk = 1;
       // 보이는 가로 폭이 고기 길이의 1.5배쯤 되도록 줄자까지의 거리를 정한다
-      const sq0 = ['squid', 'cuttle'].includes(list[0].sp.body); const Ld = Math.min(L0, 220); const wantW = Math.max(.24, Ld / 100 * (sq0 ? 1.8 : 1.55)); const half = THREE.MathUtils.degToRad(W.camera.fov / 2);
+      const sq0 = ['squid', 'cuttle'].includes(list[0].sp.body); const Ld = Math.min(L0, 220); const wantW = Math.max(.9, Ld / 100 * (sq0 ? 1.8 : 1.55)); const half = THREE.MathUtils.degToRad(W.camera.fov / 2); // 작은 고기도 줄자 0~80cm가 다 보이게
       // 줄자가 바닥(갯바위·갑판) 아래로 파묻히지 않게 거리는 1.3m 안쪽으로, 큰 고기는 대신 화각을 넓혀 전부 담는다
-      const need = 1.5 * wantW / (2 * Math.tan(half) * W.camera.aspect); const maxBd = W.platform === 'boat' ? 1.45 : 1.3;
+      const need = 1.2 * wantW / (2 * Math.tan(half) * W.camera.aspect); const maxBd = W.platform === 'boat' ? 1.9 : 1.65;
       LA.bd = THREE.MathUtils.clamp(need, .45, maxBd);
-      if (need > maxBd) { const f = 2 * Math.atan(Math.tan(half) * need / maxBd); LA.zk = Math.min(1.65, THREE.MathUtils.radToDeg(f) / W.camera.fov); } LA.fc = -.63 + Ld / (sq0 ? 147 : 200); W.scene.attach(B); }
+      if (need > maxBd) { const f = 2 * Math.atan(Math.tan(half) * need / maxBd); LA.zk = Math.min(1.95, THREE.MathUtils.radToDeg(f) / W.camera.fov); } LA.fc = -.63 + wantW * .47; W.scene.attach(B); }
     (this.splash.pts.material as THREE.PointsMaterial).size = .028;
     setTimeout(() => sfx.drip(), 350);
     document.body.classList.remove('firstrun');
@@ -875,7 +877,7 @@ class Game implements GameAPI {
           if (Math.random() < Math.min(.85, sum * .6)) {
             let x = Math.random() * sum; let sp = act[0].s; for (const q of act) { x -= q.a; if (x <= 0) { sp = q.s; break; } }
             n.sp = sp; n.len = Math.round(sp.len[2] * (.75 + Math.random() * .45)); n.dur = 4 + Math.min(10, n.len / 8) + Math.random() * 2;
-            n.st = 1; n.t = 0; this.hud.toast(`🎣 ${who} 히트!`, 'npc', 1500);
+            n.st = 1; n.t = 0; if (!this.busyFish()) this.hud.toast(`🎣 ${who} 히트!`, 'npc', 1500);
           } }
       } else if (n.st === 1) {
         const pump = Math.sin(n.t * 1.5); const big = Math.min(1, n.len / 70);
@@ -901,7 +903,7 @@ class Game implements GameAPI {
         const bucket = base.clone().add(new THREE.Vector3(-out * .55, .15, .35));
         n.fish!.group.position.lerpVectors(n.from!, bucket, k).add(new THREE.Vector3(0, Math.sin(k * Math.PI) * .35, 0));
         n.fish!.group.scale.setScalar(1 - k * .5); n.fish!.update(dt, W.t);
-        if (k >= 1) { this.hud.toast(`🐟 ${who} ${n.sp!.name} ${n.len}cm!`, 'npc', 2600); sfx.thump(.35);
+        if (k >= 1) { if (!this.busyFish()) this.hud.toast(`🐟 ${who} ${n.sp!.name} ${n.len}cm!`, 'npc', 2600); sfx.thump(.35);
           W.scene.remove(n.fish!.group); n.fish!.dispose(); n.fish = null; n.st = 0; n.t = 0; }
       }
       segs.forEach((g, k) => { g.rotation.x = bend * .14 * (k / segs.length + .3); });
@@ -969,6 +971,7 @@ class Game implements GameAPI {
       if (s.phase === 'moving' && tr.travelLeft > 0) tr.hour += tr.travel / 6 * dt; else tr.hour += dt * this.save.settings.timeSpeed / 3600;
       tr.env.hour = tr.hour; W.moving = s.phase === 'moving' ? 1 : this.drv.v;
     }
+    { if (!this.peteObj && (this.peteT = (this.peteT || 0) - dt) <= 0) { this.peteT = 2; this.peteObj = W.scene.getObjectByName('peteDeck') || null; } const pete = this.peteObj; if (pete) pete.visible = !(['surface', 'landed'].includes(s.phase) || this.land); } // 건져 올릴 때 옆 사람이 화면을 가리지 않게
     this.setT -= dt; if (this.setT <= 0) { this.setT = .25; W.setTime(tr.date, tr.hour, tr.env.weather, tr.env.moonAge); W.setLamps(s.lampOn ? W.night : 0, s.gear.lightBoost > 1.2); }
     // 입력 → 시뮬
     const reelIn = run && !this.land ? this.hud.reelInput(dt) : 0;
