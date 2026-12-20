@@ -162,15 +162,16 @@ export class Sound {
   }
   private rnd(a: number, b: number) { return a + Math.random() * (b - a); }
   // ── 효과음 ──
-  click() { this.burst(2400, 3, .04, .18); }
+  click() { if (!this.play('ui_click', .6, this.rnd(.95, 1.08))) this.burst(2400, 3, .04, .18); }
   tick(str = 1) { this.burst(900, 4, .06, .5 * str); this.tone(160, .09, .35 * str, 'sine', 0, -60); }
   thump(str = 1) { if (str >= 1.2 && this.play('strike', Math.min(1, .5 * str), this.rnd(.92, 1.06))) { this.tone(70, .25, .35 * str, 'sine', 0, -30); return; } this.tone(90, .22, .6 * str, 'sine', 0, -40); this.burst(300, 1, .15, .3 * str, 'lowpass'); }
-  bottom() { this.tone(120, .12, .5, 'triangle', 0, -50); this.burst(600, 2, .08, .25); }
+  bottom() { if (!this.play('sinker_bottom', .9, this.rnd(.92, 1.08))) { this.tone(120, .12, .5, 'triangle', 0, -50); this.burst(600, 2, .08, .25); } }
   clutch() { if (!this.play('clutch', .9, this.rnd(.95, 1.05))) this.burst(1800, 5, .05, .3); }
   cast() { if (!this.play('cast', .9, this.rnd(.95, 1.05))) this.burst(1500, 1, .5, .25, 'bandpass'); }
   plop() { if (!this.play('plop', .8, this.rnd(.9, 1.1))) this.splash(.4); }
   splash(size = 1) {
-    if (size < .6 && this.play('plop', .5 + size, this.rnd(.85, 1.1))) return;
+    if (size < .6 && this.play(Math.random() < .5 && this.has('splash_s') ? 'splash_s' : 'plop', .5 + size, this.rnd(.85, 1.1))) return;
+    if (size >= .6 && size < 1.15 && Math.random() < .5 && this.play('splash_m', Math.min(1.1, .5 + size * .4), this.rnd(.9, 1.1))) return;
     if (size >= 1.15 && this.play('jump', Math.min(1.2, .6 + size * .35), this.rnd(.9, 1.05))) return;
     if (this.play('thrash', Math.min(1.1, .45 + size * .4), this.rnd(.9, 1.1))) return;
     this.burst(900, .7, .35 + size * .3, .55 * Math.min(1.6, size), 'lowpass');
@@ -180,7 +181,7 @@ export class Sound {
     if (this.has('flop')) { const n = this.man.flop?.grains?.length || 0; if (n) { for (let i = 0; i < 3; i++) this.play('flop', this.rnd(.6, 1), this.rnd(.9, 1.15), i * this.rnd(.1, .16), Math.floor(Math.random() * n)); } else this.play('flop', .8); return; }
     for (let i = 0; i < 4; i++) { this.burst(700 + Math.random() * 400, 1.5, .07, .35, 'bandpass', i * .11 + Math.random() * .05); this.tone(140, .06, .2, 'sine', i * .11); }
   }
-  squish() { this.burst(400, 6, .2, .35, 'bandpass'); this.burst(250, 4, .25, .25, 'bandpass', .12); }
+  squish() { if (!this.play('squish', .9, this.rnd(.9, 1.1))) { this.burst(400, 6, .2, .35, 'bandpass'); this.burst(250, 4, .25, .25, 'bandpass', .12); } }
   snap() { if (!this.play('snap', 1)) { this.burst(5000, 1, .08, .8, 'highpass'); this.tone(1800, .12, .25, 'square', 0, -1500); } }
   net() { if (!this.play('net', .95)) { this.burst(1200, .8, .3, .4, 'lowpass'); this.splash(1.3); } }
   cooler() { if (!this.play('cooler', .9)) this.thump(.5); }
@@ -191,7 +192,7 @@ export class Sound {
   lastRoar = 0;
   bossVoice(id: string, g = 1) { const c = this.ctx; if (!c || c.currentTime - this.lastRoar < 4) return; this.lastRoar = c.currentTime; if (id === 'bluewhale') this.play('whale_call', g, this.rnd(.92, 1.02)); else if (id === 'kraken') this.play('kraken_roar', g, this.rnd(.9, 1.05)); else this.play('big_splash', .5 * g, .8); }
   hookset() { if (!this.play('hookset', 1, this.rnd(.95, 1.08))) { this.burst(3500, 2, .12, .5, 'bandpass'); this.tone(240, .1, .3, 'sine', 0, -120); } }
-  ink() { this.burst(500, 3, .4, .45, 'bandpass'); this.burst(200, 2, .3, .3, 'lowpass', .1); }
+  ink() { if (!this.play('ink', .9, this.rnd(.9, 1.1))) { this.burst(500, 3, .4, .45, 'bandpass'); this.burst(200, 2, .3, .3, 'lowpass', .1); } }
   horn(n = 1) {
     if (this.has('horn')) { for (let i = 0; i < n; i++) this.play('horn', .75, 1, i * 1.25, 0); return; }
     for (let i = 0; i < n; i++) { this.tone(392, .55, .28, 'square', i * .75); this.tone(196, .55, .2, 'sawtooth', i * .75); }
@@ -204,7 +205,7 @@ export class Sound {
     for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) this.tone(1900 + Math.random() * 400, .22, .05, 'triangle', i * .26, -900);
   }
   // 선장 확성기 음성 (파일이 있을 때만). 확성기처럼 중역만 살리고 살짝 찌그러뜨림
-  lastVoice = 0;
+  lastVoice = 0; uw = false; bossOn = false;
   voice(nm: string, when = 0) {
     const ctx = this.ctx, b = this.buf[nm]; if (!ctx || !b) return;
     if (ctx.currentTime - this.lastVoice < 2.5) return; this.lastVoice = ctx.currentTime + when;
@@ -217,8 +218,9 @@ export class Sound {
     s.connect(hp).connect(pk).connect(ws).connect(lp).connect(g).connect(this.fx); s.start(t0);
   }
   navStart() { [660, 880].forEach((f, i) => this.tone(f, .18, .16, 'sine', i * .1)); }
-  arrive() { [523, 659, 784].forEach((f, i) => this.tone(f, .28, .18, 'triangle', i * .12)); }
-  warn() { this.tone(980, .08, .12, 'square'); this.tone(980, .08, .12, 'square', .14); }
+  arrive() { if (!this.play('ship_bell', .8)) [523, 659, 784].forEach((f, i) => this.tone(f, .28, .18, 'triangle', i * .12)); }
+  lampOn() { this.play('lamp_on', .8); }
+  warn() { if (!this.play('alert', .6)) { this.tone(980, .08, .12, 'square'); this.tone(980, .08, .12, 'square', .14); } }
   mission() { if (this.play('chime', .8)) return; [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, .25, .18, 'triangle', i * .09)); }
 
   setReel(rate: number, load = 0) { this.reelRate = rate; this.reelLoad = load; }   // rate: 초당 클릭(손잡이 속도), load: 0~1 원줄 부하
@@ -234,6 +236,8 @@ export class Sound {
     const gust = 0.6 + 0.4 * Math.sin(t * .37) * Math.sin(t * 1.3 + 2);
     const L = this.loops; const rec = (nm: string) => !!L[nm];
     // 환경음
+    if (rec('uw_amb')) this.loopTo('uw_amb', this.uw ? .75 : 0, 1, .4);
+    if (rec('boss_drums')) this.loopTo('boss_drums', this.bossOn ? .5 : 0, 1, .8);
     if (rec('waves')) { this.loopTo('waves', (.45 + this.wave * .35) * (.7 + swell * .45), .92 + this.wave * .05, .5); this.waveG.gain.setTargetAtTime(0, now, .3); }
     else { this.waveG.gain.setTargetAtTime((0.22 + this.wave * 0.22) * (0.55 + swell * 0.6), now, .3); this.waveF.frequency.setTargetAtTime(280 + swell * 500 + this.wave * 120, now, .3); }
     if (rec('wind')) { this.loopTo('wind', Math.min(.75, Math.max(0, this.wind - 2) * .06 * gust), .9 + gust * .15, .6); this.windG.gain.setTargetAtTime(0, now, .3); }

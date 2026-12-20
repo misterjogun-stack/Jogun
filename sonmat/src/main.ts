@@ -90,7 +90,7 @@ class Game implements GameAPI {
   }
   // ── 집어등 켜기/끄기 (배: 배 집어등, 방파제: 휴대용 집어등) ──
   toggleLamp() {
-    const s = this.sim; if (!s) return; s.lampOn = !s.lampOn;
+    const s = this.sim; if (!s) return; s.lampOn = !s.lampOn; if (s.lampOn) sfx.lampOn(); else sfx.click();
     if (this.world.platform === 'pier') this.world.pierLampOn = s.lampOn ? 1 : 0;
     this.setT = 0; this.refreshTools();
     this.hud.toast(s.lampOn ? (this.world.night > .3 ? '집어등을 켰어요. 밤 고기(갈치·볼락·오징어)가 모여요.' : '집어등을 켰어요. 효과는 밤에 커져요.') : '집어등을 껐어요.', 'info', 2200);
@@ -195,7 +195,10 @@ class Game implements GameAPI {
   }
   quickStart(locId: string) {
     const dep = this.menus.prepQuick(locId); const d = new Date(); d.setHours(12, 0, 0, 0);
-    this.startTrip(locId, d, 'now'); void dep;
+    // 지금 시각이 그 포인트의 출항 시간이 아니면(예: 밤 전용 갈치 포인트) 그 포인트 시간으로 출항
+    const h = new Date().getHours(); const pref = h >= 17 || h < 4 ? 'night' : h < 7 ? 'dawn' : h < 12 ? 'morning' : 'afternoon';
+    { const l = LOC[locId]; const main = Object.entries(l.species || {}).sort((a: any, b: any) => b[1] - a[1])[0]; this.targetId = main && SP[main[0]] && (l.name + l.cat).includes(SP[main[0]].name) ? main[0] : ''; }
+    this.startTrip(locId, d, dep === pref ? 'now' : dep);
   }
   resetAll() { this.save = reset(); persist(this.save, true); this.menus.g = this; this.applySettings(); }
 
@@ -268,7 +271,7 @@ class Game implements GameAPI {
   openPause() { if (!this.inTrip) return; this.paused = true; this.hud.show(false); this.menus.show('pause'); }
   resume() { this.paused = false; this.hud.show(true); }
   endTrip() {
-    void net.leave();
+    void net.leave(); sfx.uw = false; sfx.bossOn = false;
     for (const m of this.school) { this.world.scene.remove(m.group); m.dispose(); } this.school = []; this.world.underwater = false; this.world.turn = 0; if (this.world.scenery) this.world.scenery.group.visible = true; document.getElementById('uwfx')!.className = '';
     if (this.land) { const L: any = this.land; this.resetBoard(); this.world.camera.fov = L.fov0; this.world.camera.updateProjectionMatrix(); (this.splash.pts.material as THREE.PointsMaterial).size = .07; }
     if (!this.trip) return;
@@ -939,6 +942,7 @@ class Game implements GameAPI {
         setTimeout(() => this.endTrip(), 1500);
       }
     }
+    sfx.uw = this.world.underwater; sfx.bossOn = !!(tr.boss && !tr.bossDone && s.boss) && !this.paused;
     if (!this.paused) { this.hud.update(dt, s, tr.env); this.hud.drawSonar(dt, s, tr.env); }
   }
   visibility() { const W = this.world; const c = this.trip!.loc.clarity; const lamp = this.sim!.gear.lightBoost > 1.2 ? .55 : .2; return Math.max(1.5, c * (W.day * .85 + .15 + W.night * lamp)); }

@@ -22,7 +22,7 @@ export interface SaveData {
 const KEY = 'sonmat_sea_save';
 export const DEFAULT: SaveData = {
   v: 1, money: 150000, xp: 0,
-  owned: ['r_iso', 'l_spin_25', 'float_bando', 'r_multi', 'l_bait_s', 'pe15', 'cb5', 'downshot', 'sabiki', 'jjukku', 'krill', 'worm', 'squidstrip', 'grub', 'worm2', 'egiglow', 'ikared', 'tairaba80', 'jigblue', 'minnow12', 'octoegi', 'h1', 'h2', 'n_s', 'c25', 'none'],
+  owned: ['r_iso', 'l_spin_25', 'float_bando', 'r_multi', 'l_bait_s', 'pe15', 'cb5', 'downshot', 'sabiki', 'jjukku', 'galchi', 'kkongchi', 'krill', 'worm', 'squidstrip', 'grub', 'worm2', 'egiglow', 'ikared', 'tairaba80', 'jigblue', 'minnow12', 'octoegi', 'h1', 'h2', 'n_s', 'c25', 'none'],
   sinkers: [3, 8, 12, 15, 20, 30],
   equip: { rod: 'r_multi', reel: 'l_bait_s', line: 'pe15', leader: 'cb5', rig: 'downshot', bait: 'grub', hook: 'h2', sinker: 20, net: 'n_s', cooler: 'c25', light: 'none' },
   unlocked: ['pier_in', 'pier_tip', 'harbor', 'west', 'jjukku'],

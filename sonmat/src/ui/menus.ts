@@ -584,6 +584,7 @@ export class Menus {
     const h = new Date().getHours(); const pref = h >= 17 || h < 4 ? 'night' : h < 7 ? 'dawn' : h < 12 ? 'morning' : 'afternoon';
     this.depart = l.departures.includes(pref as any) ? pref : l.departures[0];
     this.dateOff = 0; if (this.selLoc !== locId) { this.method = ''; this.target = ''; this.autoKey = ''; } this.selLoc = locId;
+    { const main = Object.entries(l.species || {}).sort((a: any, b: any) => b[1] - a[1])[0]; if (main && SP[main[0]] && (l.name + l.cat).includes(SP[main[0]].name)) { this.target = main[0]; this.method = ''; this.autoKey = ''; } } // 어종 이름이 붙은 포인트(갈치·쭈꾸미)는 그 어종을 목표로
     const mode = s.settings.mode; s.settings.mode = 'easy';
     this.el.style.visibility = 'hidden'; this.show('gear'); this.hide(); this.el.style.visibility = '';
     s.settings.mode = mode; (s as any).lastSpot = locId; persist(s);
