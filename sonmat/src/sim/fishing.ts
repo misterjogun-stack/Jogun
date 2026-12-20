@@ -434,7 +434,7 @@ export class FishingSim {
     const dragF = cur * (.25 + g.line.ho * .12) * (.4 + this.lineOut * .015);
     this.lineAngle = Math.min(1.05, Math.atan2(dragF, Math.max(.02, sinkKg * 2.2 + .02)));
     if (this.phase === 'reup') {
-      const v = Math.max(g.reel.speed * 1.6, 1.2);
+      const v = Math.max(g.reel.speed * 1.6, 1.2) * this.reelMul;
       this.lineOut = Math.max(0, this.lineOut - v * dt); this.rigDepth = Math.max(0, this.rigDepth - v * dt * .95); this.rigH = Math.max(0, this.rigH - v * dt);
       this.tension = .3; this.reupT = 0;
       if (this.lineOut <= .5 || this.rigDepth <= .2 && this.rigH < 1) {
@@ -450,7 +450,7 @@ export class FishingSim {
       if (this.reel > 0) {
         this.rigH = Math.max(0, this.rigH - reelV * dt * 1.05);
         this.rigDepth = Math.max(g.bait.id === 'pencil' ? 0 : .3, this.rigDepth - reelV * dt * (g.bait.cat === 'jig' ? .6 : .25));
-      } else this.rigDepth = Math.min(this.bottom - .3, this.rigDepth + sinkRate * dt);
+      } else this.rigDepth = Math.min(this.bottom - .3, this.rigDepth + sinkRate * dt * this.sinkMul);
       if (this.t - this.lastJerk < .2) this.rigDepth = Math.max(0, this.rigDepth - .02);
       this.lineOut = Math.hypot(this.rigH, this.rigDepth + 2.5);
       this.onBottom = this.rigDepth >= this.bottom - .35;
@@ -460,7 +460,7 @@ export class FishingSim {
       // 찌낚시: 찌는 수면에서 조류 따라 흐르고, 미끼는 찌밑수심까지 천천히 내려간다
       const target = Math.min(this.floatDepth || this.autoFloatDepth(), this.bottom - .2);
       if (this.reel > 0) { this.rigH = Math.max(0, this.rigH - reelV * dt * 1.05); this.rigDepth = Math.max(.4, this.rigDepth - reelV * dt * .25); }
-      else { this.rigDepth = Math.min(target, this.rigDepth + 1.1 * dt); this.rigH = Math.min(this.castDist + 18, this.rigH + cur * .1 * dt); }
+      else { this.rigDepth = Math.min(target, this.rigDepth + 1.1 * dt * this.sinkMul); this.rigH = Math.min(this.castDist + 18, this.rigH + cur * .1 * dt); }
       this.lineOut = this.rigH + 3; this.onBottom = false; this.slackLen = 0;
       this.tension = this.reel > 0 ? .08 + reelV * .22 : .03;
       if (this.rigH < 2.5) { this.msg('채비를 다 감았습니다.'); this.resetRig(); this.castDist = 0; return; }
@@ -644,7 +644,7 @@ export class FishingSim {
     // 간단 모드: 지친 고기는 감는 만큼 곧장 끌려온다
     if (this.phase === 'fight' && this.reel > 0 && lead.stamina < (this.easy ? .25 : .2)) {
       const v = new THREE.Vector3(this.tipPos.x - lead.pos.x, 0, this.tipPos.z - lead.pos.z); const d = v.length();
-      if (d > 1) { v.multiplyScalar(Math.min(d - 1, 3.2 * dt) / d); for (const f of this.fish) f.pos.add(v); }
+      if (d > 1) { v.multiplyScalar(Math.min(d - 1, 3.2 * dt * this.reelMul) / d); for (const f of this.fish) f.pos.add(v); }
       for (const f of this.fish) f.pos.y += (-.6 - f.pos.y) * Math.min(1, dt * .8);
       this.lineOut = Math.min(this.lineOut, Math.hypot(lead.pos.x - this.tipPos.x, lead.pos.z - this.tipPos.z, lead.pos.y - this.tipPos.y) + 1);
     }

@@ -269,7 +269,7 @@ export class Menus {
   // ── 채비 ──
   r_gear(opt: any) {
     const inTrip = this.g.inTrip;
-    const l = LOC[this.selLoc]; const d = this.date();
+    const l = (inTrip && this.g.tripEnv()?.loc) || LOC[this.selLoc] || LOC[(this.s as any).lastSpot] || LOC.pier_tip; const d = this.date();
     const env = inTrip ? this.g.tripEnv()! : this.envFor(l, d, this.depart);
     const act = activeSpecies(env).slice(0, 10);
     if (!this.target || !act.find(a => a.s.id === this.target)) this.target = act[0]?.s.id || '';
@@ -343,7 +343,7 @@ export class Menus {
   }
   autoGear(quiet = false) {
     const t = SP[this.target]; if (!t) return; const e = this.s.equip as any; const own = (id: string) => this.s.owned.includes(id);
-    const l = LOC[this.selLoc];
+    const l = (this.g.inTrip && this.g.tripEnv()?.loc) || LOC[this.selLoc] || LOC[(this.s as any).lastSpot] || LOC.pier_tip;
     const pier = l.platform === 'pier'; const rs = (r: typeof RIGS[0]) => (t.rigs[r.id] || 0) * (pier ? (r.tech === 'float' ? 1.25 : r.tech === 'vertical' ? .7 : 1) : (r.tech === 'float' ? .8 : 1));
     const mt = METHODS.find(m => m.key === this.method);
     const rigs = RIGS.filter(r => own(r.id) && t.rigs[r.id] && (!mt || mt.test(r))).sort((a, b) => rs(b) - rs(a));

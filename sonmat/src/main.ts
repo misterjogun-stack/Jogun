@@ -140,7 +140,7 @@ class Game implements GameAPI {
     this.pr = q === 'auto' ? Math.min(this.prMax, isMobile ? 1.25 : 1.5) : this.prMax;
     this.world.setPixelRatio(this.pr);
   }
-  applySimSettings(sim: FishingSim | null) { if (!sim) return; const st = this.save.settings; sim.reelMul = st.reelSpeed || 1; sim.sinkMul = st.sinkSpeed || 1; sim.stopMid = st.stopAt === 'mid'; }
+  applySimSettings(sim: FishingSim | null) { if (!sim) return; const st = this.save.settings; const RM: any = { .7: .5, 1: 1, 1.4: 1.7, 1.8: 2.6 }, SM: any = { .6: .45, 1: 1, 1.6: 1.9, 2.2: 3 }; sim.reelMul = RM[st.reelSpeed] ?? (st.reelSpeed || 1); sim.sinkMul = SM[st.sinkSpeed] ?? (st.sinkSpeed || 1); sim.stopMid = st.stopAt === 'mid'; }
   applySettings() {
     const st = this.save.settings; this.applySimSettings(this.sim); sfx.setVolume(st.volume); this.world.shake = st.shake;
     document.body.classList.toggle('lefty', st.lefty);
@@ -230,8 +230,9 @@ class Game implements GameAPI {
     this.sim = sim; this.applyGearVisual(gear); this.refreshTools();
     this.inTrip = true; this.paused = false; this.hud.show(true);
     this.save.stats.trips++; persist(this.save);
+    sfx.voice('v_jogun', .3);
     if (pier) this.hud.toast(`<b>${loc.name}</b> 도착! 앞 수심 약 ${sim.spotDepth.toFixed(0)}m. ${sim.isCastRig() ? '찌를 던져 보세요.' : '채비를 내려 보세요.'}`, 'info', 4200);
-    else { sfx.voice('v_depart', .4); this.hud.toast(`<b>${josa(loc.name, '으로/로')}</b> 출항! 이동 시간 약 ${loc.travel}분`, 'cap', 4200); }
+    else { setTimeout(() => sfx.voice('v_depart'), 2900); this.hud.toast(`🚤 조군선장과 함께 <b>${josa(loc.name, '으로/로')}</b> 출항! 이동 시간 약 ${loc.travel}분`, 'cap', 4200); }
     if (w.kind === 'fog') this.hud.toast('해무가 짙어요. 시야가 좁습니다.', 'warn');
     if (!this.save.tutorial || (this.trip.simple && !this.save.counters.simpleTut)) this.hud.tutStep = 0;
     document.body.classList.toggle('firstrun', this.hud.tutStep >= 0 && this.trip.simple);
@@ -903,7 +904,7 @@ class Game implements GameAPI {
     const elec = s.gear.reel.kind === 'electric';
     const rload = ['fight', 'surface', 'snag'].includes(s.phase) ? Math.min(1, s.tension / Math.max(.8, s.drag)) : Math.min(.35, s.tension * .15);
     { const turnRate = this.hud.reelHeld ? this.hud.angVel / (Math.PI * 2) : 0; // 초당 바퀴
-      sfx.setReel(s.reel > 0 && !elec ? (turnRate > .25 ? Math.max(9, turnRate * 16) : 10 + s.reel * 14) : 0, rload); }
+      sfx.setReel(s.reel > 0 && !elec ? (turnRate > .25 ? Math.max(9, turnRate * 16) : 10 + s.reel * 14) * (.55 + .45 * s.reelMul) : 0, rload); }
     sfx.setElectric(elec && s.reel > 0 ? Math.min(1, .35 + s.reel * .45 + rload * .25) : 0);
     // 드랙: 실제로 미끄러진 원줄 속도(m/s) → 딸깍 수 (스풀 한 바퀴 ≈ 0.25m, 바퀴당 약 10클릭)
     sfx.setDrag(s.dragSlip > .03 ? Math.min(80, s.dragSlip * 40) : 0);
