@@ -6,6 +6,8 @@ const KEY = 'sb_publishable_87pu505ZRzYVYzbHd99HeA_wdtb6cjh';
 const ADJ = ['씩씩한', '느긋한', '용감한', '졸린', '행복한', '날쌘', '든든한', '반짝이는', '조용한', '명랑한', '꼼꼼한', '튼튼한'];
 const FISH = ['갈치', '볼락', '농어', '광어', '우럭', '고등어', '감성돔', '전갱이', '쭈꾸미', '학꽁치', '참돔', '도다리'];
 
+const BAD = ['시발', '씨발', 'ㅅㅂ', '병신', '븅신', '개새', '새끼', '좆', '존나', '좃', '닥쳐', '꺼져', '미친', '지랄', '엠창', '느금', '니애미', '애미', '애비', '섹스', '야동', '보지', '자지', 'fuck', 'shit', 'bitch', 'sex', 'porn'];
+
 export interface Peer { id: string; nick: string }
 export interface NetHooks {
   onPeers(peers: Peer[]): void;                 // 나를 제외한 같은 포인트 사람들
@@ -33,6 +35,17 @@ class Net {
   }
   myId() { this.ident(); return this.id; }
   myNick() { this.ident(); return this.nick; }
+  setNick(raw: string): true | string {
+    this.ident(); const v = String(raw || '').replace(/\s+/g, ' ').trim();
+    if (v.length < 2 || v.length > 10) return '이름은 2~10자로 적어 주세요';
+    if (!/^[가-힣a-zA-Z0-9 ]+$/.test(v)) return '한글·영문·숫자만 쓸 수 있어요';
+    const flat = v.replace(/[\s0-9]/g, '').toLowerCase();
+    if (BAD.some(b => flat.includes(b))) return '쓸 수 없는 말이 들어 있어요';
+    if (/관리자|운영자|조군|admin/i.test(v)) return '쓸 수 없는 이름이에요';
+    this.nick = v; try { localStorage.setItem('sonmat_nick', v); } catch { /* 무시 */ }
+    try { if (this.ch) this.ch.track({ nick: v, t: Date.now() }); } catch { /* 무시 */ }
+    return true;
+  }
   // 주간 랭킹 — 이번 주 어종별 최대어를 서버에 올림(더 큰 기록만 남음). 실패해도 게임은 그대로.
   async submitRank(week: number, sp: string, len: number, loc: string) {
     this.ident();

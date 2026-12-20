@@ -11,6 +11,7 @@ import { isInstalled, platform, canPrompt, promptInstall } from '../core/pwa';
 import { weekKey, tourSpecies, standings, TOUR_REWARD } from '../core/tournament';
 import { todayMission, dayKey, DAILY_REWARD } from '../core/daily';
 import { net } from '../core/net';
+import { shareCatchCard } from './sharecard';
 
 // 간단 모드 장소: 잡은 마릿수로 열림
 export const SPOTS = [
@@ -25,6 +26,7 @@ export interface GameAPI {
   save: SaveData; inTrip: boolean;
   startTrip(locId: string, date: Date, depart: string): void;
   thumb(sp: Species, sil: boolean): string;
+  bigThumb(sp: Species): string;
   gearChanged(): void; resume(): void; endTrip(): void; applySettings(): void; resetAll(): void;
   tripEnv(): Env | null; tripStats(): any;
   quickStart(locId: string): void;
@@ -166,6 +168,14 @@ export class Menus {
     };
     requestAnimationFrame(step);
   }
+  spotNow(id: string): string {
+    const l = LOC[id]; if (!l) return '';
+    try {
+      const env = this.envFor(l, new Date(), this.depart); const fi = fishingIndex(env);
+      const top = activeSpecies(env).slice(0, 3).map(a => a.s.name).join('·');
+      return `<small class="now"><b style="color:${fi.color}">지금 ${fi.label}</b>${top ? ' · ' + top : ''}</small>`;
+    } catch { return ''; }
+  }
   r_spots() {
     const n = this.s.stats.fish;
     const ICON: Record<string, [string, string]> = { pier: ['🗼', '#c2410c'], pierin: ['⚓', '#0f766e'], rock: ['🪨', '#334155'], harbor: ['🚤', '#1e40af'], reef: ['⚓', '#4c1d95'], west: ['🌅', '#9a3412'], flat: ['🦑', '#7c2d12'], south: ['🏝', '#0e7490'], fleet: ['🎣', '#1e3a8a'], east: ['🏔', '#164e63'], ocean: ['🌊', '#0c4a6e'] };
@@ -173,7 +183,7 @@ export class Menus {
     const ALL = [...SPOTS, ...extra];
     return `<div class="wrap">${this.head('어디서 낚을까요?')}
       ${ALL.map(p => { const lock = n < p.need; return `<button class="spotc ${lock ? 'locked' : ''}" style="background:${p.grad}" ${lock ? 'disabled' : `data-spot="${p.id}"`}>
-        <span class="si">${p.icon}</span><span class="st"><b>${p.name}</b><small>${lock ? `🔒 물고기 ${p.need}마리 잡으면 열려요 (${n}/${p.need})` : p.sub}</small></span><span class="sg">${lock ? '' : '▶'}</span></button>`; }).join('')}
+        <span class="si">${p.icon}</span><span class="st"><b>${p.name}</b><small>${lock ? `🔒 물고기 ${p.need}마리 잡으면 열려요 (${n}/${p.need})` : p.sub}</small>${lock ? '' : this.spotNow(p.id)}</span><span class="sg">${lock ? '' : '▶'}</span></button>`; }).join('')}
       <p class="muted" style="text-align:center">잡을수록 새 낚시터가 열려요</p></div>`;
   }
   r_result(o: any) {
@@ -202,8 +212,10 @@ export class Menus {
           <div style="text-align:center"><b style="font-size:17px">${fmtDate(d)}</b><div class="muted">${this.dateOff === 0 ? '오늘' : this.dateOff > 0 ? this.dateOff + '일 뒤' : -this.dateOff + '일 전'} · ${mt.label} · ${moonPhaseLabel(age)}</div></div>
           <button class="sb" data-act="dnext" aria-label="다음 날">›</button>
         </div>
+        <details class="more" ${this.dateOff || this.depart !== 'dawn' ? 'open' : ''}><summary>다른 날짜·출항 시간 고르기</summary>
         <div class="seg" style="justify-content:center;margin-top:8px"><button data-act="dm-30">-1달</button><button data-act="dm0">오늘</button><button data-act="dm30">+1달</button></div>
         <div class="seg" style="margin-top:10px;justify-content:center">${departs.map(k => `<button class="${this.depart === k ? 'on' : ''}" data-dep="${k}">${DEPART_LABEL[k]}</button>`).join('')}</div>
+        </details>
       </div>${cards}</div>`;
   }
   envFor(l: Location, d: Date, depart: string): Env {
@@ -233,10 +245,14 @@ export class Menus {
       <div class="cat">${l.cat} · ${l.platform === 'pier' ? '걸어서 · 무료' : `배 이동 ${l.travel}분`}</div>
       <h3>${l.name}</h3>
       <div class="desc">${l.desc}</div>
-      <div class="kv"><span>${w.label}</span><span>${w.windLabel} ${w.wind}m/s</span><span>파고 ${w.wave}m</span><span>수온 ${temp}℃</span><span>수심 ${l.depth[0]}~${l.depth[1]}m</span><span>조류 ${td.stage}</span><span>${tideKindLabel(env.tideStrength)}</span><span>낚시지수 <b style="color:${fishingIndex(env).color}">${fishingIndex(env).label}</b></span></div>
+      <div class="kv"><span>낚시지수 <b style="color:${fishingIndex(env).color}">${fishingIndex(env).label}</b></span><span>${w.label}</span><span>수온 ${temp}℃</span></div>
       ${this.bitePlan(l, d)}
+      <div class="muted" style="margin-top:6px">잘 나오는 어종: <b style="color:#fff">${act.slice(0, 3).map(a => a.s.name).join(' · ') || '입질 적음'}</b></div>
+      <details class="more"><summary>자세히 보기 (날씨·물때·전체 어종)</summary>
+      <div class="kv"><span>${w.label}</span><span>${w.windLabel} ${w.wind}m/s</span><span>파고 ${w.wave}m</span><span>수온 ${temp}℃</span><span>수심 ${l.depth[0]}~${l.depth[1]}m</span><span>조류 ${td.stage}</span><span>${tideKindLabel(env.tideStrength)}</span><span>물때 ${mulTtae(env.moonAge).label}</span></div>
       <div class="muted" style="margin-top:6px">출현 예상 어종 <small>(🆕 도감 미등록 · ⭐ 희귀)</small> · 이 포인트 전체 ${Object.keys(l.species).length}종</div>
       <div class="sp">${act.length ? act.map(a => `<div class="spb">${this.s.dex[a.s.id] ? '' : '🆕 '}${a.s.rarity >= 4 ? '⭐' : ''}${a.s.name}<i style="--w:${Math.round(a.a / mx * 100)}%"></i></div>`).join('') : '<span class="muted">이 시기엔 입질이 거의 없어요</span>'}</div>
+      </details>
       ${closed.length ? `<div class="muted" style="margin-top:6px;color:#ffb3a0">금어기: ${closed.map(s => s.name).join(', ')}</div>` : ''}
       <div class="row" style="margin-top:10px;justify-content:space-between"><span class="muted">추천: ${l.hint}</span>
       ${warn ? `<button class="btn g" disabled>풍랑주의보 · 출항 통제</button>` : !canDepart ? `<button class="btn g" disabled>${l.departures.includes('night') && l.departures.length === 1 ? '야간 출항만 가능' : '이 시간 출항 없음'}</button>` : `<button class="btn" data-loc="${l.id}">채비 준비</button>`}</div>
@@ -395,6 +411,7 @@ export class Menus {
         <div class="muted" style="margin-top:8px">잡히는 곳: ${where}</div>
       </div>
       <div class="card"><h3 style="font-size:15px">공략법</h3><p style="line-height:1.6;margin:6px 0 0;font-size:14px">${s.tip}</p></div>
+      ${d ? `<button class="big go" data-act="dexcard" style="margin:10px 0">📣 내 최고 기록 카드 만들기 · ${d.bestLen}cm</button>` : ''}
       ${d ? `<div class="card"><h3 style="font-size:15px">나의 기록</h3><div class="big3"><div><b>${d.count}</b><small>마리</small></div><div><b>${d.bestLen}</b><small>최대 cm</small></div><div><b>${d.bestW.toFixed(2)}</b><small>최대 kg</small></div></div><div class="muted">최고 기록: ${d.bestDate} · ${LOC[d.bestLoc]?.name || ''}</div></div>` : ''}
     </div>`;
   }
@@ -443,7 +460,7 @@ export class Menus {
       <div class="card"><div class="muted">이번 주 어종별 최대어 · 다른 사람들과 실제 기록으로 겨뤄요 · 매주 새로 시작</div>
       <div class="tabs" style="margin-top:8px;flex-wrap:wrap">${opts.map(x => `<button class="${x.id === sp.id ? 'on' : ''}" data-rsp="${x.id}">${x.id === tsp.id ? '⭐ ' : ''}${x.name}</button>`).join('')}</div></div>
       <div class="card" style="margin-top:10px"><div style="display:flex;justify-content:space-between"><b>${sp.name} TOP 10</b><span class="muted">내 기록 ${my ? my + 'cm' : '없음'}</span></div><div id="rankList" style="margin-top:6px"><div class="muted" style="padding:8px 0">불러오는 중…</div></div></div>
-      <p class="muted" style="text-align:center">내 이름: <b>${net.myNick()}</b> · 낚을 때마다 이번 주 최고 기록이 자동으로 올라가요</p></div>`;
+      <p class="muted" style="text-align:center">내 이름: <b>${net.myNick().replace(/[<>&]/g, '')}</b> <button class="btn g" data-act="nick" style="padding:4px 10px;margin-left:6px">✏️ 이름 바꾸기</button><br>낚을 때마다 이번 주 최고 기록이 자동으로 올라가요</p></div>`;
   }
   async loadRank(wk: number, id: string) {
     const L = await net.topRank(wk, id, 10); const el = document.getElementById('rankList'); if (!el || this.cur !== 'rank' || this.rankSp !== id) return;
@@ -586,6 +603,18 @@ export class Menus {
       case 'endTrip': return this.confirm('입항할까요?', '오늘 낚시를 마치고 항구로 돌아갑니다. 쿨러에 담은 고기는 모두 기록돼요.', [['no', '더 낚을래요', () => { }], ['yes', '입항하기', () => this.g.endTrip()]]);
       case 'dexclaim': { const g = Number(d.g || 0); const goal = dexGoals().find(x => x[0] === g); if (goal && Object.keys(this.s.dex).length >= g && !this.s.counters['dexr_' + g]) { this.s.counters['dexr_' + g] = 1; this.s.money += goal[1]; persist(this.s, true); sfx.mission(); } return this.show('dex'); }
       case 'tourclaim': { const wk = weekKey(), mine = this.s.counters['tour_' + wk] || 0; const rk = standings(mine).findIndex(x => x.me); if (mine && rk >= 0 && rk < 3 && !this.s.counters['tourc_' + wk]) { this.s.counters['tourc_' + wk] = 1; this.s.money += TOUR_REWARD[rk]; persist(this.s, true); sfx.mission(); } return this.show('tour'); }
+      case 'nick': {
+        const v = window.prompt('랭킹에 보일 이름 (2~10자, 한글·영문·숫자)', net.myNick()); if (v === null) return;
+        const r = net.setNick(v); if (r !== true) window.alert(r); return this.show('rank');
+      }
+      case 'dexcard': {
+        const sp = SP[this.dexSel]; const dd = this.s.dex[this.dexSel]; if (!sp || !dd || t.dataset.busy) return;
+        t.dataset.busy = '1'; const old = t.textContent; t.textContent = '카드 만드는 중…';
+        let src = ''; try { src = this.g.bigThumb(sp); } catch { src = this.g.thumb(sp, false); }
+        shareCatchCard({ imgSrc: src, name: sp.name, len: dd.bestLen, place: (LOC[dd.bestLoc]?.name || '바다') + ' · 내 최고 기록', date: dd.bestDate, rank: sp.rarity >= 4 ? 1 : 0, isNew: false }, `바다 손맛 ${sp.name} 내 최고 기록 ${dd.bestLen}cm! 🎣`)
+          .then(r => { t.dataset.busy = ''; t.textContent = r === 'saved' ? '카드 저장됐어요!' : r === 'fail' ? '다시 눌러 주세요' : old; });
+        return;
+      }
       case 'dexback': this.dexSel = ''; return this.show('dex');
       case 'fbsend': {
         const kind = (this.el.querySelector('#fbKind .on') as HTMLElement | null)?.dataset.fbk || '개선';

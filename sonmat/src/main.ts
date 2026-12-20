@@ -143,6 +143,7 @@ class Game implements GameAPI {
     const q = this.qualityLevel(); if (q !== this.world.quality) { this.world.quality = q; this.world.buildOcean(); this.world.applyQuality(); if (this.world.loc) this.world.setLocation(this.world.loc, 3); }
     this.applyPR();
   }
+  bigThumb(sp: Species) { return renderThumb(this.world.renderer, sp, 720, false); }
   thumb(sp: Species, sil: boolean) {
     const k = sp.id + (sil ? '_s' : ''); let v = this.thumbs.get(k);
     if (!v) { v = renderThumb(this.world.renderer, sp, 150, sil); this.thumbs.set(k, v); }
