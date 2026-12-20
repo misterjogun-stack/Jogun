@@ -272,14 +272,17 @@ export class Menus {
     const l = (inTrip && this.g.tripEnv()?.loc) || LOC[this.selLoc] || LOC[(this.s as any).lastSpot] || LOC.pier_tip; const d = this.date();
     const env = inTrip ? this.g.tripEnv()! : this.envFor(l, d, this.depart);
     const act = activeSpecies(env).slice(0, 10);
-    if (!this.target || !act.find(a => a.s.id === this.target)) this.target = act[0]?.s.id || '';
+    // 어종 이름이 붙은 포인트(갈치 선단·쭈꾸미 밭)는 그 어종을 항상 목록에 넣는다
+    { const mainE = Object.entries(l.species || {}).sort((a: any, b: any) => b[1] - a[1])[0]; const mid = mainE && SP[mainE[0]] && (l.name + l.cat).includes(SP[mainE[0]].name) ? mainE[0] : '';
+      if (mid && !act.find(a => a.s.id === mid)) act.unshift({ ...(act[0] || {}), s: SP[mid], a: Math.max(.5, act[0]?.a || .5) } as any); }
+    if (!this.target || (!act.find(a => a.s.id === this.target) && !((l.species || {} as any)[this.target] >= 1))) this.target = act[0]?.s.id || '';
     const own = (id: string) => this.s.owned.includes(id); const pier = l.platform === 'pier';
     const mInfo = METHODS.map(m => {
       const rigs = RIGS.filter(r => own(r.id) && m.test(r));
       const fish = act.map(a => ({ s: a.s, sc: a.a * Math.max(0, ...rigs.map(r => a.s.rigs[r.id] || 0)) * (pier && m.key === 'float' ? 1.3 : 1) })).filter(x => x.sc > .02).sort((a, b) => b.sc - a.sc);
       return { ...m, ready: rigs.length > 0, fish, score: fish.slice(0, 3).reduce((a, x) => a + x.sc, 0) };
     });
-    if (!this.method || !mInfo.find(m => m.key === this.method && m.ready && m.fish.length)) this.method = [...mInfo].filter(m => m.ready && m.fish.length).sort((a, b) => b.score - a.score)[0]?.key || 'bottom';
+    if (!this.method || !mInfo.find(m => m.key === this.method && m.ready && m.fish.length)) { const withT = this.target ? mInfo.filter(m => m.ready && m.fish.find(f => f.s.id === this.target)).sort((a, b) => (b.fish.find(f => f.s.id === this.target)!.sc) - (a.fish.find(f => f.s.id === this.target)!.sc))[0] : null; this.method = withT?.key || [...mInfo].filter(m => m.ready && m.fish.length).sort((a, b) => b.score - a.score)[0]?.key || 'bottom'; }
     const curM = mInfo.find(m => m.key === this.method)!;
     if (!curM.fish.find(f => f.s.id === this.target)) this.target = curM.fish[0]?.s.id || this.target;
     if (!inTrip && this.autoKey !== this.selLoc + this.method + this.target) { this.autoKey = this.selLoc + this.method + this.target; this.autoGear(true); }
@@ -576,7 +579,12 @@ export class Menus {
       <div class="tmenu" style="max-width:none"><button class="big" data-go="map">다시 출항</button><button class="big alt" data-go="title">메인으로</button></div></div>`;
   }
   prepQuickShow(locId: string) {
-    const s = this.s; if (!s.unlocked.includes(locId)) s.unlocked.push(locId); this.dateOff = 0; if (this.selLoc !== locId) { this.method = ''; this.target = ''; this.autoKey = ''; } this.selLoc = locId; (s as any).lastSpot = locId; this.depart = 'now'; persist(s); this.show('gear');
+    const s = this.s; if (!s.unlocked.includes(locId)) s.unlocked.push(locId); this.dateOff = 0; if (this.selLoc !== locId) { this.method = ''; this.target = ''; this.autoKey = ''; } this.selLoc = locId; (s as any).lastSpot = locId;
+    { const l = LOC[locId]; const h = new Date().getHours(); const pref = h >= 17 || h < 4 ? 'night' : h < 7 ? 'dawn' : h < 12 ? 'morning' : 'afternoon';
+      this.depart = !l || l.departures.includes(pref as any) ? 'now' : l.departures[0]; // 밤 전용 포인트(갈치)는 밤에 출항
+      const main = l ? Object.entries(l.species || {}).sort((a: any, b: any) => b[1] - a[1])[0] : null;
+      if (main && SP[main[0]] && (l.name + l.cat).includes(SP[main[0]].name)) { this.target = main[0]; this.method = ''; this.autoKey = ''; } }
+    persist(s); this.show('gear');
   }
   prepQuick(locId: string): string {
     const s = this.s; const l = LOC[locId];
@@ -661,7 +669,7 @@ export class Menus {
       case 'dm30': this.dateOff += 30; return this.show('map');
       case 'dm0': this.dateOff = 0; return this.show('map');
       case 'auto': this.autoGear(); return this.show('gear');
-      case 'depart': { const l = LOC[this.selLoc]; this.hide(); (this.g as any).targetId = this.target; this.g.startTrip(l.id, this.date(), 'now'); return; }
+      case 'depart': { const l = LOC[this.selLoc]; this.hide(); (this.g as any).targetId = this.target; this.g.startTrip(l.id, this.date(), this.depart && this.depart !== 'now' && !l.departures.includes(this.depart as any) ? l.departures[0] : (this.depart || 'now')); return; }
       case 'applyGear': (this.g as any).targetId = this.target; this.hide(); this.g.gearChanged(); this.g.resume(); return;
       case 'resume': this.hide(); this.g.resume(); return;
       case 'gearTrip': this.selLoc = this.g.tripEnv()!.loc.id; return this.show('gear');
