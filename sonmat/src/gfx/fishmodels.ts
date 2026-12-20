@@ -217,6 +217,8 @@ const BASE: Record<string, Cfg> = {
   eel: { h: [[0, 0], [.02, .028], [.08, .04], [.5, .042], [.85, .028], [1, .004]], w: .9, tail: 'none', tailS: 0, dorsal: [[.22, 1.0, .018, false]], anal: [[.42, 1.0, .016]], eye: .013, eyeU: .035, eyeY: .012, pect: .025, mode: 1, k: 9 },
 };
 const SPECIFIC: Record<string, Partial<Cfg> & { hs?: number }> = {
+  // 흰수염고래: 혹등고래보다 훨씬 날씬하고 길며, 등지느러미는 아주 작고 꼬리 쪽, 가슴지느러미는 짧다. 꼬리는 넓은 수평 꼬리
+  bluewhale: { h: [[0, 0], [.012, .035], [.06, .085], [.22, .12], [.42, .13], [.66, .1], [.84, .05], [.95, .025], [1, .018]], w: .85, tailS: .3, dorsal: [[.8, .84, .025, false]], pect: .1, eye: .006, eyeU: .17 },
   bangeo: { hs: 1.12 }, busiri: { hs: 1.02 }, samchi: { hs: .78, eye: .02 }, godeungeo: { hs: .95 }, jeongaeng: { hs: 1.02, eye: .032 },
   nongeo: { hs: 1.0, dorsal: [[.22, .42, .085, true], [.45, .62, .06, false]], tail: 'trunc' },
   daegu: { hs: 1.18, w: .65, tail: 'trunc', dorsal: [[.24, .36, .06, false], [.42, .56, .05, false], [.6, .72, .045, false]], anal: [[.42, .56, .04], [.6, .72, .035]], extra: 'barbel' },
@@ -263,7 +265,7 @@ function buildFish(sp: Species, U: FU, g: THREE.Group) {
     const tx = .5 - 1 + .01; const ts = cfg.tailS * hs;
     const tcol = sp.pattern === 6 && sp.id === 'busiri' ? new THREE.Color(sp.col[3]) : finCol;
     const tf = fishMat(U, 1, { color: tcol, roughness: .5, transparent: true, opacity: .9, side: THREE.DoubleSide, depthWrite: false });
-    { const tm = new THREE.Mesh(finGeo(tailPts(cfg.tail, tx, ts)), tf); if (sp.body === 'whale') tm.rotation.x = 1.05; g.add(tm); }
+    { const tm = new THREE.Mesh(finGeo(tailPts(cfg.tail, tx, ts)), tf); if (sp.body === 'whale') tm.rotation.x = sp.id === 'bluewhale' ? Math.PI / 2 : 1.05; g.add(tm); }
   }
   // 가슴·배지느러미
   const pg = finGeo([[0, 0], [-cfg.pect * 1.4, cfg.pect * .35], [-cfg.pect * 1.2, -cfg.pect * .25]]);

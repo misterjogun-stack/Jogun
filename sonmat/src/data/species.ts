@@ -435,7 +435,7 @@ SPECIES.push(
 // ── 보스 (보스 도전 전용 · 일반 낚시에는 나오지 않음 · 이기면 항상 놓아준다) ──
 const _hb = SPECIES.find(x => x.id === 'humpback')!, _mu = SPECIES.find(x => x.id === 'muneo')!;
 export const BOSS_SPECIES: Species[] = [
-  { ..._hb, id: 'bluewhale', name: '흰수염고래', alias: '대왕고래', sci: 'Balaenoptera musculus', desc: '지구에서 가장 큰 동물. 길이 30m에 가까운 푸른 회색 거인으로, 멸종위기종이다.', tip: '힘으로는 절대 못 이깁니다. 깊이 잠수할 때는 손을 떼고, 숨 쉬러 올라올 때 감으세요.', col: ['#3c5a74', '#6f8aa2', '#b9c8d4', '#2c4256'], len: [2000, 2800, 2400], rarity: 5 } as Species,
+  { ..._hb, rough: .5, id: 'bluewhale', name: '흰수염고래', alias: '대왕고래', sci: 'Balaenoptera musculus', desc: '지구에서 가장 큰 동물. 길이 30m에 가까운 푸른 회색 거인으로, 멸종위기종이다.', tip: '힘으로는 절대 못 이깁니다. 깊이 잠수할 때는 손을 떼고, 숨 쉬러 올라올 때 감으세요.', col: ['#3c5a74', '#6f8aa2', '#b9c8d4', '#2c4256'], len: [2000, 2800, 2400], rarity: 5 } as Species,
   { ..._mu, id: 'kraken', name: '크라켄', alias: '전설의 바다 괴물', sci: 'Legend', desc: '북쪽 바다 전설 속의 거대한 문어 괴물. 배를 통째로 끌어당긴다는 이야기가 전해진다. (상상의 생물)', tip: '촉수로 확 잡아당길 때 손을 떼야 줄이 버텨요. 먹물을 뿜으면 잠깐 기다리세요.', col: ['#5a1020', '#8c2a3c', '#d88a8a', '#2a0610'], len: [1200, 1800, 1500], rarity: 5 } as Species,
 ];
 export const SP: Record<string, Species> = Object.fromEntries([...SPECIES, ...BOSS_SPECIES].map(s => [s.id, s]));

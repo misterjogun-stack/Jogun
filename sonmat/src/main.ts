@@ -63,7 +63,7 @@ class Game implements GameAPI {
     const dc = document.createElement('canvas'); dc.width = dc.height = 32; const dg = dc.getContext('2d')!; const rg = dg.createRadialGradient(13, 12, 1, 16, 16, 15);
     rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.45, 'rgba(225,240,248,.9)'); rg.addColorStop(1, 'rgba(200,230,245,0)'); dg.fillStyle = rg; dg.beginPath(); dg.arc(16, 16, 15, 0, 7); dg.fill();
     const dropTex = new THREE.CanvasTexture(dc);
-    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: '#e8f4f8', map: dropTex, size: .07, transparent: true, opacity: .9, depthWrite: false }));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: '#e8f4f8', map: dropTex, size: .11, transparent: true, opacity: .9, depthWrite: false }));
     pts.frustumCulled = false; pts.renderOrder = 3; this.world.scene.add(pts);
     this.splash = { pts, pos, vel: new Float32Array(n * 3), life: new Float32Array(n), n };
     for (let i = 0; i < 4; i++) this.npc.push({ st: 0, t: 0, fish: null, seat: [6, 3, 2, 1][i], next: 20 + Math.random() * 40, len: 0, dur: 5 });
@@ -281,7 +281,7 @@ class Game implements GameAPI {
   endTrip() {
     void net.leave(); sfx.uw = false; sfx.bossOn = false;
     for (const m of this.school) { this.world.scene.remove(m.group); m.dispose(); } this.school = []; this.world.underwater = false; this.world.turn = 0; if (this.world.scenery) this.world.scenery.group.visible = true; document.getElementById('uwfx')!.className = '';
-    if (this.land) { const L: any = this.land; this.resetBoard(); this.world.camera.fov = L.fov0; this.world.camera.updateProjectionMatrix(); (this.splash.pts.material as THREE.PointsMaterial).size = .07; }
+    if (this.land) { const L: any = this.land; this.resetBoard(); this.world.camera.fov = L.fov0; this.world.camera.updateProjectionMatrix(); (this.splash.pts.material as THREE.PointsMaterial).size = .11; }
     if (!this.trip) return;
     const st = this.trip.stats; this.save.counters.maxTripKg = Math.max(this.save.counters.maxTripKg || 0, st.kg);
     this.checkMissions(); persist(this.save, true);
@@ -427,7 +427,7 @@ class Game implements GameAPI {
     m.group.scale.setScalar(1); m.group.quaternion.identity(); m.group.position.set(0, 0, 0); m.group.updateMatrixWorld(true);
     const bb = new THREE.Box3().setFromObject(m.group); const size = bb.getSize(new THREE.Vector3()); const Lm = Math.max(size.x, size.y, size.z);
     // 세로 화각에 길이의 80%가 들어오는 거리
-    const vf = THREE.MathUtils.degToRad(W.camera.fov * 1.15 / 2); const D = Math.max(4, Lm / (2 * Math.tan(vf) * .62));
+    const vf = THREE.MathUtils.degToRad(W.camera.fov * 1.15 / 2); const D = Math.max(4, Lm / (2 * Math.tan(vf) * .55));
     const cp = W.camera.getWorldPosition(new THREE.Vector3()); const f = W.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
     const right = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize();
     const base = cp.clone().addScaledVector(f, D); base.y = 0;
@@ -446,7 +446,7 @@ class Game implements GameAPI {
   updateBossLanding(dt: number) {
     const L: any = this.land; const W = this.world; const Bo = L.boss; const m = L.models[0]; L.t += dt;
     W.camera.fov += (Bo.fov0 * 1.15 - W.camera.fov) * Math.min(1, dt * 3); W.camera.updateProjectionMatrix();
-    W.lookPitch += (.1 - W.lookPitch) * Math.min(1, dt * 3);
+    { const cy = W.camera.getWorldPosition(new THREE.Vector3()).y; const pt = L.stage < 2 ? Math.atan2(Bo.Lm * .5 - cy, Bo.D) : .05; W.lookPitch += (pt - W.lookPitch) * Math.min(1, dt * 3); }
     Bo.lit.position.copy(W.camera.getWorldPosition(new THREE.Vector3())).addScaledVector(Bo.f, Bo.D * .4).add(new THREE.Vector3(0, Bo.Lm * .3, 0)); Bo.lit.intensity = (1 + W.night * 4) * Math.max(1, Bo.D / 4);
     const yawTo = Math.atan2(-Bo.f.x, -Bo.f.z); void yawTo;
     if (L.stage < 2) {
@@ -455,7 +455,7 @@ class Game implements GameAPI {
       { const X = new THREE.Vector3(0, 1, 0), Z = Bo.f.clone().negate(), Y = new THREE.Vector3().crossVectors(Z, X); m.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); }
       m.group.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), Math.sin(L.t * 1.3) * .12);
       m.group.position.copy(Bo.base).addScaledVector(Bo.right, -Bo.Lm * .08); m.group.position.y = 0; m.group.updateMatrixWorld(true);
-      { const bb = new THREE.Box3().setFromObject(m.group); const want = -Bo.Lm * 1.05 + Bo.Lm * .93 * e + Math.sin(L.t * 1.7) * Bo.Lm * .01; m.group.position.y += want - bb.min.y; }
+      { const bb = new THREE.Box3().setFromObject(m.group); const want = -Bo.Lm * 1.05 + Bo.Lm * 1.08 * e + Math.sin(L.t * 1.7) * Bo.Lm * .01; m.group.position.y += want - bb.min.y; }
       m.setPose(L.stage === 1 ? 'flop' : 'hold'); m.update(dt * (L.stage === 1 ? .35 : 1), W.t);
       // 줄자는 몸 옆에 같이 올라온다
       const tb = new THREE.Box3().setFromObject(m.group);
@@ -616,7 +616,7 @@ class Game implements GameAPI {
       if (k >= 1) {
         if (L.kind === 'release') { sfx.splash(.9); this.spawnSplash(L.to!, 14, 1.4); } else sfx.cooler();
         for (const m of L.models) { W.scene.remove(m.group); m.dispose(); }
-        W.camera.fov = (L as any).fov0; W.camera.updateProjectionMatrix(); this.resetBoard(); (this.splash.pts.material as THREE.PointsMaterial).size = .07;
+        W.camera.fov = (L as any).fov0; W.camera.updateProjectionMatrix(); this.resetBoard(); (this.splash.pts.material as THREE.PointsMaterial).size = .11;
         this.land = null; W.tackle.board.visible = false; W.lookPitch = -.12;
         this.sim!.resetRig(); this.checkMissions();
       }
@@ -669,6 +669,7 @@ class Game implements GameAPI {
     }), 1500);
     return true;
   }
+  wideK = 0; thrashT = 0;
   bossWin: { id: string; sec: number; reward: number; first: boolean } | null = null;
   bossMeasure() {
     const bw = this.bossWin!; this.bossWin = null; const B = BOSSES.find(b => b.id === bw.id)!; const sp = SP[bw.id]; const W = this.world;
@@ -857,7 +858,11 @@ class Game implements GameAPI {
     const now = performance.now(); let dt = (now - this.lastT) / 1000; this.lastT = now; dt = Math.min(dt, .05);
     // 걸리는 순간·잡는 순간: 잠깐 느리게 + 화면 당김
     { const W = this.world; if (this.slowT > 0) { this.slowT -= dt; dt *= .38; }
-      if (W.punch > 0) { W.punch = Math.max(0, W.punch - dt * 1.6); if (!this.land) { W.camera.fov = W.fovBase * (1 - W.punch * .1); W.camera.updateProjectionMatrix(); } } }
+      if (W.punch > 0) W.punch = Math.max(0, W.punch - dt * 1.6);
+      // 큰 고기와 버틸 때: 화각을 넓혀(카메라가 한 발 물러난 느낌) 반원으로 휜 대 전체가 보이게
+      { const ph = this.sim?.phase; const heavy = (ph === 'fight' || ph === 'surface') ? Math.max(0, Math.min(1, (W.tackle.bendAmt - .3) / .6)) : 0;
+        this.wideK = (this.wideK || 0) + (heavy - (this.wideK || 0)) * Math.min(1, dt * (heavy > (this.wideK || 0) ? 1.5 : .8));
+        if (!this.land) { const fv = W.fovBase * (1 + this.wideK * .2) * (1 - W.punch * .1); if (Math.abs(W.camera.fov - fv) > .01) { W.camera.fov = fv; W.camera.updateProjectionMatrix(); } } } }
     // 적응형 해상도
     this.frameT += dt; this.frames++;
     if (this.frameT > 2.5) {
@@ -956,7 +961,14 @@ class Game implements GameAPI {
     });
     // 간단 모드: 수면에 뜬 고기 쪽으로 시선을 내려 준다
     if (tr.simple && s.phase === 'surface' && lead && !this.land) { const cp = W.camera.position; const d = Math.hypot(lead.pos.x - cp.x, lead.pos.z - cp.z); const want = Math.max(-1.2, Math.atan2(lead.pos.y - cp.y, Math.max(.5, d)) + .06); W.lookPitch += (want - W.lookPitch) * Math.min(1, dt * 3); }
-    if (s.phase === 'surface' && lead && Math.random() < dt * 4) { this.spawnSplash(lead.pos, 4, 1.3); if (Math.random() < .25) sfx.splash(.5); }
+    // 수면 몸부림: 고기가 수면 가까이 오면 크기에 맞춰 "첨벙첨벙" 물보라 + 물결 + 소리 (지칠수록 약해짐)
+    if (lead && !s.boss && (s.phase === 'surface' || (s.phase === 'fight' && lead.pos.y > -.6))) {
+      this.thrashT = (this.thrashT || 0) - dt;
+      if (this.thrashT <= 0) { const sz = Math.min(1.6, lead.len / 60); const pep = .35 + .65 * Math.min(1, lead.stamina * 1.6 + .2);
+        this.thrashT = (.35 + Math.random() * .55) / pep;
+        const p0 = lead.pos.clone().setY(0); this.spawnSplash(p0, Math.round((8 + sz * 16) * pep), (1.2 + sz * 1.6) * pep); this.ripple(p0, .8 + sz * 1.2);
+        sfx.splash((.35 + sz * .45) * pep); if (sz > .9 && Math.random() < .35) vibrate(this.save.settings.vibrate, 25); }
+    }
     if (this.land) { if ((this.land as any).boss) this.updateBossLanding(dt); else this.updateLanding(dt); }
     // 물보라: 달릴 때 뱃머리, 멈춰 있을 땐 파도가 선체를 칠 때
     this.sprayT -= dt;
