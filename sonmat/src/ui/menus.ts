@@ -13,6 +13,7 @@ import { todayMission, dayKey, DAILY_REWARD } from '../core/daily';
 import { net } from '../core/net';
 import { rawSave, restoreRaw } from '../core/save';
 import { shareCatchCard } from './sharecard';
+import { RIG_GUIDE, RG, rigSvg } from '../data/rigguide';
 
 // 간단 모드 장소: 잡은 마릿수로 열림
 export const SPOTS = [
@@ -98,6 +99,7 @@ export class Menus {
             <button class="tile" data-go="missions">미션<small>${this.missionReady()}개 보상 대기</small></button>
             <button class="tile" data-go="tour">🏁 주간 대회<small>${tourSpecies().name} 대어전</small></button>
             <button class="tile" data-go="records">어획 기록<small>${this.s.stats.fish}마리</small></button>
+            <button class="tile" data-go="rigs">📘 채비 교실<small>실제 채비 17가지</small></button>
             <button class="tile" data-go="settings">설정<small>그래픽·소리</small></button>
             <button class="tile" data-act="howto">조작법<small>처음이라면</small></button>
           </div>
@@ -126,6 +128,7 @@ export class Menus {
             <button class="tile" data-act="rodup" ${lv >= 10 || s.money < cost ? 'disabled' : ''}>🎣 낚싯대 Lv.${lv}<small>${lv >= 10 ? '최고 레벨!' : `강화 ${won(cost)}`}</small></button>
             <button class="tile" data-go="tank">🐠 내 수족관<small>${Math.min(14, s.catches.filter(c => c.kept).length)}마리 헤엄 중</small></button>
             <button class="tile" data-go="rank">🏁 이번 주 랭킹<small>${tourSpecies().name} 대어전</small></button>
+            <button class="tile" data-go="rigs">📘 채비 교실<small>실제 채비 17가지</small></button>
             <button class="tile" data-go="records">🏆 기록<small>최고 ${s.counters.bestScore || 0}점</small></button>
             <button class="tile" data-go="settings">⚙ 설정<small>그래픽·소리</small></button>
           </div>
@@ -301,7 +304,8 @@ export class Menus {
       <div class="muted" style="margin:12px 2px 6px;font-weight:800">노릴 고기 <span style="font-weight:600">(자동으로 골라져 있어요)</span></div>
       <div class="tgts">${tgs}</div>
       <div class="card" style="margin-top:12px"><div class="muted" style="font-weight:800;margin-bottom:6px">✅ 장비·드랙·봉돌은 자동으로 맞췄어요</div>
-        <div class="kit">${kit}${line2}</div></div>
+        <div class="kit">${kit}${line2}</div>
+        <button class="linkbtn" data-rigview="${e.rig}" style="margin:8px 0 0">📘 이 채비 그림으로 보기 · 채비 교실</button></div>
       <div style="position:sticky;bottom:0;padding:10px 0 4px;background:linear-gradient(transparent,rgba(4,12,20,.95) 30%)"><button class="big" style="width:100%" data-act="${inTrip ? 'applyGear' : 'depart'}">${inTrip ? '적용하고 계속 낚시' : '출항하기'}</button></div>
     </div>`;
   }
@@ -473,7 +477,7 @@ export class Menus {
     const s = this.s; const fishN = s.catches.length;
     const cards = BOSSES.map(B => {
       const sp = SP[B.id]; const rec = s.counters['boss_' + B.id];
-      const open = B.need.fish ? fishN >= B.need.fish : !!s.counters['boss_' + B.need.boss];
+      const open = true; void fishN;
       const need = B.need.fish ? `물고기 ${B.need.fish}마리 잡으면 열려요 (${Math.min(fishN, B.need.fish)}/${B.need.fish})` : `${SP[B.need.boss!].name}를 이기면 열려요`;
       return `<div class="card bosscard ${open ? '' : 'blocked'}">
         <div class="bimg">${open ? `<img src="${this.g.thumb(sp, false)}" alt="">` : '🔒'}</div>
@@ -486,6 +490,28 @@ export class Menus {
     return `<div class="wrap">${this.head('🐉 보스 도전')}
       <div class="card"><b>보스 싸우는 법</b><p class="muted" style="margin-top:4px">평소엔 릴을 감다가, <b style="color:#ff8a7a">⚠ 경고가 뜨면 손을 떼세요.</b> 그때 감으면 아래 "줄 버팀"이 차오르고, 다 차면 줄이 끊어져요. 보스 체력을 0으로 만들면 이겨요. 이긴 보스는 항상 바다로 돌려보내요.</p></div>
       ${cards}</div>`;
+  }
+  rigSel = ''; rigBack = 'title';
+  r_rigs() {
+    const back = this.rigSel && this.cur === 'rigs' ? 'rigs' : this.rigBack;
+    const g = RG[this.rigSel];
+    if (!g) {
+      const list = RIG_GUIDE.map(r => `<button class="rigrow" data-rigview="${r.id}"><span class="rt">${r.type}</span><b>${r.title}</b><small>${r.targets}</small></button>`).join('');
+      return `<div class="wrap">${this.head('📘 채비 교실', this.rigBack)}
+        <p class="muted" style="margin:4px 2px 10px">게임 속 채비 17가지를 실제 낚시인들이 쓰는 구성으로 그려 뒀어요. 호수·무게는 대표적인 예라서 지역·계절·배마다 달라요.</p>
+        <div class="riglist">${list}</div></div>`;
+    }
+    const specs = g.specs.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('');
+    const how = g.how.map(h => `<li>${h}</li>`).join('');
+    const has = this.s.owned.includes(g.id);
+    return `<div class="wrap">${this.head(g.title, back === 'rigs' ? 'rigs' : this.rigBack)}
+      <div class="card"><div class="muted" style="font-weight:800;color:var(--sea)">${g.type} · ${g.where}</div><div style="margin-top:4px">🎯 <b>${g.targets}</b></div></div>
+      <div class="card rigpic"><div class="muted" style="font-weight:800;margin-bottom:6px">위에서 아래로 이렇게 묶어요</div>${rigSvg(g)}</div>
+      <div class="card"><h3 style="font-size:15px">실제 많이 쓰는 구성</h3><table class="rigspec">${specs}</table></div>
+      <div class="card"><h3 style="font-size:15px">이렇게 낚아요</h3><ol class="righow">${how}</ol><p class="rigtip">💡 ${g.tip}</p></div>
+      ${has && !this.g.inTrip ? `<button class="big" style="width:100%" data-equiprig="${g.id}">🎣 이 채비로 낚시 준비</button>` : ''}
+      <button class="linkbtn" data-rigview="" style="margin:10px 0 0">← 채비 목록</button>
+    </div>`;
   }
   r_backup() {
     const c = net.backupCode();
@@ -615,6 +641,8 @@ export class Menus {
     const d = t.dataset; const s = this.s;
     if (d.bossgo) { this.g.startBoss(d.bossgo); return; }
     if (d.rsp) { this.rankSp = d.rsp; return this.show('rank'); }
+    if (d.equiprig) { (s.equip as any).rig = d.equiprig; this.autoKey = ''; persist(s); this.rigSel = ''; return this.show('gear'); }
+    if (d.rigview !== undefined) { this.rigSel = d.rigview; if (this.cur === 'gear' || this.cur === 'pause') this.rigBack = this.cur; else if (this.cur !== 'rigs') this.rigBack = 'title'; return this.show('rigs'); }
     if (d.go) {
       if (d.go === 'pause' && this.g.inTrip) return this.show('pause');
       if (d.go === 'shop' && this.cur === 'gear') this.back = 'gear'; else if (d.go === 'shop') this.back = 'title';

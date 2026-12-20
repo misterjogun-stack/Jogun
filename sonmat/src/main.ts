@@ -8,7 +8,7 @@ import { Hud } from './ui/hud';
 import { load, save as persist, reset, SaveData } from './core/save';
 import { sfx, vibrate } from './core/audio';
 function tapPattern(st: string | undefined, str: number): number | number[] { switch (st) { case 'squid': return [10, 60, 28]; case 'ribbon': return [8, 40, 8, 40, 8]; case 'cautious': return 8 + str * 6; case 'eel': return [12, 30, 12, 30, 40]; case 'heavy': case 'weight': case 'flounder': return 28 + str * 18; case 'strike': case 'tairaba': return [30, 25, 30]; default: return 15 + str * 15; } }
-import { LOC, RIGS, COOLERS, MISSIONS, Location, LOCATIONS, ALL_ITEMS } from './data/world';
+import { LOC, RIGS, COOLERS, MISSIONS, Location, LOCATIONS, ALL_ITEMS, SINKER_PRICE } from './data/world';
 import { SP, Species, legalMeasure, legalLimit, weightOf, BOSSES } from './data/species';
 import { makeFishModel, FishModel, renderThumb , preloadRealFish } from './gfx/fishmodels';
 import { josa } from './core/josa';
@@ -44,6 +44,7 @@ class Game implements GameAPI {
   lastT = performance.now(); setT = 0;
 
   constructor() {
+    this.unlockAll();
     { const sv = this.save; for (const l of LOCATIONS) if (!sv.unlocked.includes(l.id)) sv.unlocked.push(l.id); for (const id of Object.keys(ALL_ITEMS)) if (!sv.owned.includes(id)) sv.owned.push(id); persist(sv); } // 모든 장소·장비 열기
     const q = this.qualityLevel();
     this.world = new World(document.getElementById('gl') as HTMLCanvasElement, q);
@@ -193,6 +194,13 @@ class Game implements GameAPI {
     if (tr) { tr.bossDone = true; this.endTrip(); }
     if (!again) this.menus.show('boss');
   }
+  // 모든 장비·채비·미끼·봉돌·장소를 처음부터 사용 가능 (보스도 전부 열림)
+  unlockAll() {
+    const sv = this.save;
+    sv.owned = Array.from(new Set([...sv.owned, ...Object.keys(ALL_ITEMS)]));
+    sv.sinkers = Array.from(new Set([...sv.sinkers, ...Object.keys(SINKER_PRICE).map(Number)])).sort((a, b) => a - b);
+    sv.unlocked = Array.from(new Set([...sv.unlocked, ...LOCATIONS.map(l => l.id)]));
+  }
   quickStart(locId: string) {
     const dep = this.menus.prepQuick(locId); const d = new Date(); d.setHours(12, 0, 0, 0);
     // 지금 시각이 그 포인트의 출항 시간이 아니면(예: 밤 전용 갈치 포인트) 그 포인트 시간으로 출항
@@ -200,7 +208,7 @@ class Game implements GameAPI {
     { const l = LOC[locId]; const main = Object.entries(l.species || {}).sort((a: any, b: any) => b[1] - a[1])[0]; this.targetId = main && SP[main[0]] && (l.name + l.cat).includes(SP[main[0]].name) ? main[0] : ''; }
     this.startTrip(locId, d, dep === pref ? 'now' : dep);
   }
-  resetAll() { this.save = reset(); persist(this.save, true); this.menus.g = this; this.applySettings(); }
+  resetAll() { this.save = reset(); this.unlockAll(); persist(this.save, true); this.menus.g = this; this.applySettings(); }
 
   // ── 출조 ──
   startTrip(locId: string, date: Date, depart: string) {
