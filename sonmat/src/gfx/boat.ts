@@ -1,6 +1,9 @@
 // 한국형 낚시어선 · 동승 낚시인
 import * as THREE from 'three';
 import { makeProp } from './props';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { glowSprite } from './sea';
 import { addBoatDetails, deckMaps, fabricTex, bakeStatic } from './details';
@@ -182,6 +185,13 @@ export function makeAngler(vest: string, cap: string, jacket: string, pants = '#
   return { g, rodPivot, tip: tipEnd, arm, facing: 0, state: 0, t: Math.random() * 10, catchT: 0 };
 }
 
+
+// pbrSpecularGlossiness(구 확장)로 저장된 구명조끼사람 모델의 색 그림을 되살리는 보조 플러그인
+class SpecGlossFix { name = 'KHR_materials_pbrSpecularGlossiness'; parser: any; constructor(p: any) { this.parser = p; }
+  getMaterialType() { return THREE.MeshStandardMaterial; }
+  extendMaterialParams(i: number, params: any) { const d = this.parser.json.materials[i]?.extensions?.[this.name]; if (!d) return Promise.resolve();
+    const jobs: Promise<any>[] = []; if (d.diffuseFactor) params.color = new THREE.Color().setRGB(d.diffuseFactor[0], d.diffuseFactor[1], d.diffuseFactor[2], THREE.LinearSRGBColorSpace); if (d.diffuseFactor && d.diffuseFactor[3] < 1) { params.opacity = d.diffuseFactor[3]; params.transparent = true; }
+    if (d.diffuseTexture) jobs.push(this.parser.assignTexture(params, 'map', d.diffuseTexture, THREE.SRGBColorSpace)); params.metalness = 0; params.roughness = .85; return Promise.all(jobs); } }
 export interface Boat {
   group: THREE.Group; anglers: Angler[]; lampL: THREE.PointLight[]; lampSprites: THREE.Sprite[]; bulbs: THREE.Mesh[]; radar: THREE.Object3D; flag: THREE.Mesh;
   cabinGlow: THREE.MeshStandardMaterial; deckMat: THREE.MeshStandardMaterial; lampWorld: THREE.Vector3[]; update(t: number, night: number, wind: number): void;
@@ -292,6 +302,22 @@ export function makeBoat(): Boat {
   const tmp = new THREE.Vector3();
   // 정적 부품 굽기 (움직이는 것 제외)
   glass.userData.dyn = true; bulbMat.userData.dyn = true;
+  // 구명조끼(CC0): 쿨러 뚜껑 위에 올려 둔다
+  const vestProp = new THREE.Group(); vestProp.name = 'vestProp'; vestProp.position.set(-.65, 1.5, 2.15); vestProp.userData.dynamic = true; group.add(vestProp);
+  makeProp('lifejacket', .5, 'max').then(m => { if (m) { m.rotation.y = .4; vestProp.add(m); } });
+  // 구명조끼사람(CC BY, drifter33): 갑판 선원으로 서 있는다
+  const hand = new THREE.Group(); hand.name = 'peteDeck'; hand.position.set(-1.35, 1.0, 2.5); hand.rotation.y = -1.2; hand.userData.dynamic = true; group.add(hand);
+  (() => { const ld = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder as any); ld.register((p: any) => new SpecGlossFix(p) as any); return ld.loadAsync('./models/lifevestman.glb'); })().then(gl => {
+    try {
+      const m = SkeletonUtils.clone(gl.scene) as THREE.Object3D; m.updateMatrixWorld(true);
+      m.traverse((o: any) => { if (o.isMesh || o.isSkinnedMesh) { o.frustumCulled = false; o.castShadow = false; } });
+      const bx = new THREE.Box3().setFromObject(m); const h = bx.getSize(new THREE.Vector3()).y || 1;
+      const w = new THREE.Group(); w.add(m); const k = 1.7 / h; w.scale.setScalar(k); w.position.y = -bx.min.y * k; hand.add(w);
+      // T자 자세를 팔을 내린 자세로 바꾼다(원본 클립은 쓰지 않는다)
+      const arm = (re: RegExp, a: number) => m.traverse((o: any) => { if (o.isBone && re.test(o.name)) o.rotateZ(a); });
+      arm(/LeftArm_\d+$/, (window as any).__armA ?? 1.15); arm(/RightArm_\d+$/, -((window as any).__armA ?? 1.15));
+    } catch (e) { console.warn('PETE', String(e)); }
+  }).catch(e => console.warn('PETE load', String(e)));
   radar.userData.dynamic = true; flag.userData.dynamic = true; cooler.userData.dynamic = true;
   for (const b of bulbs) b.userData.dynamic = true; for (const a of anglers) a.g.userData.dynamic = true;
   bakeStatic(group, true, true);
