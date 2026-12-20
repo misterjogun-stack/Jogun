@@ -160,7 +160,7 @@ export class Menus {
       <div class="credit" style="justify-content:center"><span>만든 사람 <b>조군</b></span><a href="https://instagram.com/soowan_jg" target="_blank" rel="noopener">@soowan_jg</a></div></div>`;
   }
   r_credits() {
-    const rows = CREDITS.length ? CREDITS.map(c => `<div class="card"><b>${c.name}</b><br><small class="muted">${c.author} · ${c.license}</small></div>`).join('') : '<p class="muted">표기가 필요한 모델이 들어오면 여기에 원작자가 적혀요.</p>';
+    const rows = CREDITS.length ? CREDITS.map(c => `<div class="card"><b>${c.name}</b><br><small class="muted">${c.author} · ${c.license}</small>${c.url ? `<br><small class="muted" style="word-break:break-all">${c.url}</small>` : ''}</div>`).join('') : '<p class="muted">표기가 필요한 모델이 들어오면 여기에 원작자가 적혀요.</p>';
     return `<div class="wrap">${this.head('크레딧', 'more')}<p class="muted">3D 모델을 만들어 주신 분들께 감사드려요.</p>${rows}</div>`;
   }
   tankOn = false;

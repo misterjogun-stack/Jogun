@@ -1,178 +1,170 @@
 {
-"nongeo": {
-"file": "seabass.glb",
-"rot": 90
-},
-"dolphin": {
-"file": "dolphin.glb",
-"rot": 90
-},
-"galchi": {
-"file": "galchi.glb",
-"rot": 180
-},
-"nakji": {
-"file": "nakji.glb",
-"rot": 0
-},
-"bungjang": {
-"file": "bungjang.glb",
-"rot": 180
-},
-"gadarang": {
-"file": "gadarang.glb",
-"rot": 180
-},
-"agwi": {
-"file": "agwi.glb",
-"rot": 180
-},
-"bangeo": {
-"file": "bangeo.glb",
-"rot": 180
-},
-"bluewhale": {
-"file": "bluewhale.glb",
-"rot": 180
-},
-"busiri": {
-"file": "busiri.glb",
-"rot": 180
-},
-"chamchi": {
-"file": "chamchi.glb",
-"rot": 180
-},
-"chamdom": {
-"file": "chamdom.glb",
-"rot": 180
-},
-"cheongsaechi": {
-"file": "cheongsaechi.glb",
-"rot": 90
-},
-"cheongsang": {
-"file": "cheongsang.glb",
-"rot": 90
-},
-"daege": {
-"file": "daege.glb",
-"rot": 0
-},
-"dodari": {
-"file": "dodari.glb",
-"rot": 0
-},
-"doldom": {
-"file": "doldom.glb",
-"rot": 180
-},
-"gaebokchi": {
-"file": "gaebokchi.glb",
-"rot": 0
-},
-"gaetjangeo": {
-"file": "gaetjangeo.glb",
-"rot": 180
-},
-"gajami": {
-"file": "gajami.glb",
-"rot": 0
-},
-"gamseong": {
-"file": "gamseong.glb",
-"rot": 180
-},
-"gapo": {
-"file": "gapo.glb",
-"rot": 90
-},
-"godeungeo": {
-"file": "godeungeo.glb",
-"rot": 180
-},
-"gopsang": {
-"file": "gopsang.glb",
-"rot": 180
-},
-"gosangeo": {
-"file": "gosangeo.glb",
-"rot": 90
-},
-"gwangeo": {
-"file": "gwangeo.glb",
-"rot": 180
-},
-"hakkongchi": {
-"file": "hakkongchi.glb",
-"rot": 180
-},
-"heunbsang": {
-"file": "heunbsang.glb",
-"rot": 180
-},
-"hongeo": {
-"file": "hongeo.glb",
-"rot": 0
-},
-"humpback": {
-"file": "humpback.glb",
-"rot": 90
-},
-"hwangdarang": {
-"file": "hwangdarang.glb",
-"rot": 90
-},
-"hwangsaechi": {
-"file": "hwangsaechi.glb",
-"rot": 180
-},
-"jjukkumi": {
-"file": "jjukkumi.glb",
-"rot": 0
-},
-"jwichi": {
-"file": "jwichi.glb",
-"rot": 180
-},
-"kkongchifish": {
-"file": "kkongchifish.glb",
-"rot": 180
-},
-"kkotge": {
-"file": "kkotge.glb",
-"rot": 0
-},
-"mink": {
-"file": "mink.glb",
-"rot": 0
-},
-"muneo": {
-"file": "muneo.glb",
-"rot": 0
-},
-"noransgaori": {
-"file": "noransgaori.glb",
-"rot": 0
-},
-"ojing": {
-"file": "ojing.glb",
-"rot": 0
-},
-"sanggwaengi": {
-"file": "sanggwaengi.glb",
-"rot": 90
-},
-"seodae": {
-"file": "seodae.glb",
-"rot": 180
-},
-"ureok": {
-"file": "ureok.glb",
-"rot": 180
-},
-"baeksang": {
-"file": "baeksang.glb",
-"rot": 90
-}
+ "nongeo": {
+  "file": "nongeo_salmon.glb",
+  "rot": 90
+ },
+ "dolphin": {
+  "file": "dolphin.glb",
+  "rot": 90
+ },
+ "galchi": {
+  "file": "galchi.glb",
+  "rot": 180
+ },
+ "nakji": {
+  "file": "nakji.glb",
+  "rot": 0
+ },
+ "bungjang": {
+  "file": "bungjang.glb",
+  "rot": 180
+ },
+ "gadarang": {
+  "file": "gadarang.glb",
+  "rot": 180
+ },
+ "agwi": {
+  "file": "agwi.glb",
+  "rot": 180
+ },
+ "bangeo": {
+  "file": "bangeo.glb",
+  "rot": 180
+ },
+ "bluewhale": {
+  "file": "bluewhale.glb",
+  "rot": 90
+ },
+ "busiri": {
+  "file": "busiri.glb",
+  "rot": 180
+ },
+ "chamchi": {
+  "file": "chamchi.glb",
+  "rot": 180
+ },
+ "chamdom": {
+  "file": "chamdom.glb",
+  "rot": 180
+ },
+ "cheongsaechi": {
+  "file": "cheongsaechi.glb",
+  "rot": 90
+ },
+ "cheongsang": {
+  "file": "cheongsang.glb",
+  "rot": 90
+ },
+ "daege": {
+  "file": "daege.glb",
+  "rot": 0
+ },
+ "dodari": {
+  "file": "dodari.glb",
+  "rot": 0
+ },
+ "doldom": {
+  "file": "doldom.glb",
+  "rot": 180
+ },
+ "gaebokchi": {
+  "file": "gaebokchi.glb",
+  "rot": 0
+ },
+ "gaetjangeo": {
+  "file": "gaetjangeo.glb",
+  "rot": 180
+ },
+ "gajami": {
+  "file": "gajami.glb",
+  "rot": 0
+ },
+ "gamseong": {
+  "file": "gamseong.glb",
+  "rot": 180
+ },
+ "godeungeo": {
+  "file": "godeungeo.glb",
+  "rot": 180
+ },
+ "gopsang": {
+  "file": "gopsang.glb",
+  "rot": 180
+ },
+ "gwangeo": {
+  "file": "gwangeo.glb",
+  "rot": 180
+ },
+ "hakkongchi": {
+  "file": "hakkongchi.glb",
+  "rot": 180
+ },
+ "heunbsang": {
+  "file": "heunbsang.glb",
+  "rot": 180
+ },
+ "hongeo": {
+  "file": "hongeo.glb",
+  "rot": 0
+ },
+ "humpback": {
+  "file": "humpback.glb",
+  "rot": 90
+ },
+ "hwangdarang": {
+  "file": "hwangdarang.glb",
+  "rot": 90
+ },
+ "hwangsaechi": {
+  "file": "hwangsaechi.glb",
+  "rot": 180
+ },
+ "jjukkumi": {
+  "file": "jjukkumi.glb",
+  "rot": 0
+ },
+ "jwichi": {
+  "file": "jwichi.glb",
+  "rot": 180
+ },
+ "kkongchifish": {
+  "file": "kkongchifish.glb",
+  "rot": 180
+ },
+ "kkotge": {
+  "file": "kkotge.glb",
+  "rot": 0
+ },
+ "mink": {
+  "file": "mink.glb",
+  "rot": 0
+ },
+ "muneo": {
+  "file": "muneo.glb",
+  "rot": 90
+ },
+ "noransgaori": {
+  "file": "noransgaori.glb",
+  "rot": 0
+ },
+ "ojing": {
+  "file": "ojing.glb",
+  "rot": 0
+ },
+ "sanggwaengi": {
+  "file": "sanggwaengi.glb",
+  "rot": 90
+ },
+ "seodae": {
+  "file": "seodae.glb",
+  "rot": 180
+ },
+ "ureok": {
+  "file": "ureok.glb",
+  "rot": 180
+ },
+ "baeksang": {
+  "file": "baeksang.glb",
+  "rot": 90
+ }
 }

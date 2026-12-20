@@ -8,11 +8,11 @@
    "url": "https://sketchfab.com/LasquetiSpice"
   },
   {
-   "id": "dipnet",
-   "name": "뜰채",
-   "author": "kai9987kai",
+   "id": "cheongsaechi",
+   "name": "청새치",
+   "author": "vinish.dev",
    "license": "CC BY 4.0",
-   "url": "https://sketchfab.com/kai9987kai"
+   "url": "https://vinish.dev/free-3d-models/"
   },
   {
    "id": "gaebokchi",
@@ -20,6 +20,13 @@
    "author": "fikriazzikri",
    "license": "CC BY 4.0",
    "url": "https://sketchfab.com/fikriazr21"
+  },
+  {
+   "id": "girl",
+   "name": "여자 캐릭터",
+   "author": "micaelsampaio",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/micaelsampaio"
   },
   {
    "id": "hongeo",
@@ -36,6 +43,27 @@
    "url": "https://sketchfab.com/Carlos.Maciel"
   },
   {
+   "id": "lifevestman",
+   "name": "구명조끼 입은 사람",
+   "author": "drifter33",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/drifter33"
+  },
+  {
+   "id": "reel",
+   "name": "스피닝릴",
+   "author": "SiBeRiEIIIkA",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/siberieiiika"
+  },
+  {
+   "id": "rod",
+   "name": "낚싯대",
+   "author": "Ergin ERYILDIR",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/ergin3d.com"
+  },
+  {
    "id": "squidboat",
    "name": "오징어잡이 배",
    "author": "masterjack20",
@@ -43,26 +71,6 @@
    "url": "https://sketchfab.com/masterjack20"
   }
  ],
- "cc0": 28,
- "unknown": [
-  "bluewhale",
-  "buoy",
-  "cheongsaechi",
-  "cheongsang",
-  "consoleboat",
-  "cooler",
-  "dolphin",
-  "gapo",
-  "gosangeo",
-  "humpback",
-  "hwangdarang",
-  "lighthouse",
-  "muneo",
-  "ojing",
-  "sanggwaengi",
-  "seabass",
-  "smallboat",
-  "sportboat",
-  "trawler"
- ]
+ "cc0": 46,
+ "unknown": []
 }

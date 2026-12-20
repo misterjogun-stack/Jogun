@@ -77,7 +77,7 @@ class Game implements GameAPI {
     window.addEventListener('resize', () => this.world.resize());
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.inTrip && !this.paused) this.openPause(); sfx.ctx?.suspend(); } else sfx.ctx?.resume(); });
     for (const ev of ['pointerdown', 'touchend', 'click']) window.addEventListener(ev, () => sfx.init(), { once: true });
-    (window as any).__game = this; (window as any).__species = SP; (window as any).__THREE = THREE; (window as any).__sfx = sfx; (window as any).__mkFish = makeFishModel;
+    (window as any).__game = this; (window as any).__species = SP; (window as any).__THREE = THREE; (window as any).__sfx = sfx; (window as any).__mkFish = makeFishModel; (window as any).__ensureReal = ensureReal;
     const boot = document.getElementById('boot')!; (document.getElementById('bootBar') as HTMLElement).style.width = '100%';
     setTimeout(() => { boot.style.opacity = '0'; setTimeout(() => boot.remove(), 650); }, 250);
     requestAnimationFrame(() => this.loop());

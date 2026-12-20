@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // 실사 3D 모델 (CC0) — 불러오면 해당 어종은 실사 모델로 보여 준다
-const REAL_SRC: Record<string, string> = { nongeo: './models/seabass.glb' };
+const REAL_SRC: Record<string, string> = { nongeo: './models/nongeo_salmon.glb' };
 const REAL: Record<string, THREE.Object3D> = {};
 export let REAL_ROT = Math.PI / 2; // 모델의 머리를 +X로
 const ROT: Record<string, number> = {}; const LOADING: Record<string, Promise<boolean>> = {};
