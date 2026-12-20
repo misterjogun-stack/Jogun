@@ -10,11 +10,14 @@ const REAL: Record<string, THREE.Object3D> = {};
 export let REAL_ROT = Math.PI / 2; // 모델의 머리를 +X로
 export async function preloadRealFish(): Promise<string[]> {
   const loader = new GLTFLoader(); const done: string[] = [];
+  // 어종별 실사 모델 목록: public/models/manifest.json ({"gwangeo": {"file": "gwangeo.glb", "rot": 90}} 형식) — 파일만 추가하면 자동으로 쓰임
+  const rotOf: Record<string, number> = {};
+  try { const mf = await (await fetch('./models/manifest.json', { cache: 'no-cache' })).json(); for (const [id, v] of Object.entries<any>(mf)) { REAL_SRC[id] = './models/' + v.file; if (typeof v.rot === 'number') rotOf[id] = v.rot * Math.PI / 180; } } catch { /* 목록 없으면 기본(농어)만 */ }
   await Promise.all(Object.entries(REAL_SRC).map(async ([id, url]) => {
     try {
       const g = await loader.loadAsync(url); const root = g.scene;
       root.traverse((o: any) => { if (o.isMesh) { o.userData.shared = true; o.castShadow = true; if (o.material) { const m = o.material; m.userData.shared = true; if ('metalness' in m) { m.metalness = Math.min(m.metalness, .25); m.roughness = Math.max(m.roughness ?? .5, .45); } if (m.color) m.color.multiplyScalar(1.25); } } });
-      const pivot = new THREE.Group(); pivot.add(root); root.rotation.y = REAL_ROT;
+      const pivot = new THREE.Group(); pivot.add(root); root.rotation.y = rotOf[id] ?? REAL_ROT;
       root.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(root); const sz = box.getSize(new THREE.Vector3()); const c = box.getCenter(new THREE.Vector3());
       const L = Math.max(sz.x, .001); root.position.sub(c); pivot.scale.setScalar(1 / L);
