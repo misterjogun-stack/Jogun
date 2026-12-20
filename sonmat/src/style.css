@@ -432,3 +432,6 @@ body.simple.firstrun #move #joy,body.simple.firstrun #bJump,body.simple.firstrun
 #bossBar .bbT{height:12px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}#bossBar .bbT i{display:block;height:100%;background:linear-gradient(90deg,#ff3b3b,#ff9a3b);transition:width .2s}
 #bossBar .bbS{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:11px;opacity:.9}#bossBar .bbS .bbT{flex:1;height:7px}#bossBar .bbT.s i{background:#7dd3fc}
 #uwfx.ink{background:radial-gradient(circle at 50% 55%,rgba(10,0,10,.92),rgba(30,0,20,.75) 60%,rgba(0,0,0,.5));transition:background .3s;opacity:1}
+
+.brank{margin:-4px 0 0;padding:8px 12px 10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-top:0;border-radius:0 0 14px 14px;font-size:13px}
+.brank .brr{display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid rgba(255,255,255,.06)}.brank .brr.me{color:#c8ff3a;font-weight:800}

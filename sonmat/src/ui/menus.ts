@@ -456,6 +456,16 @@ export class Menus {
   }
   missionReady() { return MISSIONS.filter(m => { const [a, b] = this.progress(m.id); return a >= b && this.s.missions[m.id] !== 2; }).length; }
   rankSp = '';
+  async loadBossRank() {
+    const wk = weekKey(); const md = ['🥇', '🥈', '🥉'];
+    for (const B of BOSSES) {
+      const el = document.getElementById('br_' + B.id); if (!el) continue;
+      const L = await net.topRank(wk, 'boss_' + B.id, 5); const e2 = document.getElementById('br_' + B.id); if (!e2 || this.cur !== 'boss') return;
+      if (!L) { e2.innerHTML = '<span class="muted">인터넷이 연결되지 않아 순위를 못 불러왔어요</span>'; continue; }
+      if (!L.length) { e2.innerHTML = '<span class="muted">🏁 이번 주 아직 아무도 못 이겼어요. 1등의 기회!</span>'; continue; }
+      e2.innerHTML = '<b style="font-size:12px;opacity:.8">🏁 이번 주 최단 기록</b>' + L.map((x, i) => `<div class="brr ${x.me ? 'me' : ''}"><span>${md[i] || (i + 1) + '위'} ${x.nick.replace(/[<>&]/g, '')}${x.me ? ' (나)' : ''}</span><b>${Math.round(400 - x.len)}초</b></div>`).join('');
+    }
+  }
   r_boss() {
     const s = this.s; const fishN = s.catches.length;
     const cards = BOSSES.map(B => {
@@ -466,8 +476,10 @@ export class Menus {
         <div class="bimg">${open ? `<img src="${this.g.thumb(sp, false)}" alt="">` : '🔒'}</div>
         <div class="binfo"><small>${'★'.repeat(B.stars)}${'☆'.repeat(3 - B.stars)} · ${B.title}</small><b>${sp.name}</b>
           <span class="muted">${open ? (rec ? `🏆 최고 기록 ${rec}초` : `처음 이기면 ${won(B.reward)}`) : need}</span></div>
-        ${open ? `<button class="btn go" data-bossgo="${B.id}">도전</button>` : ''}</div>`;
+        ${open ? `<button class="btn go" data-bossgo="${B.id}">도전</button>` : ''}</div>
+        ${open ? `<div class="brank" id="br_${B.id}"><span class="muted">이번 주 최단 기록 불러오는 중…</span></div>` : ''}`;
     }).join('');
+    setTimeout(() => this.loadBossRank(), 0);
     return `<div class="wrap">${this.head('🐉 보스 도전')}
       <div class="card"><b>보스 싸우는 법</b><p class="muted" style="margin-top:4px">평소엔 릴을 감다가, <b style="color:#ff8a7a">⚠ 경고가 뜨면 손을 떼세요.</b> 그때 감으면 아래 "줄 버팀"이 차오르고, 다 차면 줄이 끊어져요. 보스 체력을 0으로 만들면 이겨요. 이긴 보스는 항상 바다로 돌려보내요.</p></div>
       ${cards}</div>`;

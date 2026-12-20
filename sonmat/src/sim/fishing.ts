@@ -40,7 +40,8 @@ const CHUM_K: Record<string, number> = { gamseong: 1.4, bengeo: 1.6, doldom: .35
 
 export class FishingSim {
   targetId = '';
-  boss: { id: string; moves: string[]; t: number; next: number; move: string; moveT: number; base: number; strain: number } | null = null;
+  boss: { id: string; moves: string[]; t: number; next: number; move: string; moveT: number; base: number; strain: number; jh: number } | null = null;
+  bossFish: FishInst | null = null;
   reelMul = 1; sinkMul = 1; stopMid = false; // 사용자 설정: 릴 속도·하강 속도·중간 수심 자동 멈춤
   phase: Phase = 'ready'; env!: Env; gear!: Gear; loc!: Location;
   events: SimEvent[] = [];
@@ -541,13 +542,13 @@ export class FishingSim {
         if (B.next <= 0 && L.stamina > .06) {
           const mv = B.moves[Math.floor(Math.random() * B.moves.length)]; B.move = mv; B.moveT = mv === 'ink' ? 2.2 : mv === 'yank' ? 1.6 : 2.6;
           L.fMax = B.base * (mv === 'ink' ? .6 : mv === 'yank' ? 2.1 : 1.7); L.stamina = Math.min(1, L.stamina + .03);
-          L.behavior = mv === 'dive' ? 'dive' : 'run'; L.bt = B.moveT; if (mv === 'jump') L.jumpT = .9;
+          L.behavior = mv === 'dive' ? 'dive' : 'run'; L.bt = B.moveT; if (mv === 'jump' || mv === 'tail' || mv === 'yank') L.jumpT = 1.8;
           B.next = 5 + Math.random() * 3.5;
           const lbl: any = { charge: '⚠ 돌진!', jump: '⚠ 점프!', dive: '⚠ 잠수!', tail: '⚠ 꼬리치기!', yank: '⚠ 촉수!', ink: '🖤 먹물!' };
           this.emit('bossmove', lbl[mv], 'warn', { move: mv });
         }
       }
-      if (L.stamina < .03) { const id = L.sp.id; this.boss = null; this.fish = []; this.phase = 'reup'; this.tension = 0; this.emit('bosswin', '', 'good', { sp: id }); return; }
+      if (L.stamina < .03) { const id = L.sp.id; this.boss = null; this.bossFish = L; this.fish = []; this.phase = 'reup'; this.tension = 0; this.emit('bosswin', '', 'good', { sp: id }); return; }
     }
     if (this.easy) reelV *= 2.3; // 간단 모드: 한 판 3분에 맞게 빠른 파이팅
     this.fightT += dt; const g = this.gear;
@@ -592,7 +593,7 @@ export class FishingSim {
       // 경계: 바닥, 수면
       if (P.y < -this.bottom + .2) { P.y = -this.bottom + .2; v.y = Math.max(0, v.y); }
       if (P.y > -.15 && lead.jumpT <= 0) { P.y = -.15; v.y = Math.min(0, v.y); }
-      if (lead.jumpT > 0) { lead.jumpT -= h; P.y = Math.max(-.1, .2 + Math.sin((1 - lead.jumpT / .9) * Math.PI) * Math.min(1.4, .5 + lead.len / 90)); }
+      if (lead.jumpT > 0) { const jd = this.boss ? 1.8 : .9, jh = this.boss ? this.boss.jh : Math.min(1.4, .5 + lead.len / 90); lead.jumpT -= h; P.y = Math.max(-.1, .2 + Math.sin((1 - Math.max(0, lead.jumpT) / jd) * Math.PI) * jh); if (this.boss && lead.jumpT <= 0) this.emit('bosssplash', '', 'info', { x: P.x, z: P.z }); }
       if (Math.hypot(P.x, P.z * .3) < 2.3 && P.y > -1.6) { P.x = Math.min(P.x, -2.3); } // 선체 회피(좌현)
       this.tension = T;
       for (const f of this.fish) { if (f !== lead) { f.pos.copy(P).add(new THREE.Vector3(0, .25 * (this.fish.indexOf(f)), .1)); } }

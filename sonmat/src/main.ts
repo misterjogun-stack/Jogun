@@ -173,7 +173,7 @@ class Game implements GameAPI {
       s.hookFish({ sp, len: B.len, w: B.w } as any, 1);
       const f = s.fish[0]; const lineStr = Math.min(s.gear.line.str, s.gear.leader.str);
       f.fMax = lineStr * .7; f.staminaMax = B.hp; f.hold = 1;
-      s.boss = { id, moves: B.moves, t: 0, next: 4, move: '', moveT: 0, base: f.fMax, strain: 0 };
+      s.boss = { id, moves: B.moves, t: 0, next: 4, move: '', moveT: 0, base: f.fMax, strain: 0, jh: B.scale * .55 };
       const bb = document.getElementById('bossBar')!; bb.hidden = false; document.getElementById('bbName')!.textContent = `${'★'.repeat(B.stars)} ${SP[id].name}`;
     };
     setTimeout(go, 2200);
@@ -336,15 +336,18 @@ class Game implements GameAPI {
         if (mv === 'ink') { const el = document.getElementById('uwfx'); if (el) { el.classList.add('ink'); setTimeout(() => el.classList.remove('ink'), 2200); } }
         break;
       }
+      case 'bosssplash': { const p = new THREE.Vector3(e.data.x, 0, e.data.z); this.spawnSplash(p, 60, 7); this.ripple(p, 4); sfx.splash(2); sfx.thump(1.8); vibrate(vib, [160, 60, 220]); this.moment(.4, .8); break; }
       case 'bossstrain': hud.cue(e.text!, 'bad', 900); vibrate(vib, 200); break;
       case 'bosswin': {
         const tr = this.trip!; const id = e.data.sp; const B = BOSSES.find(b => b.id === id)!; const sec = Math.round(B.time - tr.left);
         const k = 'boss_' + id; const first = !this.save.counters[k]; const reward = first ? B.reward : Math.round(B.reward * .2);
         this.save.money += reward; this.save.counters[k] = first ? sec : Math.min(this.save.counters[k], sec); persist(this.save, true);
+        { const wk = weekKey(), rk = 'wkb_' + wk + '_' + id; if (!this.save.counters[rk] || sec < this.save.counters[rk]) { this.save.counters[rk] = sec; net.submitRank(wk, 'boss_' + id, 400 - sec, this.save.counters.rodLv ? `낚싯대 Lv.${this.save.counters.rodLv}` : '보스 도전'); } }
         tr.bossDone = true; document.getElementById('bossBar')!.hidden = true;
         hud.cue('🏆 보스 격파!', 'good', 2600); sfx.mission(); vibrate(vib, [100, 60, 100, 60, 200]); this.moment(1.2, 1);
-        this.clearFish(); this.spawnSplash(this.world.tackle.tipWorld.clone().setY(0).add(new THREE.Vector3(-8, 0, 0)), 40, 5); sfx.splash(1.6);
-        setTimeout(() => this.bossResult(true, id, sec, reward, first), 2000);
+        this.bossWin = { id, sec, reward, first };
+        const bf = s.bossFish; if (bf && this.fishM.length) { s.fish = [bf]; this.startLanding([{ sp: bf.sp, len: 95, w: B.w, trophy: true }], 'net'); s.fish = []; for (const m of this.land!.models) { m.group.scale.setScalar(.95 / B.scale); m.group.visible = true; m.group.traverse(o => { o.visible = true; }); if ((m.U as any).uUnder) (m.U as any).uUnder.value = 0; } }
+        else { this.clearFish(); setTimeout(() => this.bossResult(true, id, sec, reward, first), 2000); }
         break;
       }
       case 'escape': {
@@ -398,7 +401,7 @@ class Game implements GameAPI {
       LA.bx0 = B.position.x; LA.zk = 1;
       // 보이는 가로 폭이 고기 길이의 1.5배쯤 되도록 줄자까지의 거리를 정한다
       const sq0 = ['squid', 'cuttle'].includes(list[0].sp.body); const Ld = Math.min(L0, 220); const wantW = Math.max(.24, Ld / 100 * (sq0 ? 1.8 : 1.55)); const half = THREE.MathUtils.degToRad(W.camera.fov / 2);
-      LA.bd = THREE.MathUtils.clamp(1.5 * wantW / (2 * Math.tan(half) * W.camera.aspect), .45, 7); LA.fc = -.63 + Ld / (sq0 ? 147 : 200); W.scene.attach(B); }
+      LA.bd = THREE.MathUtils.clamp(1.5 * wantW / (2 * Math.tan(half) * W.camera.aspect), .45, W.platform === 'boat' ? 1.6 : 7); LA.fc = -.63 + Ld / (sq0 ? 147 : 200); W.scene.attach(B); }
     (this.splash.pts.material as THREE.PointsMaterial).size = .028;
     setTimeout(() => sfx.drip(), 350);
     document.body.classList.remove('firstrun');
@@ -598,7 +601,18 @@ class Game implements GameAPI {
     }), 1500);
     return true;
   }
+  bossWin: { id: string; sec: number; reward: number; first: boolean } | null = null;
+  bossMeasure() {
+    const bw = this.bossWin!; this.bossWin = null; const B = BOSSES.find(b => b.id === bw.id)!; const sp = SP[bw.id]; const W = this.world;
+    const n = Math.ceil(B.len / 100); setTimeout(() => this.hud.toast(`📏 줄자가 모자라서 ${n}번 이어서 쟀어요!`, 'cap', 2600), 600);
+    setTimeout(() => this.hud.reveal({ name: sp.name, img: `<img src="${this.thumb(sp, false)}" alt="">`, len: B.len, rank: 2, isNew: false, combo: 1, points: 0, legal: false, only: '💙 바다로 돌려보내기', badge: '🐉 보스 격파', card: { big: () => renderThumb(W.renderer, sp, 720, false), place: `보스 도전 · ${bw.sec}초 만에 격파`, date: fmtDate(new Date()), name: sp.name } } as any, () => {
+      const L2 = this.land; if (L2) { L2.stage = 2; L2.t = 0; L2.kind = 'release'; L2.to = W.tackle.tipWorld.clone().setY(0).add(new THREE.Vector3(-1.5, 0, 0)); for (const m of L2.models) { W.scene.attach(m.group); m.group.userData.p0 = m.group.position.clone(); } }
+      this.hud.toast(`💙 ${sp.name}가 바다로 돌아갔어요!`, 'good', 2400);
+      setTimeout(() => this.bossResult(true, bw.id, bw.sec, bw.reward, bw.first), 2200);
+    }), 1600);
+  }
   simpleResult() {
+    if (this.bossWin) return this.bossMeasure();
     const L = this.land!; const s = this.save; const tr = this.trip!; const R = tr.run;
     if ((this as any)._force) { const k = (this as any)._force; (this as any)._force = ''; this.surpriseCatch(k); return; } // 점검용
     if (s.stats.fish > 0 && R.count > 0) { const r = Math.random(); const k = r < .012 ? 'turtle' : r < .03 ? 'boot' : r < .05 ? 'star' : r < .065 ? 'shell' : r < .075 ? 'weed' : ''; if (k) { this.surpriseCatch(k); return; } }
