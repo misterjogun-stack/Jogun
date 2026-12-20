@@ -72,8 +72,12 @@ export class FishingSim {
   setGear(gear: Gear) {
     this.gear = gear; this.drag = Math.min(this.drag, gear.reel.drag);
   }
-  newSpot(first = false) {
-    const [a, b] = this.loc.depth; this.spotDepth = a + (b - a) * (.25 + Math.random() * .6); if (this.spotDepth > 18) this.spotDepth = 18 + (this.spotDepth - 18) * .4; // 너무 깊지 않게 압축
+  spotRocky = false;
+  newSpot(first = false, px?: number, pz?: number) {
+    const [a, b] = this.loc.depth;
+    // 배를 직접 몰아 멈춘 위치: 위치마다 정해진 바다 지형(같은 곳에 다시 오면 같은 수심)
+    if (px !== undefined && pz !== undefined) { const n = .5 + .3 * Math.sin(px * .045 + 1.3) * Math.cos(pz * .038 - .7) + .2 * Math.sin((px + pz) * .021); this.spotDepth = a + (b - a) * Math.max(.05, Math.min(1, n)); this.spotRocky = Math.sin(px * .07) * Math.cos(pz * .06) > .1; }
+    else { this.spotDepth = a + (b - a) * (.25 + Math.random() * .6); this.spotRocky = Math.random() < this.loc.rocky; } if (this.spotDepth > 18) this.spotDepth = 18 + (this.spotDepth - 18) * .4; // 너무 깊지 않게 압축
     this.seedB = Math.random() * 100; this.drift = 0; this.updateBottom(0);
     // 어군 수심층
     this.schoolDepth = {};

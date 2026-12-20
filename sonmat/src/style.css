@@ -446,3 +446,24 @@ body.simple.firstrun #move #joy,body.simple.firstrun #bJump,body.simple.firstrun
 .rigspec td{padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)}
 .righow{margin:6px 0 0;padding-left:20px;line-height:1.6;font-size:14px}
 .rigtip{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:rgba(255,209,102,.12);font-size:13.5px;line-height:1.55}
+/* 이번 달 추천 포인트 */
+.mpick{margin:10px 0;padding:10px 12px;border-radius:16px;background:rgba(8,26,40,.72);border:1px solid rgba(120,200,255,.25);backdrop-filter:blur(6px)}
+.mpick .mph{font-weight:900;font-size:14px;margin-bottom:6px;color:#e8f6ff}.mpick .mph small{font-weight:600;opacity:.7;margin-left:6px;font-size:11px}
+.mpick button{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;padding:7px 10px;margin-top:5px;border-radius:12px;background:rgba(255,255,255,.07);border:0;color:#fff}
+.mpick button b{font-size:14px}.mpick button small{font-size:12px;opacity:.75}
+/* ── v63: 보스 바는 오른쪽 위 작은 카드로 (화면 가운데를 가리지 않게) ── */
+#bossBar{left:auto;right:calc(var(--sr,0px) + 8px);transform:none;top:calc(var(--st,0px) + 10px);width:min(44vw,168px);padding:6px 8px;border-radius:12px;background:rgba(20,6,10,.62)}
+#bossBar .bbh{font-size:12px;margin-bottom:4px}
+#bossBar .bbT{height:7px}
+#bossBar *{font-size:11px}
+#bossBar .bbh b{font-size:12px}
+/* ── v63: 파이팅 중(간단 모드) — 감는 중 버튼은 작게 위로, 줄 긴장도·릴·로드는 맨 아래로 ── */
+body.simple.fighting #bMain{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb,0px) + 128px);width:auto;max-width:70vw;white-space:nowrap;min-height:42px;padding:0 16px;font-size:14px;border-radius:22px;opacity:.92;z-index:7}
+body.simple.fighting #tBar{position:fixed;left:calc(var(--sl,0px) + 118px);right:calc(var(--sr,0px) + 118px);bottom:calc(var(--sb,0px) + 22px);height:18px;z-index:7}
+body.simple.fighting #tLbl{font-size:10px}
+body.simple.fighting #reelPad{bottom:calc(var(--sb,0px) + 6px)!important;transform:scale(.86);transform-origin:bottom left}
+body.simple.fighting #rodPad{bottom:calc(var(--sb,0px) + 6px)!important;transform:scale(.86);transform-origin:bottom right}
+body.simple.fighting #rodPad span small{display:none}
+/* 직접 배 운전: 전문 모드에서도 조이스틱 보이기 */
+body.candrive #move{display:block}
+body.candrive #reelPad{display:none!important}

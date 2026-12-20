@@ -57,7 +57,7 @@ export class World {
   skyU = skyUniforms(); sky: THREE.Mesh; ocean!: THREE.Mesh; oceanU: any; wf = new WaveField();
   boat: Boat; scenery: Scenery | null = null; gulls = makeGulls(4); rain = makeRain();
   sun = new THREE.DirectionalLight('#fff', 2); hemi = new THREE.HemisphereLight('#bcd', '#123', .8);
-  body = new THREE.Object3D(); head = new THREE.Object3D(); tackle = new Tackle(); rodSide = 0;
+  body = new THREE.Object3D(); head = new THREE.Object3D(); tackle = new Tackle(); rodSide = 0; fightLean = 0;
   pmrem: THREE.PMREMGenerator; envScene = new THREE.Scene(); envRT: THREE.WebGLRenderTarget | null = null; envTimer = 0;
   roll = 0; pitch = 0; heave = 0; rollV = 0; pitchV = 0;
   shoreAnglers: ReturnType<typeof makeAngler>[] = []; underwater = false; turn = 0; vivid = 0; facing = 0; night = 0; day = 1; sunEl = 0; quality = 1; loc: Location | null = null;
@@ -278,13 +278,15 @@ export class World {
       this.head.rotateY(this.yawS); this.head.rotateX(this.pitchS - this.pitch * stab * .8);
       this.head.rotation.z += -this.roll * stab * .8;
       this.head.position.set(Math.sin(t * .9) * .006, Math.sin(t * 1.3) * .006, 0);
-      this.tackle.yaw = THREE.MathUtils.clamp(this.yawS * .55, -.5, .5) - this.rodSide * .55;
+      this.tackle.yaw = THREE.MathUtils.clamp(this.yawS * .55, -.5, .5); this.tackle.side = this.rodSide;
     } else if (this.camMode === 'tp' || this.camMode === 'wide') {
       // 3인칭: 머리(시선)는 그대로 돌리고 카메라는 어깨 뒤 / 전경은 멀리 위에서
       this.yawS += (this.lookYaw - this.yawS) * Math.min(1, dt * 8); this.pitchS += (this.lookPitch - this.pitchS) * Math.min(1, dt * 8);
       this.head.rotation.set(0, 0, 0); this.head.rotateY(this.yawS); this.head.rotateX(this.pitchS);
-      this.tackle.yaw = THREE.MathUtils.clamp(this.yawS * .55, -.5, .5) - this.rodSide * .55;
-      this.playerModel.rotation.y = this.yawS * .6;
+      this.tackle.yaw = THREE.MathUtils.clamp(this.yawS * .55, -.5, .5); this.tackle.side = this.rodSide;
+      this.playerModel.rotation.y = this.yawS * .6 - this.rodSide * .35;
+      // 버티는 자세: 대가 휠수록 몸을 뒤로 젖히고 무릎을 굽혀 낮춘다 (+ 고기 당김에 살짝 흔들림)
+      { const L = this.fightLean; this.playerModel.rotation.x = -L * .32 + Math.sin(this.t * 7) * L * .02; this.playerModel.rotation.z = this.rodSide * L * .12; this.playerModel.position.y = -1.62 - L * .16; this.playerModel.position.z = .12 + L * .12; }
       this.head.updateWorldMatrix(true, false);
       const hp = new THREE.Vector3(); this.head.getWorldPosition(hp);
       const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.head.getWorldQuaternion(new THREE.Quaternion())); const flat = new THREE.Vector3(fwd.x, 0, fwd.z).normalize();

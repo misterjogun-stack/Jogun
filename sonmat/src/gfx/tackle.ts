@@ -47,7 +47,7 @@ export class Tackle {
   net = new THREE.Group(); board = new THREE.Group();
   // 찌 (구멍찌: 주황 머리 + 흰 몸통 + 안테나) / 전자찌 발광 / 찌→미끼 목줄
   float = new THREE.Group(); floatGlow!: THREE.Sprite; floatLeader!: THREE.Line;
-  tipWorld = new THREE.Vector3(); bendLocal = new THREE.Vector3(); bendAmt = 0;
+  tipWorld = new THREE.Vector3(); bendLocal = new THREE.Vector3(); bendAmt = 0; side = 0;
   crank = 0; reelKind = 'bait';
   rodMat: THREE.MeshPhysicalMaterial = new THREE.MeshPhysicalMaterial({ color: '#20262e', roughness: .32, metalness: .25, clearcoat: 1, clearcoatRoughness: .12 }); tipMat = S('#ff6a2b', .4, 0, { emissive: '#000' });
   vib = 0; pitch = .55; yaw = 0;
@@ -234,6 +234,8 @@ export class Tackle {
     // 로드 자세
     this.rodRoot.position.set(.11, -.42, -.36);
     this.rodRoot.rotation.set(-(Math.PI / 2 - this.pitch), this.yaw, -.08);
+    // 로드 좌우 눕히기: 대가 거의 서 있어서 Y축 회전은 제자리에서 돌기만 하므로, 앞쪽 축(Z) 기준으로 옆으로 기울인다
+    if (Math.abs(this.side) > .001) { this.rodRoot.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -this.side * .7)); this.rodRoot.position.x += this.side * .14; }
     this.rodRoot.updateMatrixWorld(true);
     let dir = new THREE.Vector3(0, 0, -1);
     if (pullDirWorld) {

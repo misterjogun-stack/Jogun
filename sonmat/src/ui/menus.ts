@@ -94,6 +94,7 @@ export class Menus {
         <div class="tmenu">
           <div class="seg mode"><button class="${(this.s.settings.mode as string) === 'easy' ? 'on' : ''}" data-act="mode_easy">🎣 초보 모드<small>채비 자동 · 쉬운 조작</small></button><button class="${this.s.settings.mode === 'pro' ? 'on' : ''}" data-act="mode_pro">🏆 선수 모드<small>채비·드랙 직접</small></button></div>
           <button class="big" data-go="map">낚시 시작</button>
+          ${this.monthCard()}
           <div class="tgrid">
             <button class="tile" data-go="dex">어종 도감<small>${dexN}종 등록</small></button>
             <button class="tile" data-go="shop">장비 상점<small>로드·릴·채비</small></button>
@@ -119,6 +120,7 @@ export class Menus {
       <div>
         ${inApp() && !this.s.counters.inappX ? `<div class="inapp">📱 <b>${inApp()} 앱 안</b>에서 열렸어요. 오른쪽 위 <b>⋯</b> → <b>"${platform() === 'ios' ? 'Safari로 열기' : '다른 브라우저로 열기'}"</b>를 누르면 소리·진동·카드 공유가 잘 돼요 <button data-act="inappX" aria-label="닫기">✕</button></div>` : ''}
         <div class="daily ${done ? 'done' : ''}"><span>🎯 오늘의 미션</span><b>${m.label}</b><em>${done ? '달성 완료!' : `보상 ${won(DAILY_REWARD)}`}</em></div>
+        ${this.monthCard()}
         <div class="tmenu">
           <button class="big go" data-act="quick">🎣 바로 낚시하기<small>${last.name} · ${s.settings.relax ? '시간 제한 없음' : '3분'}</small></button>
           <div class="seg relaxseg"><button class="${s.settings.relax ? '' : 'on'}" data-act="relax0">⏱ 3분 도전</button><button class="${s.settings.relax ? 'on' : ''}" data-act="relax1">🌊 느긋하게</button></div>
@@ -492,6 +494,21 @@ export class Menus {
       <div class="card"><b>보스 싸우는 법</b><p class="muted" style="margin-top:4px">평소엔 릴을 감다가, <b style="color:#ff8a7a">⚠ 경고가 뜨면 손을 떼세요.</b> 그때 감으면 아래 "줄 버팀"이 차오르고, 다 차면 줄이 끊어져요. 보스 체력을 0으로 만들면 이겨요. 이긴 보스는 항상 바다로 돌려보내요.</p></div>
       ${cards}</div>`;
   }
+  // 이번 달 추천 포인트: 오늘 날짜로 포인트마다 가장 잘 무는 시간대의 활성도를 비교
+  monthPicks(): { id: string; name: string; fish: string; when: string; score: number }[] {
+    const d = new Date(); d.setHours(12, 0, 0, 0); const out: any[] = [];
+    for (const l of LOCATIONS) {
+      let best = { sc: 0, h: 10, top: '' };
+      for (const h of [5, 9, 14, 18, 21]) { const env: any = { date: d, hour: h, loc: l, weather: weatherFor(d, l), tideStrength: mulTtae(lunarAge(d)).strength, moonAge: lunarAge(d), lightBoost: 1 };
+        const act = activeSpecies(env); const sc = act.slice(0, 5).reduce((a, x) => a + x.a, 0); if (sc > best.sc) best = { sc, h, top: act.slice(0, 2).map(a => a.s.name).join('·') }; }
+      out.push({ id: l.id, name: l.name, fish: best.top, when: best.h < 7 ? '새벽' : best.h < 12 ? '오전' : best.h < 17 ? '오후' : '밤', score: best.sc });
+    }
+    return out.sort((a, b) => b.score - a.score).slice(0, 3);
+  }
+  monthCard(): string {
+    const mo = new Date().getMonth() + 1; const p = this.monthPicks();
+    return `<div class="mpick"><div class="mph">📅 ${mo}월 추천 포인트 <small>지금 철에 제일 잘 무는 곳</small></div>${p.map((x, i) => `<button data-spot="${x.id}"><b>${['🥇', '🥈', '🥉'][i]} ${x.name}</b><small>${x.fish} · ${x.when}에 좋아요</small></button>`).join('')}</div>`;
+  }
   rigSel = ''; rigBack = 'title';
   r_rigs() {
     const back = this.rigSel && this.cur === 'rigs' ? 'rigs' : this.rigBack;
@@ -577,6 +594,7 @@ export class Menus {
       <div class="card"><h3 style="font-size:15px">그래픽 품질</h3>${seg('quality', [['auto', '자동'], ['low', '낮음'], ['mid', '보통'], ['high', '높음']])}<p class="muted">자동은 기기 성능에 맞춰 해상도를 조절해 프레임을 지켜요.</p></div>
       <div class="card"><h3 style="font-size:15px">화면 흔들림 (배 멀미 방지)</h3>${seg('shake', [[0.3, '약하게'], [0.65, '조금'], [1, '보통']])}</div>
       <div class="card"><h3 style="font-size:15px">소리</h3>${seg('volume', [[0, '끄기'], [0.4, '작게'], [0.8, '보통'], [1, '크게']])}</div>
+      <div class="card"><h3 style="font-size:15px">🎥 큰 고기와 버틸 때 3인칭으로</h3>${seg('fightCam', [[true, '켜기'], [false, '끄기']])}<p class="muted">대가 크게 휘면 잠깐 뒤에서 보는 화면으로 바뀌어, 몸을 젖혀 버티는 모습이 보여요. 다 끌어올리면 원래 화면으로 돌아와요.</p></div>
       <div class="card"><h3 style="font-size:15px">진동</h3>${seg('vibrate', [[true, '켜기'], [false, '끄기']])}<p class="muted">입질·챔질·릴 감기·고기 잡힘을 진동으로 알려요 (안드로이드, 아이폰 Safari 17.4 이상).</p></div>
       <div class="card"><h3 style="font-size:15px">시간 흐름</h3>${seg('timeSpeed', [[15, '느리게'], [30, '보통'], [60, '빠르게']])}<p class="muted">보통: 실제 2분 = 게임 1시간</p></div>
       <div class="card"><h3 style="font-size:15px">입질 도우미</h3>${seg('assist', [[true, '켜기'], [false, '끄기 (실전)']])}<p class="muted">켜면 입질·챔질 타이밍을 글자로도 알려 줘요. 끄면 초릿대·소리·장력만으로 읽어야 해요.</p></div>
