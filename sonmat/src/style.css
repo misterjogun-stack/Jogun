@@ -467,3 +467,20 @@ body.simple.fighting #rodPad span small{display:none}
 /* 직접 배 운전: 전문 모드에서도 조이스틱 보이기 */
 body.candrive #move{display:block}
 body.candrive #reelPad{display:none!important}
+/* 파이팅 중 안내 말풍선은 작게, '감는 중' 버튼 바로 위로 (화면 가운데 비우기) */
+body.simple.fighting .tut{bottom:calc(var(--sb,0px) + 178px);font-size:12px;padding:5px 10px;opacity:.9}
+/* ── 배 운전 조종석 (하늘 시점) ── */
+#drvUI{display:none;position:fixed;left:0;right:0;bottom:calc(var(--sb,0px) + 10px);z-index:20;pointer-events:none;padding:0 calc(var(--sr,0px) + 12px) 0 calc(var(--sl,0px) + 12px);align-items:flex-end;justify-content:space-between}
+body.driving #drvUI{display:flex}
+body.driving #bottom,body.driving #move,body.driving #sonarBox,body.driving .tut{display:none!important}
+#drvUI>*{pointer-events:auto}
+#wheel{width:150px;display:flex;flex-direction:column;align-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
+#wheel svg{width:150px;height:150px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.45))}
+#wheel span,#throttle span{font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 3px #000;margin-top:2px}
+#throttle{display:flex;flex-direction:column;align-items:center;touch-action:none;user-select:none;-webkit-user-select:none}
+#thrTrack{position:relative;width:62px;height:176px;border-radius:31px;background:linear-gradient(180deg,rgba(60,200,140,.35),rgba(20,30,40,.75) 62%,rgba(230,90,70,.35));border:2px solid rgba(255,255,255,.35)}
+#thrTrack i{position:absolute;left:0;right:0;text-align:center;font-style:normal;font-size:10px;font-weight:800;color:rgba(255,255,255,.75)}
+#thrTrack .f{top:8px}#thrTrack .n{top:calc(68% - 6px)}#thrTrack .r{bottom:6px}
+#thrKnob{position:absolute;left:5px;right:5px;height:28px;border-radius:14px;background:#e8eef5;box-shadow:0 3px 8px rgba(0,0,0,.4)}
+#thrKnob.fw{background:#3fe0a0}#thrKnob.rv{background:#ff7b5a}
+#anchorBtn{align-self:flex-end;margin-bottom:40px;padding:10px 14px;border-radius:16px;border:0;background:rgba(10,30,45,.85);color:#fff;font-weight:800;font-size:14px;box-shadow:0 4px 10px rgba(0,0,0,.35)}

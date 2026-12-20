@@ -1,6 +1,7 @@
 // 바다 손맛 — 메인 게임 루프
 import './style.css';
 import * as THREE from 'three';
+import { bestChum } from './sim/fishing';
 import { World } from './gfx/world3d';
 import { FishingSim, resolveGear, Gear } from './sim/fishing';
 import { Menus, GameAPI } from './ui/menus';
@@ -50,7 +51,7 @@ class Game implements GameAPI {
     this.world = new World(document.getElementById('gl') as HTMLCanvasElement, q);
     this.applyPR();
     this.menus = new Menus(this); this.hud = new Hud({
-      sim: () => (this.paused || this.land ? null : this.sim), assist: () => this.save.settings.assist || this.save.settings.mode === 'easy', easy: () => this.save.settings.mode === 'easy', view: () => this.cycleView(), lamp: () => this.toggleLamp(), chum: () => this.throwChum(), canSail: () => !!this.trip && !!this.sim && this.world.platform !== 'pier' && this.sim.phase === 'ready' && !this.land && !this.paused && !this.trip.ending, sail: () => { if (this.drv.manual || this.drv.auto) { this.drv.manual = false; this.drv.auto = false; this.hud.toast('배를 세웁니다', 'info', 1800); return; } this.drv.manual = true; sfx.navStart(); this.hud.toast('🕹 왼쪽 조이스틱으로 직접 배를 몰아요! 원하는 곳에서 손을 떼고 멈추면 거기가 낚시 포인트예요', 'cap', 3600); }, chumNext: () => { const o: ChumType[] = ['krill', 'bread', 'sardine', 'worm']; this.chumType = o[(o.indexOf(this.chumType) + 1) % 4]; this.refreshTools(); }, lefty: () => this.save.settings.lefty,
+      sim: () => (this.paused || this.land ? null : this.sim), world: () => this.world, assist: () => this.save.settings.assist || this.save.settings.mode === 'easy', easy: () => this.save.settings.mode === 'easy', view: () => this.cycleView(), lamp: () => this.toggleLamp(), chum: () => this.throwChum(), canSail: () => !!this.trip && !!this.sim && this.world.platform !== 'pier' && this.sim.phase === 'ready' && !this.land && !this.paused && !this.trip.ending, sail: () => { if (this.drv.manual || this.drv.auto) { this.drv.manual = false; this.drv.auto = false; this.hud.toast('배를 세웁니다', 'info', 1800); return; } this.drv.manual = true; this.hud.drive.thr = 0; this.hud.drive.anchor = false; sfx.navStart(); this.hud.toast('🚤 핸들로 방향, 오른쪽 스로틀을 올리면 전진·내리면 후진! 원하는 곳에서 스로틀을 가운데로 두고 멈추면 거기가 포인트예요', 'cap', 4200); }, chumNext: () => { const o: ChumType[] = ['krill', 'bread', 'sardine', 'worm']; this.chumType = o[(o.indexOf(this.chumType) + 1) % 4]; this.chumManual = true; this.refreshTools(); }, lefty: () => this.save.settings.lefty,
       look: (dx, dy) => { if (!this.land) this.world.look(dx, dy); }, hookset: () => this.hookset(), menu: () => this.openPause(),
       speed: () => ({ reelSpeed: this.save.settings.reelSpeed || 1, sinkSpeed: this.save.settings.sinkSpeed || 1, stopAt: this.save.settings.stopAt || 'bottom' }),
       setSpeed: (k, v) => { (this.save.settings as any)[k] = v; persist(this.save, true); this.applySimSettings(this.sim); },
@@ -81,7 +82,7 @@ class Game implements GameAPI {
     setTimeout(() => { boot.style.opacity = '0'; setTimeout(() => boot.remove(), 650); }, 250);
     requestAnimationFrame(() => this.loop());
   }
-  slowN = 0; sprayT = 0; floatY = 0; chumLeft = 30; chumCd = 0; chumType: ChumType = 'krill'; chumStock: Record<ChumType, number> = { krill: 30, bread: 20, sardine: 15, worm: 15 };
+  slowN = 0; sprayT = 0; floatY = 0; chumLeft = 30; chumCd = 0; chumType: ChumType = 'krill'; chumManual = false; chumFor = ''; chumStock: Record<ChumType, number> = { krill: 30, bread: 20, sardine: 15, worm: 15 };
   chumFx: { pts: THREE.Points; vel: Float32Array; t: number; target: THREE.Vector3; landed: boolean }[] = []; chumCloud: THREE.Sprite[] = [];
   // ── 시점: 1인칭 → 3인칭 → 전경 ──
   cycleView() {
@@ -97,10 +98,17 @@ class Game implements GameAPI {
     this.hud.toast(s.lampOn ? (this.world.night > .3 ? '집어등을 켰어요. 밤 고기(갈치·볼락·오징어)가 모여요.' : '집어등을 켰어요. 효과는 밤에 커져요.') : '집어등을 껐어요.', 'info', 2200);
   }
   // ── 밑밥 던지기: 찌(또는 채비) 근처로 크릴 한 주걱 ──
+  // 노리는 고기(없으면 지금 가장 잘 무는 고기)에 맞춰 밑밥 자동 선택 — 직접 바꾸면 그 판은 그대로
+  autoChum() {
+    const s = this.sim; if (!s || this.chumManual) return; let id = s.targetId;
+    if (!id && this.trip) { const a = activeSpecies({ ...this.trip.env, lightBoost: 1 })[0]; id = a?.s.id || ''; }
+    if (!id || id === this.chumFor) return; this.chumFor = id; const c = bestChum(id); if (this.chumStock[c] > 0 && c !== this.chumType) { this.chumType = c; this.refreshTools(); }
+  }
   throwChum() {
     const s = this.sim; if (!s || this.chumCd > 0) return;
     if (this.chumStock[this.chumType] <= 0) { this.hud.toast('이 밑밥을 다 썼어요. 🔄로 다른 밑밥을 고르세요.', 'warn', 1800); return; }
     if (['moving', 'fight', 'surface'].includes(s.phase)) return;
+    this.autoChum();
     this.chumStock[this.chumType]--; this.chumCd = 2.2; s.throwChum(this.chumType); sfx.cast();
     const W = this.world; const from = W.tackle.tipWorld.clone().lerp(new THREE.Vector3().setFromMatrixPosition(W.body.matrixWorld), .7);
     const target = (s.isCastRig() && s.rigH > 3 ? new THREE.Vector3(s.rigPos.x, 0, s.rigPos.z) : new THREE.Vector3(s.rigPos.x - 1.5, 0, s.rigPos.z)).add(new THREE.Vector3((Math.random() - .5) * 2, 0, (Math.random() - .5) * 2));
@@ -212,6 +220,7 @@ class Game implements GameAPI {
 
   // ── 출조 ──
   startTrip(locId: string, date: Date, depart: string) {
+    this.chumManual = false; this.chumFor = ''; setTimeout(() => this.autoChum(), 1800);
     sfx.init();
     const loc = LOC[locId]; const w = weatherFor(date, loc); const age = lunarAge(date);
     const nowD = new Date(); const h0 = depart === 'now' || !DEPART_HOUR[depart] ? nowD.getHours() + nowD.getMinutes() / 60 : DEPART_HOUR[depart];
@@ -508,17 +517,23 @@ class Game implements GameAPI {
       const dir = new THREE.Vector3(-Math.sin(u.a) * Math.sign(u.w), 0, Math.cos(u.a) * Math.sign(u.w)); m.group.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir); m.U.uUnder.value = .35; m.update(dt, W.t); }
     if (!pier) { // ── 배 운전 ──
       if (this.drv.auto && (s.phase !== 'ready' || this.land || this.paused)) this.drv.auto = false;
-      if (this.drv.manual && (s.phase !== 'ready' || this.trip?.ending)) this.drv.manual = false;
+      if (this.drv.manual && (s.phase !== 'ready' || this.trip?.ending)) { this.drv.manual = false; this.hud.drive.thr = 0; }
       if (this.drv.auto && free && Math.hypot(H.joy.x, H.joy.y) > .3) this.drv.auto = false; // 조이스틱을 잡으면 수동으로
-      const thr = this.drv.auto ? (this.drv.dist < 19 ? 1 : 0) : free ? Math.max(0, H.joy.y) : 0, steer = this.drv.auto ? Math.sin(W.t * .35) * .25 : free ? H.joy.x : 0;
-      this.drv.v += (thr - this.drv.v) * Math.min(1, dt * (thr > this.drv.v ? .8 : 1.4));
-      W.turn = steer * .45 * Math.min(1, this.drv.v * 3 + .15) * (free ? 1 : 0);
-      this.drv.dist += this.drv.v * 9 * dt; { const hr = this.drv.head * Math.PI / 180; this.drv.px += Math.sin(hr) * this.drv.v * 9 * dt; this.drv.pz -= Math.cos(hr) * this.drv.v * 9 * dt; }
-      if (thr < .05) this.drv.idle += dt; else this.drv.idle = 0;
+      // 직접 운전(조종석): 핸들·스로틀(전진/후진), 하늘 시점 / 간단 모드 조이스틱 / 자동 항해
+      const cockpit = this.drv.manual && free;
+      document.body.classList.toggle('driving', cockpit);
+      if (cockpit && W.camMode !== 'drive') W.setCam('drive'); else if (!cockpit && W.camMode === 'drive') W.setCam(W.view);
+      const thr = this.drv.auto ? (this.drv.dist < 19 ? 1 : 0) : cockpit ? H.drive.thr : free ? Math.max(0, H.joy.y) : 0, steer = this.drv.auto ? Math.sin(W.t * .35) * .25 : cockpit ? H.drive.steer : free ? H.joy.x : 0;
+      this.drv.v += (thr - this.drv.v) * Math.min(1, dt * (Math.abs(thr) > Math.abs(this.drv.v) ? .7 : 1.3));
+      W.turn = steer * .5 * Math.min(1, Math.abs(this.drv.v) * 3 + .12) * Math.sign(this.drv.v || 1) * (free ? 1 : 0);
+      this.drv.dist += Math.abs(this.drv.v) * 9 * dt;
+      void 0; { const hr = this.drv.head * Math.PI / 180; this.drv.px += Math.sin(hr) * this.drv.v * 9 * dt; this.drv.pz -= Math.cos(hr) * this.drv.v * 9 * dt; }
+      if (Math.abs(thr) < .05) this.drv.idle += dt; else this.drv.idle = 0;
       // 아무 데나 멈추면 그 자리가 새 포인트: 배가 간 위치(px, pz)마다 수심·바닥이 다르다 (직접 몰 때는 8m만 가도 OK)
-      const need = this.drv.auto ? 20 : 8;
-      if (this.drv.dist > need && this.drv.idle > 1.2 && this.drv.v < .08) { this.drv.dist = 0; this.drv.auto = false;
-        s.newSpot(false, this.drv.px, this.drv.pz); sfx.arrive(); sfx.voice(Math.random() < .5 ? 'v_drop' : 'v_drop2', .9);
+      const need = this.drv.auto ? 20 : H.drive.anchor ? 3 : 8;
+      if (H.drive.anchor && this.drv.dist <= 3 && Math.abs(this.drv.v) < .08) { H.drive.anchor = false; this.drv.manual = false; this.hud.toast('제자리에서 계속 낚시해요', 'info', 1600); }
+      if (this.drv.dist > need && this.drv.idle > (H.drive.anchor ? .3 : 1.2) && Math.abs(this.drv.v) < .08) { H.drive.anchor = false; H.drive.thr = 0; this.drv.dist = 0; this.drv.auto = false;
+        s.newSpot(false, this.drv.px, this.drv.pz); this.drv.manual = false; sfx.arrive(); sfx.voice(Math.random() < .5 ? 'v_drop' : 'v_drop2', .9);
         const km = Math.hypot(this.drv.px, this.drv.pz) * 6; const dirs = ['북', '북동', '동', '남동', '남', '남서', '서', '북서']; const dn = dirs[Math.round(((Math.atan2(this.drv.px, -this.drv.pz) * 180 / Math.PI) + 360) % 360 / 45) % 8];
         this.hud.toast(`🚤 ${km < 50 ? '출발한 곳 근처' : `${dn}쪽 ${km >= 1000 ? (km / 1000).toFixed(1) + 'km' : Math.round(km) + 'm'}`} · 수심 ${s.spotDepth.toFixed(0)}m${s.spotRocky ? ' · 암초 바닥' : ' · 모래·펄 바닥'} — 여기서 낚시!`, 'good', 3000); }
       { // 항해 내비: 방위 · 속도(노트) · 새 포인트까지 남은 거리
@@ -529,7 +544,7 @@ class Game implements GameAPI {
           (document.getElementById('nvArrow') as HTMLElement).style.transform = `rotate(${hd}deg)`; document.getElementById('nvHd')!.textContent = nm;
           document.getElementById('nvSpd')!.textContent = `${(this.drv.v * 14).toFixed(1)} 노트`;
           const left = Math.max(0, NEED - this.drv.dist); const eta = this.drv.v > .05 ? Math.ceil(left / (this.drv.v * 9)) : 0;
-          document.getElementById('nvDst')!.textContent = !this.drv.auto ? (left <= 0 ? '원하는 곳에서 손을 떼면 멈춰요' : `조금만 더 (${Math.round(left * 60)}m)`) : left <= 0 ? '도착! 속도를 줄이세요' : `도착까지 ${Math.round(left * 60)}m${eta ? ' · 약 ' + eta + '초' : ''}`;
+          document.getElementById('nvDst')!.textContent = !this.drv.auto ? (left <= 0 ? '스로틀을 중립에 두면 그 자리에 멈춰요' : `조금만 더 (${Math.round(left * 60)}m)`) : left <= 0 ? '도착! 속도를 줄이세요' : `도착까지 ${Math.round(left * 60)}m${eta ? ' · 약 ' + eta + '초' : ''}`;
           (document.getElementById('nvBar') as HTMLElement).style.width = `${Math.min(100, this.drv.dist / NEED * 100)}%`; } }
       }
       H.jumpQ = H.climbQ = false; return;
@@ -850,7 +865,7 @@ class Game implements GameAPI {
           } }
       } else if (n.st === 1) {
         const pump = Math.sin(n.t * 1.5); const big = Math.min(1, n.len / 70);
-        bend = .45 + big * .4 + Math.sin(n.t * 7) * .08 * (1 + big); a.rodPivot.rotation.x = -.8 + pump * .2; lean = .1 + big * .08 + pump * .03;
+        bend = .45 + big * .4 + Math.sin(n.t * 7) * .08 * (1 + big); a.rodPivot.rotation.x = -.8 + pump * .2; lean = .22 + big * .16 + pump * .05;
         if (n.t > n.dur - 1.4 && Math.random() < dt * 6) { this.spawnSplash(entry, 3 + Math.floor(big * 5), 1 + big * 1.5); if (Math.random() < .35) sfx.splash(.35 + big * .4); }
         if (n.t > n.dur) {
           n.st = 2; n.t = 0; n.fish = makeFishModel(n.sp, n.len); n.fish.setPose('flop'); W.scene.add(n.fish.group);
@@ -876,6 +891,9 @@ class Game implements GameAPI {
           W.scene.remove(n.fish!.group); n.fish!.dispose(); n.fish = null; n.st = 0; n.t = 0; }
       }
       segs.forEach((g, k) => { g.rotation.x = bend * .14 * (k / segs.length + .3); });
+      // 팔이 낚싯대와 함께 움직이게: 대를 세우면 팔도 들리고, 감을 때는 손이 릴을 돌리듯 작게 흔들린다 (최종 대 각도는 그대로)
+      { const want = a.rodPivot.rotation.x; const armX = (want + 1.05) * .55; a.arm.rotation.x = armX; a.rodPivot.rotation.x = want - armX;
+        a.arm.rotation.z = n.st === 1 ? Math.sin(n.t * 10) * .035 : 0; a.arm.position.y = 1.32 + (n.st === 1 ? Math.sin(n.t * 1.5) * .02 : 0); }
       a.g.position.y = shore ? 3.0 : 1.0; a.g.rotation.z = Math.sin(W.t * .8 + i) * .02 + lean * -out * .4; a.g.rotation.x = 0;
       // 낚싯줄: 초릿대 → (처짐) → 수면 → 물속
       const pa = n.line.geometry.attributes.position as THREE.BufferAttribute;
@@ -908,7 +926,7 @@ class Game implements GameAPI {
         { const fighting = ph === 'fight' || ph === 'surface';
           if (fighting && this.save.settings.fightCam !== false && W.view === 'fp' && !this.autoTp) { this.heavyT = this.wideK > .42 ? (this.heavyT || 0) + dt : 0; if (this.heavyT > 1) { this.autoTp = true; W.setCam('tp'); this.hud.toast('🎥 버티는 모습 보기 — 다 끌어올리면 돌아와요', 'info', 1600); } }
           if (this.autoTp && (!fighting || W.view !== 'fp')) { this.autoTp = false; this.heavyT = 0; if (W.view === 'fp') W.setCam('fp'); } }
-        if (!this.land) { const fv = W.fovBase * (1 + this.wideK * (W.camMode === 'fp' ? .2 : 0)) * (1 - W.punch * .1); if (Math.abs(W.camera.fov - fv) > .01) { W.camera.fov = fv; W.camera.updateProjectionMatrix(); } } } }
+        if (!this.land) { const fv = W.fovBase * (1 + this.wideK * (W.camMode === 'fp' ? .2 : 0)) * (1 - W.punch * .1) / (W.camMode === 'fp' ? W.zoom : 1); if (Math.abs(W.camera.fov - fv) > .01) { W.camera.fov = fv; W.camera.updateProjectionMatrix(); } } } }
     // 적응형 해상도
     this.frameT += dt; this.frames++;
     if (this.frameT > 2.5) {
@@ -973,12 +991,13 @@ class Game implements GameAPI {
     const load = (s.tension + s.weightCue * .4 + s.tapPulse * .35) / s.gear.rod.power;
     T.update(dt, W.t, load, pd, s.gear.rod.soft, s.reel * s.gear.reel.speed);
     if (run && !this.land) {
-      s.update(dt, T.tipWorld);
+      s.update(dt, T.tipWorld); this.hud.vet = this.save.stats.fish >= 5;
       { const fighting = s.phase === 'fight' || s.phase === 'surface'; if (!fighting) s.rodSide = 0;
         this.world.rodSide += (s.rodSide - this.world.rodSide) * Math.min(1, dt * 8);
+        this.world.fishSide += ((fighting ? s.fishSide : 0) - this.world.fishSide) * Math.min(1, dt * 3);
         // 사이드 프레셔 안내: 고기가 옆으로 차고 나가면 반대쪽으로 대를 눕히라고 알려 준다
         if (fighting && !s.boss) { s.sideHintT -= dt;
-          if (Math.abs(s.fishSide) > .55 && s.sideGood <= 0 && s.sideHintT <= 0) { s.sideHintT = 5; this.hud.cue(s.fishSide > 0 ? '고기가 오른쪽으로! ⬅ 로드를 왼쪽으로 눕혀요' : '고기가 왼쪽으로! 로드를 오른쪽으로 눕혀요 ➡', 'warn', 1500); }
+          if (Math.abs(s.fishSide) > .55 && s.sideGood <= 0 && s.sideHintT <= 0) { s.sideHintT = 5; this.hud.toast(s.fishSide > 0 ? '고기가 오른쪽으로! ⬅ 로드는 왼쪽으로' : '고기가 왼쪽으로! 로드는 오른쪽으로 ➡', 'warn', 1500); }
           if (s.sideGood > 0 && s.sideHintT < 3.5 && s.sideHintT > -100) { s.sideHintT = -200; this.hud.toast('👍 사이드 프레셔! 고기 머리가 돌아가요 — 힘이 빨리 빠져요', 'good', 1800); setTimeout(() => { if (this.sim) this.sim.sideHintT = 0; }, 6000); } } }
       const evs = s.events.splice(0); for (const e of evs) this.handle(e);
     }
@@ -1030,7 +1049,7 @@ class Game implements GameAPI {
     if (s.dragSlip > .05) { this.dragVibT -= dt; if (this.dragVibT <= 0) { this.dragVibT = .28; vibrate(this.save.settings.vibrate, 12 + Math.min(20, s.dragSlip * 20)); } }
     // 소리
     const night = W.night;
-    sfx.setEnv(tr.env.weather.wind, tr.env.weather.wave, W.platform === 'pier' ? 0 : W.moving ? 1 : .12, night, tr.env.weather.rain);
+    sfx.setEnv(tr.env.weather.wind, tr.env.weather.wave, W.platform === 'pier' ? 0 : W.moving ? .2 + Math.min(.8, Math.abs(W.moving)) : .12, night, tr.env.weather.rain);
     // 릴: 손잡이 속도 + 원줄 부하(드랙 대비 장력) → 감는 소리가 무거워짐
     const elec = s.gear.reel.kind === 'electric';
     const rload = ['fight', 'surface', 'snag'].includes(s.phase) ? Math.min(1, s.tension / Math.max(.8, s.drag)) : Math.min(.35, s.tension * .15);

@@ -57,11 +57,11 @@ export class World {
   skyU = skyUniforms(); sky: THREE.Mesh; ocean!: THREE.Mesh; oceanU: any; wf = new WaveField();
   boat: Boat; scenery: Scenery | null = null; gulls = makeGulls(4); rain = makeRain();
   sun = new THREE.DirectionalLight('#fff', 2); hemi = new THREE.HemisphereLight('#bcd', '#123', .8);
-  body = new THREE.Object3D(); head = new THREE.Object3D(); tackle = new Tackle(); rodSide = 0; fightLean = 0;
+  body = new THREE.Object3D(); head = new THREE.Object3D(); tackle = new Tackle(); rodSide = 0; fightLean = 0; fishSide = 0; zoom = 1; playerArm: THREE.Group | null = null;
   pmrem: THREE.PMREMGenerator; envScene = new THREE.Scene(); envRT: THREE.WebGLRenderTarget | null = null; envTimer = 0;
   roll = 0; pitch = 0; heave = 0; rollV = 0; pitchV = 0;
   shoreAnglers: ReturnType<typeof makeAngler>[] = []; underwater = false; turn = 0; vivid = 0; facing = 0; night = 0; day = 1; sunEl = 0; quality = 1; loc: Location | null = null;
-  lookYaw = 0; lookPitch = -.12; yawS = 0; pitchS = -.12; camMode: 'title' | 'fp' | 'tp' | 'wide' = 'title'; view: 'fp' | 'tp' | 'wide' = 'fp'; playerModel!: THREE.Group; pierLamp!: THREE.Group; pierLampOn = 0; camPos = new THREE.Vector3(); titleT = 0;
+  lookYaw = 0; lookPitch = -.12; yawS = 0; pitchS = -.12; camMode: 'title' | 'fp' | 'tp' | 'wide' | 'drive' = 'title'; view: 'fp' | 'tp' | 'wide' = 'fp'; playerModel!: THREE.Group; pierLamp!: THREE.Group; pierLampOn = 0; camPos = new THREE.Vector3(); titleT = 0;
   moving = 0; shake = 1; weather: Weather | null = null; t = 0;
   horizon = new THREE.Color(); deepCol = new THREE.Color(); waterCol = new THREE.Color();
   landDim = 1; fovBase = 66; punch = 0; composer: EffectComposer | null = null; bloom: UnrealBloomPass | null = null; grade: ShaderPass | null = null; pr = 1; postOK = false; shT = 0; mist: THREE.Sprite[] = []; platform: 'boat' | 'pier' = 'boat'; pierRoot = new THREE.Object3D();
@@ -86,7 +86,7 @@ export class World {
     this.body.position.set(-1.22, 2.62, 1.55); this.body.rotation.y = Math.PI / 2;
     this.boat.group.add(this.body); this.body.add(this.head); this.body.add(this.tackle.root);
     // 3인칭용 내 몸 (팔·낚싯대는 1인칭 장비를 그대로 씀)
-    { const a = makeAngler('#ff6a2b', '#1b2a3a', '#34485c'); a.arm.parent?.remove(a.arm); this.playerModel = a.g; a.g.position.set(0, -1.62, .12); a.g.visible = false; this.body.add(a.g); }
+    { const a = makeAngler('#ff6a2b', '#1b2a3a', '#34485c'); a.rodPivot.visible = false; this.playerArm = a.arm; this.playerModel = a.g; /* 팔은 남기고(내 낚싯대 손잡이를 잡는 위치), 모델 자체 낚싯대만 숨김 */ a.g.position.set(0, -1.62, .12); a.g.visible = false; this.body.add(a.g); }
     // 방파제 휴대용 집어등 (삼각대 + LED 헤드 + 스포트라이트)
     { const g = new THREE.Group(); const metal = new THREE.MeshStandardMaterial({ color: '#2a2d31', metalness: .6, roughness: .4 });
       for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(.015, .015, 1.5, 6), metal); const a = i / 3 * Math.PI * 2; l.position.set(Math.cos(a) * .25, .7, Math.sin(a) * .25); l.rotation.set(Math.sin(a) * .35, 0, -Math.cos(a) * .35); g.add(l); }
@@ -242,9 +242,10 @@ export class World {
     this.lookPitch = THREE.MathUtils.clamp(this.lookPitch - dy * .0045, -1.25, .55);
   }
   setView(v: 'fp' | 'tp' | 'wide') { this.view = v; if (this.camMode !== 'title') this.setCam(v); }
-  setCam(mode: 'title' | 'fp' | 'tp' | 'wide') {
-    if (mode !== 'title' && mode !== this.view && this.camMode === 'title') mode = this.view;
-    this.camMode = mode; this.playerModel.visible = mode === 'tp' || mode === 'wide'; this.camPos.set(0, 0, 0);
+  setCam(mode: 'title' | 'fp' | 'tp' | 'wide' | 'drive') {
+    if (mode !== 'title' && mode !== 'drive' && mode !== this.view && this.camMode === 'title') mode = this.view;
+    this.camMode = mode; this.playerModel.visible = mode === 'tp' || mode === 'wide' || mode === 'drive'; this.camPos.set(0, 0, 0);
+    this.tackle.root.visible = mode !== 'drive';
     if (mode === 'fp') { this.head.add(this.camera); this.camera.position.set(0, 0, 0); this.camera.rotation.set(0, 0, 0); }
     else { this.scene.add(this.camera); }
   }
@@ -258,8 +259,8 @@ export class World {
     if (this.scenery && Math.abs(this.turn) > .001) { const a = -this.turn * dt; this.scenery.group.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), a); this.scenery.group.rotation.y += a; } // 배 운전: 배가 돌면 바깥 세상이 반대로 돈다
     syncWaves(this.oceanU, this.wf);
     this.oceanU.uTime.value = t; this.skyU.uTime.value = t;
-    this.oceanU.uFoamBoat.value = .45 + this.moving * .6 + (this.weather?.wave || .5) * .2;
-    this.oceanU.uMove.value += (this.moving - this.oceanU.uMove.value) * Math.min(1, dt * .5);
+    this.oceanU.uFoamBoat.value = .45 + Math.abs(this.moving) * .6 + (this.weather?.wave || .5) * .2;
+    this.oceanU.uMove.value += (Math.abs(this.moving) - this.oceanU.uMove.value) * Math.min(1, dt * .5);
     // 배 흔들림 (선체 4점 파고)
     const h = (x: number, z: number) => this.wf.height(x, z);
     const hb = h(0, -7), hs = h(0, 5.5), hp = h(-1.9, 0), hst = h(1.9, 0);
@@ -277,21 +278,28 @@ export class World {
       this.head.rotation.set(0, 0, 0);
       this.head.rotateY(this.yawS); this.head.rotateX(this.pitchS - this.pitch * stab * .8);
       this.head.rotation.z += -this.roll * stab * .8;
-      this.head.position.set(Math.sin(t * .9) * .006, Math.sin(t * 1.3) * .006, 0);
-      this.tackle.yaw = THREE.MathUtils.clamp(this.yawS * .55, -.5, .5); this.tackle.side = this.rodSide;
+      // 1인칭에서도 버티는 느낌: 큰 고기면 상체를 뒤로 젖히며(시선 살짝 위, 몸 뒤로) 고기 당김에 흔들린다
+      { const L = this.fightLean; this.head.rotateX(L * .14); this.head.rotation.z += this.rodSide * L * .06 - this.fishSide * L * .05;
+        this.head.position.set(Math.sin(t * .9) * .006 + Math.sin(t * 6.5) * L * .012, Math.sin(t * 1.3) * .006 - L * .1, L * .22); }
+      this.tackle.yaw = THREE.MathUtils.clamp(this.yawS * .55, -.5, .5); this.tackle.side = THREE.MathUtils.clamp(this.rodSide + this.fishSide * .35, -1, 1);
+    } else if (this.camMode === 'drive') {
+      // 배 운전: 하늘에서 비스듬히 내려다보는 시점 (배는 항상 화면 위쪽(-z)을 향함, 바다·섬이 움직인다)
+      this.playerModel.rotation.set(0, 0, 0); this.playerModel.position.set(0, -1.62, .12);
+      const want = new THREE.Vector3(0, 21, 13).multiplyScalar(1 / this.zoom); this.camPos.lerp(want, this.camPos.lengthSq() < 1 ? 1 : Math.min(1, dt * 3));
+      this.camera.position.copy(this.camPos); this.camera.lookAt(0, 0, -5);
     } else if (this.camMode === 'tp' || this.camMode === 'wide') {
       // 3인칭: 머리(시선)는 그대로 돌리고 카메라는 어깨 뒤 / 전경은 멀리 위에서
       this.yawS += (this.lookYaw - this.yawS) * Math.min(1, dt * 8); this.pitchS += (this.lookPitch - this.pitchS) * Math.min(1, dt * 8);
       this.head.rotation.set(0, 0, 0); this.head.rotateY(this.yawS); this.head.rotateX(this.pitchS);
-      this.tackle.yaw = THREE.MathUtils.clamp(this.yawS * .55, -.5, .5); this.tackle.side = this.rodSide;
+      this.tackle.yaw = THREE.MathUtils.clamp(this.yawS * .55, -.5, .5); this.tackle.side = THREE.MathUtils.clamp(this.rodSide + this.fishSide * .35, -1, 1);
       this.playerModel.rotation.y = this.yawS * .6 - this.rodSide * .35;
       // 버티는 자세: 대가 휠수록 몸을 뒤로 젖히고 무릎을 굽혀 낮춘다 (+ 고기 당김에 살짝 흔들림)
-      { const L = this.fightLean; this.playerModel.rotation.x = -L * .32 + Math.sin(this.t * 7) * L * .02; this.playerModel.rotation.z = this.rodSide * L * .12; this.playerModel.position.y = -1.62 - L * .16; this.playerModel.position.z = .12 + L * .12; }
+      { const L = this.fightLean; this.playerModel.rotation.x = -L * .32 + Math.sin(this.t * 7) * L * .02; if (this.playerArm) { this.playerArm.rotation.x = L * .35 + this.tackle.bendAmt * .08; this.playerArm.rotation.z = -this.tackle.side * .35 + Math.sin(this.t * 9) * .03 * L; } this.playerModel.rotation.z = this.rodSide * L * .12; this.playerModel.position.y = -1.62 - L * .16; this.playerModel.position.z = .12 + L * .12; }
       this.head.updateWorldMatrix(true, false);
       const hp = new THREE.Vector3(); this.head.getWorldPosition(hp);
       const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.head.getWorldQuaternion(new THREE.Quaternion())); const flat = new THREE.Vector3(fwd.x, 0, fwd.z).normalize();
       const wide = this.camMode === 'wide';
-      const want = hp.clone().addScaledVector(flat, wide ? -9 : -2.6).add(new THREE.Vector3(0, wide ? 5.5 : .9, 0)).addScaledVector(new THREE.Vector3(-flat.z, 0, flat.x), wide ? 3 : .55);
+      const zk = 1 / this.zoom; const want = hp.clone().addScaledVector(flat, (wide ? -9 : -2.6) * zk).add(new THREE.Vector3(0, (wide ? 5.5 : .9) * zk, 0)).addScaledVector(new THREE.Vector3(-flat.z, 0, flat.x), (wide ? 3 : .55) * zk);
       this.camPos.lerp(want, this.camPos.lengthSq() < 1 ? 1 : Math.min(1, dt * 6));
       this.camera.position.copy(this.camPos);
       this.camera.lookAt(hp.clone().addScaledVector(fwd, wide ? 14 : 9).add(new THREE.Vector3(0, wide ? -2 : -.6, 0)));

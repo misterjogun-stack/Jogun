@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Species } from '../data/species';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // 실사 3D 모델 (CC0) — 불러오면 해당 어종은 실사 모델로 보여 준다
 const REAL_SRC: Record<string, string> = { nongeo: './models/seabass.glb' };
@@ -18,11 +19,43 @@ export async function preloadRealFish(): Promise<string[]> {
       const box = new THREE.Box3().setFromObject(root); const sz = box.getSize(new THREE.Vector3()); const c = box.getCenter(new THREE.Vector3());
       const L = Math.max(sz.x, .001); root.position.sub(c); pivot.scale.setScalar(1 / L);
       const w = new THREE.Group(); w.add(pivot); REAL[id] = w; done.push(id);
+      if (id === 'nongeo') buildRealBase(w);
     } catch { /* 실패하면 그림 모델 사용 */ }
   }));
   return done;
 }
 export function hasReal(id: string) { return !!REAL[id]; }
+// ── 실사 체형 공유: 농어 실사 몸(스캔 같은 형태·비늘 질감)을 어종마다 몸 높이·두께·색·무늬만 바꿔 쓴다 ──
+const REAL_LIKE = new Set(['gamseong', 'chamdom', 'bengeo', 'doldom', 'okdom', 'bollak', 'ureok', 'yeolgi', 'noraemi', 'sseobaengi', 'ssugimi',
+  'daegu', 'godeungeo', 'jeongaeng', 'samchi', 'bangeo', 'busiri', 'sungeo', 'cheongeo', 'myeongtae', 'imyeonsu', 'borimyeolchi']);
+let RB: { geo: THREE.BufferGeometry; map: THREE.Texture | null; hb: number; wr: number; lumK: number } | null = null;
+function buildRealBase(w: THREE.Object3D) {
+  try {
+    w.updateMatrixWorld(true); const geos: THREE.BufferGeometry[] = []; let map: THREE.Texture | null = null;
+    w.traverse((o: any) => { if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); geos.push(g.index ? g.toNonIndexed() : g); if (!map && o.material?.map) map = o.material.map; } });
+    const geo = geos.length > 1 ? mergeGeometries(geos)! : geos[0]; geo.computeBoundingBox(); const bb = geo.boundingBox!; const c = bb.getCenter(new THREE.Vector3()); const L = bb.max.x - bb.min.x;
+    geo.translate(-c.x, -c.y, -c.z); geo.scale(1 / L, 1 / L, 1 / L); geo.computeBoundingBox();
+    // 높이 위치(aH): x 구간마다 가장 높은/낮은 점 기준 -1(배)~+1(등)
+    const P = geo.attributes.position as THREE.BufferAttribute; const NB = 48; const top = new Float32Array(NB).fill(1e-4), bot = new Float32Array(NB).fill(1e-4);
+    const bin = (x: number) => Math.max(0, Math.min(NB - 1, Math.floor((x + .5) * NB)));
+    for (let i = 0; i < P.count; i++) { const b = bin(P.getX(i)), y = P.getY(i); if (y > top[b]) top[b] = y; if (-y > bot[b]) bot[b] = -y; }
+    const aH = new Float32Array(P.count); for (let i = 0; i < P.count; i++) { const b = bin(P.getX(i)), y = P.getY(i); aH[i] = y >= 0 ? y / top[b] : y / bot[b]; }
+    geo.setAttribute('aH', new THREE.BufferAttribute(aH, 1));
+    const sz = geo.boundingBox!.getSize(new THREE.Vector3());
+    let lumK = 1.6; try { const img: any = (map as any)?.image; if (img) { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const x = cv.getContext('2d')!; x.drawImage(img, 0, 0, 32, 32); const d = x.getImageData(0, 0, 32, 32).data; let s2 = 0; for (let i = 0; i < d.length; i += 4) s2 += (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11) / 255; lumK = 1 / Math.max(.15, s2 / (d.length / 4)); } } catch { /* 평균 밝기 추정 실패 → 기본값 */ }
+    RB = { geo, map, hb: sz.y / 2, wr: sz.z / sz.y, lumK };
+  } catch { RB = null; }
+}
+function buildRealLike(sp: Species, U: FU, g: THREE.Group): boolean {
+  if (!RB) return false;
+  const cfg: Cfg = { ...BASE[sp.body], ...(SPECIFIC[sp.id] || {}) } as Cfg; const hs = (SPECIFIC[sp.id] as any)?.hs || 1;
+  const maxH = Math.max(...cfg.h.map(p => p[1])) * hs;
+  const ky = THREE.MathUtils.clamp(maxH / .15, .6, 1.9); const kz = THREE.MathUtils.clamp(cfg.w * ky / Math.max(.3, RB.wr * 1.6), .5, 1.8);
+  const geo = RB.geo; // 공유 (스케일은 메시에서)
+  (U as any).uDetail = { value: 1 }; (U as any).uLumK = { value: RB.lumK }; U.uScaleK.value = 0; // 비늘은 실사 텍스처 것을 그대로
+  const m = new THREE.Mesh(geo, fishMat(U, 0, { map: RB.map, roughness: sp.rough, metalness: Math.min(.35, sp.metal) }));
+  m.scale.set(1, ky, kz); m.userData.sharedGeo = true; g.add(m); return true;
+}
 
 
 type P = number[][];
@@ -65,6 +98,7 @@ if (uMode <= 2) {
 }
 `;
 const FRAG_HEAD = /* glsl */`
+uniform float uDetail; uniform float uLumK;
 uniform vec3 uCA; uniform vec3 uCB; uniform vec3 uCC; uniform vec3 uCD; uniform int uPat; uniform float uUnder; uniform vec3 uWater; uniform int uKind; uniform float uScaleK; uniform float uBump; uniform float uTime;
 varying vec3 vPos; varying float vH;
 float fh(vec2 p){ p = fract(p * vec2(233.34, 851.73)); p += dot(p, p + 23.45); return fract(p.x * p.y); }
@@ -143,7 +177,7 @@ function fishMat(U: FU, kind: number, opts: THREE.MeshPhysicalMaterialParameters
     sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', VERT_DEFORM);
     sh.fragmentShader = FRAG_HEAD + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
- if (uKind == 0) diffuseColor.rgb = fishColor();
+ vec3 texc = diffuseColor.rgb; if (uKind == 0) { diffuseColor.rgb = fishColor(); if (uDetail > 0.5) { float lu = dot(texc, vec3(0.3, 0.59, 0.11)) * uLumK; diffuseColor.rgb *= clamp(0.18 + 0.72 * lu, 0.15, 1.15); } }
  if (uKind == 1) { float ta = atan(vPos.y, -(vPos.x + 0.49)); float tail = step(vPos.x, -0.47); float ray = 0.5 + 0.5 * sin(mix(vPos.x * 900.0 + vPos.y * 160.0, ta * 95.0, tail)); float ray2 = 0.5 + 0.5 * sin(mix(vPos.x * 330.0 + vPos.y * 60.0, ta * 34.0, tail)); diffuseColor.rgb *= 0.9 + 0.12 * ray + 0.06 * ray2; diffuseColor.a *= 0.78 + 0.16 * ray + 0.06 * ray2; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
  if (uKind == 0 && uScaleK > 0.05) {
@@ -457,7 +491,7 @@ export function makeFishModel(sp: Species, lenCm: number): FishModel {
   else if (sp.body === 'squid' || sp.body === 'cuttle') buildSquid(sp, U, inner);
   else if (sp.body === 'crab') buildCrab(sp, U, inner);
   else if (REAL[sp.id]) inner.add(REAL[sp.id].clone(true));
-  else buildFish(sp, U, inner);
+  else if (!(REAL_LIKE.has(sp.id) && buildRealLike(sp, U, inner))) buildFish(sp, U, inner);
   const isReal = !!REAL[sp.id] && !['flat', 'angler', 'octopus', 'squid', 'cuttle', 'crab'].includes(sp.body);
   let scale = Math.min((sp as any).bossScale || 2.2, lenCm / 100);
   if ((sp as any).bossScale) scale = (sp as any).bossScale;
@@ -481,7 +515,7 @@ export function makeFishModel(sp: Species, lenCm: number): FishModel {
       U.uAmp.value += (tgt[0] - U.uAmp.value) * k; U.uFreq.value += (tgt[1] - U.uFreq.value) * k; U.uCurl.value += (tgt[2] - U.uCurl.value) * Math.min(1, dt * 10);
       if (isReal) { inner.rotation.y = Math.sin(t * U.uFreq.value) * U.uAmp.value * 2.4; inner.rotation.z = U.uCurl.value * .5; }
     },
-    dispose() { group.traverse((o: any) => { if (o.userData?.shared) return; o.geometry?.dispose?.(); o.material?.dispose?.(); }); },
+    dispose() { group.traverse((o: any) => { if (o.userData?.shared) return; if (!o.userData?.sharedGeo) o.geometry?.dispose?.(); o.material?.dispose?.(); }); },
   };
   return model;
 }

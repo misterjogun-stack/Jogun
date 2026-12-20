@@ -8,7 +8,7 @@ import { shareCatchCard } from './sharecard';
 
 const $ = (id: string) => document.getElementById(id)!;
 export interface Ctl {
-  sim(): FishingSim | null; assist(): boolean; lefty(): boolean; easy(): boolean; view(): void; lamp(): void; chum(): void; chumNext(): void; canSail(): boolean; sail(): void;
+  sim(): FishingSim | null; world(): any; assist(): boolean; lefty(): boolean; easy(): boolean; view(): void; lamp(): void; chum(): void; chumNext(): void; canSail(): boolean; sail(): void;
   look(dx: number, dy: number): void; hookset(): void; menu(): void; landing(m: 'net' | 'lift' | 'gaff'): void;
   netKind(): string; isCounter(): boolean; coolerInfo(): [number, number];
   speed(): { reelSpeed: number; sinkSpeed: number; stopAt: string }; setSpeed(k: string, v: number | string): void;
@@ -23,6 +23,7 @@ export class Hud {
   reelHeld = false; reelAng = 0; reelSpeed = 0; lastAng = 0; angVel = 0; reelVisual = 0;
   rodT0 = 0; rodHeld = false; rodStartY = 0; rodStart = .35; rodLastY = 0; rodLastT = 0; rodVel = 0; rodLastX = 0; rodGestT = 0;
   uw: Underwater; uwOn = true; simple = false; swY = 0; swT = 0; swOn = false; dangerT = 0; autoLand = 0;
+  vet = false; drive = { steer: 0, thr: 0, wheelHeld: false, anchor: false };
   joy = { x: 0, y: 0 }; jumpQ = false; diveHeld = false; climbQ = false; swimming = false;
   mainHeld = false; lastKey = ''; uiT = 0; sonarT = 0; cueT = 0; tutStep = -1; tutEl: HTMLDivElement | null = null;
   constructor(ctl: Ctl) {
@@ -39,9 +40,17 @@ export class Hud {
     });
     $('spdPop').addEventListener('pointerdown', e => e.stopPropagation());
     this.bindJoy();
-    this.bindPads(); this.bindMain();
+    this.bindPads(); this.bindMain(); this.bindDrive();
     $('bMenu').addEventListener('click', () => { sfx.click(); ctl.menu(); });
     $('bView').addEventListener('click', () => { sfx.click(); ctl.view(); });
+    // 줌: 버튼은 1x → 1.5x → 2x → 0.7x 순서, 화면은 두 손가락으로 벌리기/오므리기
+    const zb = $('bZoom'); const setZ = (z: number) => { const W = ctl.world(); W.zoom = Math.max(.6, Math.min(2.5, z)); (zb.querySelector('small') as HTMLElement).textContent = `줌 ${W.zoom.toFixed(1)}x`; };
+    zb.addEventListener('click', () => { sfx.click(); const W = ctl.world(); const st = [1, 1.5, 2, .7]; const i = st.findIndex(v => Math.abs(v - W.zoom) < .05); setZ(st[(i + 1) % st.length]); });
+    { const gl = $('gl'); const pts = new Map<number, { x: number; y: number }>(); let d0 = 0, z0 = 1;
+      const dist = () => { const v = [...pts.values()]; return Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y); };
+      gl.addEventListener('pointerdown', e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { d0 = dist(); z0 = ctl.world().zoom; } });
+      gl.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2 && d0 > 20) setZ(z0 * dist() / d0); });
+      const up = (e: PointerEvent) => { pts.delete(e.pointerId); }; gl.addEventListener('pointerup', up); gl.addEventListener('pointercancel', up); }
     $('bLamp').addEventListener('click', () => { sfx.click(); ctl.lamp(); });
     $('bChum').addEventListener('click', () => ctl.chum()); $('bChumT').addEventListener('click', () => ctl.chumNext());
     $('dMinus').addEventListener('click', () => this.adjDrag(-.5));
@@ -62,6 +71,30 @@ export class Hud {
   rodGesture(s: FishingSim) {
     if (s.phase === 'biting' || (s.phase === 'fishing' && s.approach)) this.ctl.hookset();
     else if (s.phase === 'fishing') { s.rodTarget = Math.min(1, s.rodTarget + .4); s.action(); this.toast('고패질', 'info', 700); }
+  }
+  // 배 운전 조종석: 왼쪽 핸들(돌리면 방향), 오른쪽 스로틀(위=전진, 아래=후진, 놓은 자리에 그대로)
+  bindDrive() {
+    const ui = document.createElement('div'); ui.id = 'drvUI';
+    ui.innerHTML = `<div id="wheel"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#c98b4a" stroke-width="10"/><circle cx="60" cy="60" r="52" fill="none" stroke="#7a4b22" stroke-width="2"/>${[0, 60, 120, 180, 240, 300].map(a => `<line x1="60" y1="60" x2="${60 + Math.sin(a * Math.PI / 180) * 50}" y2="${60 - Math.cos(a * Math.PI / 180) * 50}" stroke="#a86b35" stroke-width="5" stroke-linecap="round"/><circle cx="${60 + Math.sin(a * Math.PI / 180) * 60}" cy="${60 - Math.cos(a * Math.PI / 180) * 60}" r="6" fill="#c98b4a"/>`).join('')}<circle cx="60" cy="60" r="13" fill="#2b3a4a" stroke="#c98b4a" stroke-width="3"/><rect x="56" y="2" width="8" height="10" rx="2" fill="#ffd166"/></svg><span>핸들</span></div>
+      <button id="anchorBtn">⚓ 여기서 낚시</button>
+      <div id="throttle"><div id="thrTrack"><i class="f">전진</i><i class="n">중립</i><i class="r">후진</i><div id="thrKnob"></div></div><span>스로틀</span></div>`;
+    document.body.appendChild(ui);
+    const wheel = ui.querySelector('#wheel') as HTMLElement, svg = wheel.querySelector('svg') as SVGElement; let wa = 0, last = 0, wid = -1;
+    const ang = (e: PointerEvent) => { const r = wheel.getBoundingClientRect(); return Math.atan2(e.clientX - (r.left + r.width / 2), -(e.clientY - (r.top + r.height / 2))); };
+    wheel.addEventListener('pointerdown', e => { e.preventDefault(); wid = e.pointerId; wheel.setPointerCapture(wid); last = ang(e); this.drive.wheelHeld = true; sfx.init(); });
+    wheel.addEventListener('pointermove', e => { if (e.pointerId !== wid) return; const a = ang(e); let d = a - last; if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; last = a; wa = Math.max(-2.4, Math.min(2.4, wa + d)); });
+    const wup = () => { wid = -1; this.drive.wheelHeld = false; }; wheel.addEventListener('pointerup', wup); wheel.addEventListener('pointercancel', wup);
+    const trk = ui.querySelector('#thrTrack') as HTMLElement, knob = ui.querySelector('#thrKnob') as HTMLElement; let tid = -1;
+    const setT = (e: PointerEvent) => { const r = trk.getBoundingClientRect(); const k = 1 - (e.clientY - r.top) / r.height; const mid = .32; let v = k >= mid ? (k - mid) / (1 - mid) : -(mid - k) / mid * .5; if (Math.abs(v) < .06) v = 0; this.drive.thr = Math.max(-.5, Math.min(1, v)); };
+    trk.addEventListener('pointerdown', e => { e.preventDefault(); tid = e.pointerId; trk.setPointerCapture(tid); setT(e); sfx.init(); });
+    trk.addEventListener('pointermove', e => { if (e.pointerId === tid) setT(e); });
+    const tup = () => { tid = -1; }; trk.addEventListener('pointerup', tup); trk.addEventListener('pointercancel', tup);
+    (ui.querySelector('#anchorBtn') as HTMLElement).addEventListener('click', () => { this.drive.thr = 0; this.drive.anchor = true; sfx.click(); });
+    const tick = () => { // 손을 놓으면 핸들이 천천히 가운데로 돌아온다
+      if (!this.drive.wheelHeld) wa *= .94; this.drive.steer = Math.max(-1, Math.min(1, wa / 2.4));
+      svg.style.transform = `rotate(${wa * 57.3}deg)`; const mid = .32; const t = this.drive.thr; const k = t >= 0 ? mid + t * (1 - mid) : mid - (-t / .5) * mid; knob.style.bottom = `calc(${(k * 100).toFixed(1)}% - 14px)`;
+      knob.className = t > .05 ? 'fw' : t < -.05 ? 'rv' : ''; requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
   }
   bindPads() {
     const rod = $('rodPad');
@@ -394,7 +427,8 @@ export class Hud {
         surface: '거의 다 왔어요!',
       });
     }
-    const t = steps[sim.phase];
+    // 다섯 마리 넘게 잡아 본 사람에겐 안내 말풍선을 꼭 필요한 순간(입질)만
+    const t = this.simple && this.vet && sim.phase !== 'biting' ? '' : steps[sim.phase];
     if (!this.tutEl) { this.tutEl = document.createElement('div'); this.tutEl.className = 'tut'; this.el.appendChild(this.tutEl); }
     if (t) { this.tutEl.style.display = ''; if (this.tutEl.innerHTML !== t) this.tutEl.innerHTML = t; } else this.tutEl.style.display = 'none';
   }

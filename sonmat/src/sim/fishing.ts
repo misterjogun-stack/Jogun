@@ -37,6 +37,11 @@ const CHUM_T: Record<string, Record<string, number>> = {
   worm: { gajami: 1.6, seodae: 1.5, noraemi: 1.5, gwangeo: 1.0, bungjang: 1.5, gaetjangeo: 1.5, hongeo: .7, noransgaori: .9, dodari: 1.0, nakji: .8, ssugimi: .9, gomchi: .8, sseobaengi: .8, ureok: .7 },
 };
 const CHUM_K: Record<string, number> = { gamseong: 1.4, bengeo: 1.6, doldom: .35, bollak: 1, jeongaeng: 1.3, godeungeo: 1.3, noraemi: .8, chamdom: .9, ureok: .5, nongeo: .5, galchi: .4, gapo: .3, muneo: .1, jjukkumi: 0, hongeo: 0 };
+// 노리는 고기에 가장 잘 듣는 밑밥 (크릴·떡밥·정어리·지렁이)
+export function bestChum(id: string): 'krill' | 'bread' | 'sardine' | 'worm' {
+  const sc: [any, number][] = [['krill', CHUM_K[id] ?? .25], ['bread', CHUM_T.bread[id] ?? 0], ['sardine', CHUM_T.sardine[id] ?? 0], ['worm', CHUM_T.worm[id] ?? 0]];
+  return sc.sort((a, b) => b[1] - a[1])[0][0];
+}
 
 export class FishingSim {
   targetId = '';
