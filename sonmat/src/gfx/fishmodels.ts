@@ -16,7 +16,8 @@ export async function preloadRealFish(): Promise<string[]> {
   await Promise.all(Object.entries(REAL_SRC).map(async ([id, url]) => {
     try {
       const g = await loader.loadAsync(url); const root = g.scene;
-      const junk: any[] = []; root.traverse((o: any) => { if (o.isMesh && (o.geometry.index?.count ?? o.geometry.attributes.position.count) <= 36) junk.push(o); }); junk.forEach(o => o.parent?.remove(o)); // 스캔에 딸려온 작은 상자 제거
+      const junk: any[] = []; root.traverse((o: any) => { if (o.isMesh && (o.geometry.index?.count ?? o.geometry.attributes.position.count) <= 36) junk.push(o); }); junk.forEach(o => o.parent?.remove(o));
+      root.traverse((o: any) => { if (o.isMesh && o.geometry.index) { const g = o.geometry, P = g.attributes.position, ix = g.index, b = new THREE.Box3(), v = new THREE.Vector3(); for (let i = 0; i < ix.count; i++) { v.fromBufferAttribute(P, ix.getX(i)); b.expandByPoint(v); } g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); } }); // 쓰이지 않는 떠돌이 꼭짓점이 크기·위치를 어지럽히지 않게 // 스캔에 딸려온 작은 상자 제거
       root.traverse((o: any) => { if (o.isMesh) { o.userData.shared = true; o.castShadow = true; if (o.material) { const m = o.material; m.userData.shared = true; if ('metalness' in m) { m.metalness = Math.min(m.metalness, .25); m.roughness = Math.max(m.roughness ?? .5, .45); } if (m.color) m.color.multiplyScalar(1.25); } } });
       const pivot = new THREE.Group(); pivot.add(root); root.rotation.y = rotOf[id] ?? REAL_ROT;
       root.updateMatrixWorld(true);
