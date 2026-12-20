@@ -170,5 +170,9 @@
 "ureok": {
 "file": "ureok.glb",
 "rot": 180
+},
+"baeksang": {
+"file": "baeksang.glb",
+"rot": 90
 }
 }

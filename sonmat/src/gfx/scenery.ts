@@ -1,5 +1,6 @@
 // 섬·해안선·항구·주변 어선·갈매기·비
 import * as THREE from 'three';
+import { makeProp } from './props';
 import { glowSprite } from './sea';
 import { seeded } from '../core/conditions';
 import { bakeStatic } from './details';
@@ -124,8 +125,13 @@ export function makeFarBoat(color = '#e8eef2', lamps = 0, lampColor = '#e8fff0')
     const refl = glowSprite(lampColor, 1, 0); refl.scale.set(18, 90, 1); refl.position.set(0, -30, 0); g.add(refl); g.userData.lamps.push(refl); refl.userData.refl = true;
   }
   bakeStatic(g, false, true);
+  if (REAL_BOATS.n < 6) { // 가까운 몇 척만 실사 배로 바꾼다 (많으면 무거워짐)
+    const name = REAL_BOATS.names[REAL_BOATS.n++ % REAL_BOATS.names.length];
+    makeProp(name, 12, 'z').then(m => { if (!m) return; g.children.forEach((c: any) => { if (!c.isSprite) c.visible = false; }); m.position.y = -.2; g.add(m); });
+  }
   return g;
 }
+const REAL_BOATS = { n: 0, names: ['trawler', 'smallboat', 'consoleboat', 'squidboat', 'sportboat'] };
 
 // 콘크리트 질감 (얼룩·균열·이음매)
 let _conc: THREE.Texture | null = null;
@@ -159,6 +165,7 @@ function tetrapodGeo() {
 }
 
 export function makeScenery(kind: string, seed: number): Scenery {
+  REAL_BOATS.n = 0;
   const group = new THREE.Group(); const lights: THREE.Object3D[] = []; const beams: THREE.Object3D[] = [];
   const rnd = seeded(seed * 9973 + 17);
   const boats: THREE.Group[] = [];
@@ -204,7 +211,9 @@ export function makeScenery(kind: string, seed: number): Scenery {
       lamp.position.y = 17.8; g.add(lamp);
       const cap = new THREE.Mesh(new THREE.ConeGeometry(2, 2, 12), new THREE.MeshLambertMaterial({ color: red ? '#b72a24' : '#2a7a3a' })); cap.position.y = 20; g.add(cap);
       const gl = glowSprite(red ? '#ff5040' : '#60ff80', 40, 0); gl.position.y = 17.8; g.add(gl); lights.push(gl);
-      g.userData.blink = gl; g.position.set(x, 0, z); add(g); beams.push(g); return g;
+      g.userData.blink = gl; g.position.set(x, 0, z); add(g); beams.push(g);
+      makeProp('lighthouse', 21, 'y').then(m => { if (!m) return; g.children.forEach((c: any) => { if (c !== gl) c.visible = false; }); m.position.y = -.5; g.add(m); });
+      return g;
     };
     lh(-215, -205, true); lh(-235, 250, false);
     // 마을 건물

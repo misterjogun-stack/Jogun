@@ -1,5 +1,6 @@
 // 한국형 낚시어선 · 동승 낚시인
 import * as THREE from 'three';
+import { makeProp } from './props';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { glowSprite } from './sea';
 import { addBoatDetails, deckMaps, fabricTex, bakeStatic } from './details';
@@ -263,6 +264,7 @@ export function makeBoat(): Boat {
   const cl = new THREE.Mesh(new THREE.BoxGeometry(.66, .08, .44), S('#f2f2ee', .5)); cl.position.y = .46; cooler.add(cl);
   for (const s of [-1, 1]) { const h = new THREE.Mesh(new THREE.TorusGeometry(.06, .012, 6, 12, Math.PI), S('#e9eae6', .5)); h.position.set(s * .33, .3, 0); h.rotation.y = Math.PI / 2; h.rotation.z = Math.PI; cooler.add(h); const lt = new THREE.Mesh(new THREE.BoxGeometry(.06, .08, .03), S('#1e3f73', .5)); lt.position.set(s * .2, .38, .215); cooler.add(lt); }
   const lbl = new THREE.Mesh(new THREE.PlaneGeometry(.4, .07), S('#ffd23a', .6)); lbl.position.set(0, .2, .201); cooler.add(lbl);
+  makeProp('cooler', .72, 'x').then(m => { if (!m) return; cooler.children.slice().forEach(c => cooler.remove(c)); cooler.add(m); });
   const bucket = new THREE.Mesh(new THREE.CylinderGeometry(.2, .17, .36, 14, 1, true), S('#e8b020', .6, 0, { side: THREE.DoubleSide })); bucket.position.set(-.9, 1.18, .55); group.add(bucket);
   const water = new THREE.Mesh(new THREE.CircleGeometry(.18, 14), S('#4a5a40', .2)); water.rotation.x = -Math.PI / 2; water.position.set(-.9, 1.3, .55); group.add(water);
   const tray = new THREE.Mesh(new THREE.BoxGeometry(.34, .06, .24), S('#e04a2a', .6)); tray.position.set(-1.7, gunwaleAt(1.0) + .06, 1.0); group.add(tray);
