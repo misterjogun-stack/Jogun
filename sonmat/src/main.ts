@@ -10,7 +10,7 @@ import { sfx, vibrate } from './core/audio';
 function tapPattern(st: string | undefined, str: number): number | number[] { switch (st) { case 'squid': return [10, 60, 28]; case 'ribbon': return [8, 40, 8, 40, 8]; case 'cautious': return 8 + str * 6; case 'eel': return [12, 30, 12, 30, 40]; case 'heavy': case 'weight': case 'flounder': return 28 + str * 18; case 'strike': case 'tairaba': return [30, 25, 30]; default: return 15 + str * 15; } }
 import { LOC, RIGS, COOLERS, MISSIONS, Location, LOCATIONS, ALL_ITEMS } from './data/world';
 import { SP, Species, legalMeasure, legalLimit, weightOf } from './data/species';
-import { makeFishModel, FishModel, renderThumb } from './gfx/fishmodels';
+import { makeFishModel, FishModel, renderThumb , preloadRealFish } from './gfx/fishmodels';
 import { josa } from './core/josa';
 import { initPWA } from './core/pwa';
 import { net, Peer } from './core/net';
@@ -67,6 +67,7 @@ class Game implements GameAPI {
     this.splash = { pts, pos, vel: new Float32Array(n * 3), life: new Float32Array(n), n };
     for (let i = 0; i < 4; i++) this.npc.push({ st: 0, t: 0, fish: null, seat: [6, 3, 2, 1][i], next: 20 + Math.random() * 40, len: 0, dur: 5 });
     this.applySettings();
+    preloadRealFish().then(ids => { if (ids.length) { for (const k of [...this.thumbs.keys()]) if (ids.some(i => k.startsWith(i))) this.thumbs.delete(k); if (this.menus.cur && this.menus.cur !== 'title') this.menus.show(this.menus.cur); } });
     // 타이틀 장면
     this.world.setLocation(LOC.harbor, 3); this.world.setCam('title');
     const d = new Date(); this.world.setTime(d, 17.6, { ...weatherFor(d, LOC.harbor), kind: 'clear', cloud: .25, fog: .05, rain: 0, wave: .5 } as any, lunarAge(d));

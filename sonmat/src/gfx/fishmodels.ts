@@ -1,6 +1,29 @@
 // 절차적 어류 모델 — 체형·무늬·헤엄 셰이더 (어종별)
 import * as THREE from 'three';
 import { Species } from '../data/species';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+// 실사 3D 모델 (CC0) — 불러오면 해당 어종은 실사 모델로 보여 준다
+const REAL_SRC: Record<string, string> = { nongeo: './models/seabass.glb' };
+const REAL: Record<string, THREE.Object3D> = {};
+export let REAL_ROT = Math.PI / 2; // 모델의 머리를 +X로
+export async function preloadRealFish(): Promise<string[]> {
+  const loader = new GLTFLoader(); const done: string[] = [];
+  await Promise.all(Object.entries(REAL_SRC).map(async ([id, url]) => {
+    try {
+      const g = await loader.loadAsync(url); const root = g.scene;
+      root.traverse((o: any) => { if (o.isMesh) { o.userData.shared = true; o.castShadow = true; if (o.material) { const m = o.material; m.userData.shared = true; if ('metalness' in m) { m.metalness = Math.min(m.metalness, .25); m.roughness = Math.max(m.roughness ?? .5, .45); } if (m.color) m.color.multiplyScalar(1.25); } } });
+      const pivot = new THREE.Group(); pivot.add(root); root.rotation.y = REAL_ROT;
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(root); const sz = box.getSize(new THREE.Vector3()); const c = box.getCenter(new THREE.Vector3());
+      const L = Math.max(sz.x, .001); root.position.sub(c); pivot.scale.setScalar(1 / L);
+      const w = new THREE.Group(); w.add(pivot); REAL[id] = w; done.push(id);
+    } catch { /* 실패하면 그림 모델 사용 */ }
+  }));
+  return done;
+}
+export function hasReal(id: string) { return !!REAL[id]; }
+
 
 type P = number[][];
 // 프로파일 보간: Catmull-Rom(곡선이 매끈하게 이어짐) — 각진 머리·계단 몸통 방지
@@ -431,7 +454,9 @@ export function makeFishModel(sp: Species, lenCm: number): FishModel {
   else if (sp.body === 'octopus') buildOctopus(sp, U, inner);
   else if (sp.body === 'squid' || sp.body === 'cuttle') buildSquid(sp, U, inner);
   else if (sp.body === 'crab') buildCrab(sp, U, inner);
+  else if (REAL[sp.id]) inner.add(REAL[sp.id].clone(true));
   else buildFish(sp, U, inner);
+  const isReal = !!REAL[sp.id] && !['flat', 'angler', 'octopus', 'squid', 'cuttle', 'crab'].includes(sp.body);
   let scale = Math.min(2.2, lenCm / 100);
   if (sp.body === 'squid') scale = lenCm / 100 / .55; else if (sp.body === 'cuttle') scale = lenCm / 100 / .5;
   inner.scale.setScalar(scale); U.uBump.value = Math.max(.0003, lenCm / 100 * .0011);
@@ -451,8 +476,9 @@ export function makeFishModel(sp: Species, lenCm: number): FishModel {
           : ({ swim: [.025, 7, 0], fight: [.075, 17, 0], flop: [.05, 12, .5 * Math.sin(t * 5.5) * (Math.sin(t * 1.3) > -.3 ? 1 : .2)], hold: [.04, 11, .15 * Math.sin(t * 3)], idle: [.008, 4, 0] } as any)[m];
       const k = Math.min(1, dt * 6);
       U.uAmp.value += (tgt[0] - U.uAmp.value) * k; U.uFreq.value += (tgt[1] - U.uFreq.value) * k; U.uCurl.value += (tgt[2] - U.uCurl.value) * Math.min(1, dt * 10);
+      if (isReal) { inner.rotation.y = Math.sin(t * U.uFreq.value) * U.uAmp.value * 2.4; inner.rotation.z = U.uCurl.value * .5; }
     },
-    dispose() { group.traverse((o: any) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); },
+    dispose() { group.traverse((o: any) => { if (o.userData?.shared) return; o.geometry?.dispose?.(); o.material?.dispose?.(); }); },
   };
   return model;
 }
