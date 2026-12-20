@@ -218,7 +218,7 @@ export class Hud {
     return this.reelSpeed;
   }
   toast(text: string, kind = 'info', ms = 3200) {
-    if (this.simple && kind !== 'npc' && !/미션|도감|첫|괜찮|놓아|시간|일찍|레벨|열렸|포인트/.test(text)) return; // 간단 모드: 꼭 필요한 알림만
+    if (this.simple && kind !== 'npc' && !/미션|도감|첫|괜찮|놓아|시간|일찍|레벨|열렸|포인트|손을|앞이|그림자|지느러미|물들기/.test(text)) return; // 간단 모드: 꼭 필요한 알림만
     if (this.simple) { while (this.toastEl.children.length) this.toastEl.lastChild!.remove(); }
     const d = document.createElement('div'); d.className = 'tm ' + kind; d.innerHTML = text; this.toastEl.prepend(d);
     while (this.toastEl.children.length > 3) this.toastEl.lastChild!.remove();
@@ -313,7 +313,8 @@ export class Hud {
       case 'dropping': label = `✋ 탭하면 멈춤 · ${sim.rigDepth.toFixed(0)}m`; cls += ' hot'; break;
       case 'fishing': label = sim.approach ? '👀 물고기가 다가와요…' : !cast && !sim.onBottom ? `🎣 대기 중 ${sim.rigDepth.toFixed(0)}m · 탭하면 더 내려요` : '🎣 입질 기다리는 중'; cls += ' wait'; break;
       case 'biting': label = '지금! 탭!'; cls += ' hot'; break;
-      case 'fight': label = this.reelHeld ? (this.reelSpeed > 1.2 ? '🔄🔄 빠르게 감는 중!' : '🔄 감는 중… (빨개지면 멈추기)') : '릴 돌리기 · 또는 꾹 누르기'; cls += ' hold'; break;
+      case 'fight': if (sim.boss && sim.boss.moveT > 0) { label = sim.boss.move === 'ink' ? '🖤 잠깐 기다려요…' : '✋ 손 떼요!'; cls += ' hot'; break; }
+        label = this.reelHeld ? (this.reelSpeed > 1.2 ? '🔄🔄 빠르게 감는 중!' : '🔄 감는 중… (빨개지면 멈추기)') : '릴 돌리기 · 또는 꾹 누르기'; cls += ' hold'; break;
       case 'surface': label = '건져 올린다!'; cls += ' hot'; break;
       case 'snag': label = '밑걸림! 탭해서 털기'; cls += ' alt'; break;
       case 'tangle': label = '엉킨 줄 푸는 중…'; dis = true; break;

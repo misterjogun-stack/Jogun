@@ -9,7 +9,7 @@ import { load, save as persist, reset, SaveData } from './core/save';
 import { sfx, vibrate } from './core/audio';
 function tapPattern(st: string | undefined, str: number): number | number[] { switch (st) { case 'squid': return [10, 60, 28]; case 'ribbon': return [8, 40, 8, 40, 8]; case 'cautious': return 8 + str * 6; case 'eel': return [12, 30, 12, 30, 40]; case 'heavy': case 'weight': case 'flounder': return 28 + str * 18; case 'strike': case 'tairaba': return [30, 25, 30]; default: return 15 + str * 15; } }
 import { LOC, RIGS, COOLERS, MISSIONS, Location, LOCATIONS, ALL_ITEMS } from './data/world';
-import { SP, Species, legalMeasure, legalLimit, weightOf } from './data/species';
+import { SP, Species, legalMeasure, legalLimit, weightOf, BOSSES } from './data/species';
 import { makeFishModel, FishModel, renderThumb , preloadRealFish } from './gfx/fishmodels';
 import { josa } from './core/josa';
 import { initPWA } from './core/pwa';
@@ -26,7 +26,7 @@ interface Trip {
   loc: Location; date: Date; depart: string; hour: number; endHour: number; travel: number; travelLeft: number;
   stats: { count: number; kg: number; reward: number; bySp: Record<string, number>; best: any; lost: number; released: number; xp: number; locName: string; dateStr: string };
   pendingMove: boolean; ending: boolean; revealed: boolean; env: Env;
-  simple: boolean; relax: boolean; left: number; run: RunStats; combo: number; lastCatch: number;
+  simple: boolean; relax: boolean; boss: string; bossDone: boolean; left: number; run: RunStats; combo: number; lastCatch: number;
 }
 interface LandAnim { t: number; list: { sp: Species; len: number; w: number; trophy: boolean }[]; models: FishModel[]; from: THREE.Vector3[]; method: string; stage: number; to?: THREE.Vector3; kind?: 'keep' | 'release'; ink: boolean }
 
@@ -155,6 +155,44 @@ class Game implements GameAPI {
   }
   tripEnv() { return this.trip ? this.trip.env : null; }
   tripStats() { return this.trip?.stats || { count: 0, kg: 0, reward: 0 }; }
+  // ── 보스 도전 ──
+  startBoss(id: string) {
+    const B = BOSSES.find(b => b.id === id); if (!B) return;
+    this.menus.hide(); this.startTrip('deep', new Date(), 'now');
+    const tr = this.trip!; tr.simple = true; tr.relax = false; tr.boss = id; tr.left = B.time;
+    { const s0 = this.sim!; if (s0.phase === 'moving') { s0.newSpot(); s0.phase = 'ready'; s0.moveT = 0; tr.travelLeft = 0; this.world.moving = 0; } }
+    this.hud.endTutorial(); document.body.classList.remove('firstrun');
+    sfx.horn(2); vibrate(this.save.settings.vibrate, [80, 60, 120]);
+    this.hud.cue(`⚠ 보스 출현! ${SP[id].name}`, 'warn', 2400); this.hud.toast(B.intro, 'cap', 3000);
+    const go = () => {
+      const s = this.sim; if (!s || this.trip !== tr) return;
+      if (s.phase !== 'ready' && s.phase !== 'fishing') { setTimeout(go, 300); return; }
+      const sp = { ...SP[id], bossScale: B.scale } as any;
+      s.gear = { ...s.gear, reel: { ...s.gear.reel, cap: 400 } } as any;
+      s.phase = 'fishing'; s.rigDepth = 6; s.lineOut = 24; s.rigPos.set(-16, -6, 4);
+      s.hookFish({ sp, len: B.len, w: B.w } as any, 1);
+      const f = s.fish[0]; const lineStr = Math.min(s.gear.line.str, s.gear.leader.str);
+      f.fMax = lineStr * .7; f.staminaMax = B.hp; f.hold = 1;
+      s.boss = { id, moves: B.moves, t: 0, next: 4, move: '', moveT: 0, base: f.fMax, strain: 0 };
+      const bb = document.getElementById('bossBar')!; bb.hidden = false; document.getElementById('bbName')!.textContent = `${'★'.repeat(B.stars)} ${SP[id].name}`;
+    };
+    setTimeout(go, 2200);
+  }
+  bossResult(win: boolean, id: string, sec: number, reward: number, first: boolean) {
+    const B = BOSSES.find(b => b.id === id)!; const nm = SP[id].name;
+    const body = win
+      ? `<div style="text-align:center;font-size:44px">🏆</div><b>${nm}</b>를 ${sec}초 만에 이겼어요!<br>${first ? '첫 격파 보상' : '다시 격파 보상'} <b style="color:#c8ff3a">${reward.toLocaleString('ko-KR')}원</b><br><br>💙 ${nm}는 바다로 돌려보냈어요. 보스는 이기면 항상 놓아줘요.${id === 'bluewhale' ? '<br><small>흰수염고래는 실제로 멸종위기종이에요.</small>' : ''}`
+      : `<div style="text-align:center;font-size:44px">🌊</div><b>${nm}</b>가 바다 깊이 사라졌어요.<br><br>💡 ${SP[id].tip}`;
+    this.menus.confirm(win ? `보스 격파! ${B.title}` : '아깝다! 다시 도전?', body, [
+      ['home', '나가기', () => { this.bossEnd(); }],
+      ['again', '다시 도전', () => { this.bossEnd(true); this.startBoss(id); }],
+    ]);
+  }
+  bossEnd(again = false) {
+    const tr = this.trip; document.getElementById('bossBar')!.hidden = true;
+    if (tr) { tr.bossDone = true; this.endTrip(); }
+    if (!again) this.menus.show('boss');
+  }
   quickStart(locId: string) {
     const dep = this.menus.prepQuick(locId); const d = new Date(); d.setHours(12, 0, 0, 0);
     this.startTrip(locId, d, 'now'); void dep;
@@ -171,7 +209,7 @@ class Game implements GameAPI {
       loc, date, depart, hour: h0, endHour: h0 + loc.travel / 60 + 6, travel: loc.travel / 60, travelLeft: loc.travel / 60, env,
       stats: { count: 0, kg: 0, reward: 0, bySp: {}, best: null, lost: 0, released: 0, xp: 0, locName: loc.name, dateStr: fmtDate(date) },
       pendingMove: false, ending: false, revealed: false,
-      simple: this.save.settings.mode === 'easy', relax: !!this.save.settings.relax, left: 180, run: emptyRun(), combo: 0, lastCatch: -999,
+      simple: this.save.settings.mode === 'easy', relax: !!this.save.settings.relax, boss: '', bossDone: false, left: 180, run: emptyRun(), combo: 0, lastCatch: -999,
     };
     if (this.trip.simple) this.trip.endHour = 999;
     const pier = loc.platform === 'pier';
@@ -286,11 +324,31 @@ class Game implements GameAPI {
         if (this.hud.tutStep >= 0) this.hud.tutStep = 2; break;
       }
       case 'break': {
+        if (this.trip?.boss && !this.trip.bossDone) { this.trip.bossDone = true; document.getElementById('bossBar')!.hidden = true; const id = this.trip.boss; setTimeout(() => this.bossResult(false, id, 0, 0, false), 1800); }
         sfx.snap(); vibrate(vib, 220); if (this.trip?.simple) { hud.cue('아깝다!', 'warn', 1200); hud.toast('괜찮아요! 다시 던져 봐요 🎣', 'info', 2600); } else { hud.cue('팅!', 'bad', 1100); hud.toast(e.text!, 'bad', 3600); }
         if (e.data?.sp) { this.save.stats.lost++; this.trip!.stats.lost++; }
         if (e.data?.rigLost) this.rigCost(); this.clearFish(); break;
       }
+      case 'bossmove': {
+        const mv = e.data?.move; if (mv === 'end') { hud.cue(e.text!, 'good', 1000); break; }
+        hud.cue(e.text!, mv === 'ink' ? 'warn' : 'bad', 1800); hud.toast(mv === 'ink' ? '앞이 안 보여요! 잠깐 기다렸다 감으세요' : '손을 떼세요! 이때 감으면 줄이 끊어져요', mv === 'ink' ? 'warn' : 'bad', 1800); vibrate(vib, mv === 'ink' ? 60 : [120, 40, 160]); sfx.thump(1.6);
+        this.moment(.35, .9); if (mv === 'jump' || mv === 'tail') { const f = s.fish[0]; if (f) this.spawnSplash(f.pos.clone().setY(0), 30, 4); sfx.splash(1.4); }
+        if (mv === 'ink') { const el = document.getElementById('uwfx'); if (el) { el.classList.add('ink'); setTimeout(() => el.classList.remove('ink'), 2200); } }
+        break;
+      }
+      case 'bossstrain': hud.cue(e.text!, 'bad', 900); vibrate(vib, 200); break;
+      case 'bosswin': {
+        const tr = this.trip!; const id = e.data.sp; const B = BOSSES.find(b => b.id === id)!; const sec = Math.round(B.time - tr.left);
+        const k = 'boss_' + id; const first = !this.save.counters[k]; const reward = first ? B.reward : Math.round(B.reward * .2);
+        this.save.money += reward; this.save.counters[k] = first ? sec : Math.min(this.save.counters[k], sec); persist(this.save, true);
+        tr.bossDone = true; document.getElementById('bossBar')!.hidden = true;
+        hud.cue('🏆 보스 격파!', 'good', 2600); sfx.mission(); vibrate(vib, [100, 60, 100, 60, 200]); this.moment(1.2, 1);
+        this.clearFish(); this.spawnSplash(this.world.tackle.tipWorld.clone().setY(0).add(new THREE.Vector3(-8, 0, 0)), 40, 5); sfx.splash(1.6);
+        setTimeout(() => this.bossResult(true, id, sec, reward, first), 2000);
+        break;
+      }
       case 'escape': {
+        if (this.trip?.boss && !this.trip.bossDone) { this.trip.bossDone = true; document.getElementById('bossBar')!.hidden = true; const id = this.trip.boss; setTimeout(() => this.bossResult(false, id, 0, 0, false), 1800); }
         if (this.trip?.simple) { hud.cue('아깝다!', 'warn', 1200); hud.toast('괜찮아요! 다음엔 꼭 잡아요 🎣', 'info', 2600); } else { hud.cue('빠졌다…', 'bad', 1100); hud.toast(e.text!, 'bad', 3200); } this.save.stats.lost++; this.trip!.stats.lost++;
         if (e.data?.rigLost) this.rigCost();
         for (const m of this.fishM) { m.setPose('swim'); } setTimeout(() => this.clearFish(), 900); break;
@@ -851,7 +909,16 @@ class Game implements GameAPI {
       if (run && s.phase !== 'moving' && !tr.ending && !this.land && !tr.relax) tr.left = Math.max(0, tr.left - dt);
       const m = Math.floor(tr.left / 60), sec = Math.floor(tr.left % 60);
       this.hud.line(`${tr.relax ? '<span>🌊 느긋하게</span>' : `<span style="color:${tr.left < 30 ? '#ff6b5b' : '#fff'}">⏱ ${m}:${String(sec).padStart(2, '0')}</span>`} · 🐟 ${tr.run.count} · ${tr.combo > 1 && performance.now() / 1000 - tr.lastCatch < 75 ? `🔥x${tr.combo} · ` : ''}⭐ ${tr.run.score}`);
-      if (run && tr.left <= 0 && !tr.ending && !busy) {
+      if (tr.boss) {
+        if (!tr.bossDone) {
+          if (run && !this.land) tr.left = Math.max(0, tr.left - dt);
+          const f = s.fish[0]; const B = s.boss;
+          (document.getElementById('bbFill') as HTMLElement).style.width = (f && B ? Math.max(0, f.stamina) * 100 : 100).toFixed(1) + '%';
+          (document.getElementById('bbStrain') as HTMLElement).style.width = (B ? Math.min(1, B.strain / 2.2) * 100 : 0).toFixed(1) + '%';
+          document.getElementById('bbTime')!.textContent = `⏱ ${m}:${String(sec).padStart(2, '0')}`;
+          if (tr.left <= 0 && s.boss) { tr.bossDone = true; s.boss = null; s.afterLose(); document.getElementById('bossBar')!.hidden = true; this.clearFish(); setTimeout(() => this.bossResult(false, tr.boss, 0, 0, false), 800); }
+        }
+      } else if (run && tr.left <= 0 && !tr.ending && !busy) {
         tr.ending = true; sfx.horn(1); this.hud.toast('⏱ 시간 끝! 결과를 볼까요?', 'cap', 2000);
         if (['fishing', 'dropping'].includes(s.phase)) s.reup();
         setTimeout(() => this.endTrip(), 1500);

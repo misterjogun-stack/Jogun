@@ -1,5 +1,5 @@
 // 메뉴 화면 — 타이틀 · 포인트 · 채비 · 상점 · 도감 · 기록 · 미션 · 설정 · 결과
-import { SPECIES, SP, Species, isClosed, legalLimit } from '../data/species';
+import { SPECIES, SP, Species, isClosed, legalLimit, BOSSES } from '../data/species';
 import { LOCATIONS, LOC, RODS, REELS, LINES, LEADERS, RIGS, BAITS, HOOKS, NETS, COOLERS, LIGHTS, SINKERS, SINKER_PRICE, MISSIONS, ALL_ITEMS, CAT_LABEL, Location, Item, Rig } from '../data/world';
 import { SaveData, level, save as persist } from '../core/save';
 import { fishingIndex, tideKindLabel, weatherFor, surfaceTemp, lunarAge, mulTtae, moonPhaseLabel, activeSpecies, DEPART_HOUR, DEPART_LABEL, fmtDate, closedList, recommendedSinker, tideAt, Env } from '../core/conditions';
@@ -24,6 +24,7 @@ export const SPOTS = [
 export const rodCost = (lv: number) => 20000 * lv;
 
 export interface GameAPI {
+  startBoss(id: string): void;
   save: SaveData; inTrip: boolean;
   startTrip(locId: string, date: Date, depart: string): void;
   thumb(sp: Species, sil: boolean): string;
@@ -119,6 +120,7 @@ export class Menus {
           <button class="big go" data-act="quick">🎣 바로 낚시하기<small>${last.name} · ${s.settings.relax ? '시간 제한 없음' : '3분'}</small></button>
           <div class="seg relaxseg"><button class="${s.settings.relax ? '' : 'on'}" data-act="relax0">⏱ 3분 도전</button><button class="${s.settings.relax ? 'on' : ''}" data-act="relax1">🌊 느긋하게</button></div>
           <button class="big alt" data-go="spots">📍 장소 고르기</button>
+          <button class="big boss" data-go="boss">🐉 보스 도전<small>백상아리 · 흰수염고래 · 크라켄</small></button>
           <div class="tgrid">
             <button class="tile" data-go="dex">📖 물고기 도감<small>${dexN}종 모음</small></button>
             <button class="tile" data-act="rodup" ${lv >= 10 || s.money < cost ? 'disabled' : ''}>🎣 낚싯대 Lv.${lv}<small>${lv >= 10 ? '최고 레벨!' : `강화 ${won(cost)}`}</small></button>
@@ -454,6 +456,22 @@ export class Menus {
   }
   missionReady() { return MISSIONS.filter(m => { const [a, b] = this.progress(m.id); return a >= b && this.s.missions[m.id] !== 2; }).length; }
   rankSp = '';
+  r_boss() {
+    const s = this.s; const fishN = s.catches.length;
+    const cards = BOSSES.map(B => {
+      const sp = SP[B.id]; const rec = s.counters['boss_' + B.id];
+      const open = B.need.fish ? fishN >= B.need.fish : !!s.counters['boss_' + B.need.boss];
+      const need = B.need.fish ? `물고기 ${B.need.fish}마리 잡으면 열려요 (${Math.min(fishN, B.need.fish)}/${B.need.fish})` : `${SP[B.need.boss!].name}를 이기면 열려요`;
+      return `<div class="card bosscard ${open ? '' : 'blocked'}">
+        <div class="bimg">${open ? `<img src="${this.g.thumb(sp, false)}" alt="">` : '🔒'}</div>
+        <div class="binfo"><small>${'★'.repeat(B.stars)}${'☆'.repeat(3 - B.stars)} · ${B.title}</small><b>${sp.name}</b>
+          <span class="muted">${open ? (rec ? `🏆 최고 기록 ${rec}초` : `처음 이기면 ${won(B.reward)}`) : need}</span></div>
+        ${open ? `<button class="btn go" data-bossgo="${B.id}">도전</button>` : ''}</div>`;
+    }).join('');
+    return `<div class="wrap">${this.head('🐉 보스 도전')}
+      <div class="card"><b>보스 싸우는 법</b><p class="muted" style="margin-top:4px">평소엔 릴을 감다가, <b style="color:#ff8a7a">⚠ 경고가 뜨면 손을 떼세요.</b> 그때 감으면 아래 "줄 버팀"이 차오르고, 다 차면 줄이 끊어져요. 보스 체력을 0으로 만들면 이겨요. 이긴 보스는 항상 바다로 돌려보내요.</p></div>
+      ${cards}</div>`;
+  }
   r_backup() {
     const c = net.backupCode();
     return `<div class="wrap">${this.head('💾 기록 백업', this.g.inTrip ? 'pause' : 'title')}
@@ -574,6 +592,7 @@ export class Menus {
   onClick(e: Event) {
     const t = (e.target as HTMLElement).closest('button') as HTMLButtonElement; if (!t || t.disabled) return; sfx.click();
     const d = t.dataset; const s = this.s;
+    if (d.bossgo) { this.g.startBoss(d.bossgo); return; }
     if (d.rsp) { this.rankSp = d.rsp; return this.show('rank'); }
     if (d.go) {
       if (d.go === 'pause' && this.g.inTrip) return this.show('pause');

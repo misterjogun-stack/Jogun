@@ -457,8 +457,9 @@ export function makeFishModel(sp: Species, lenCm: number): FishModel {
   else if (REAL[sp.id]) inner.add(REAL[sp.id].clone(true));
   else buildFish(sp, U, inner);
   const isReal = !!REAL[sp.id] && !['flat', 'angler', 'octopus', 'squid', 'cuttle', 'crab'].includes(sp.body);
-  let scale = Math.min(2.2, lenCm / 100);
-  if (sp.body === 'squid') scale = lenCm / 100 / .55; else if (sp.body === 'cuttle') scale = lenCm / 100 / .5;
+  let scale = Math.min((sp as any).bossScale || 2.2, lenCm / 100);
+  if ((sp as any).bossScale) scale = (sp as any).bossScale;
+  else if (sp.body === 'squid') scale = lenCm / 100 / .55; else if (sp.body === 'cuttle') scale = lenCm / 100 / .5;
   inner.scale.setScalar(scale); U.uBump.value = Math.max(.0003, lenCm / 100 * .0011);
   inner.traverse(o => { o.frustumCulled = false; });
   const model: FishModel = {

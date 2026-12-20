@@ -40,6 +40,7 @@ const CHUM_K: Record<string, number> = { gamseong: 1.4, bengeo: 1.6, doldom: .35
 
 export class FishingSim {
   targetId = '';
+  boss: { id: string; moves: string[]; t: number; next: number; move: string; moveT: number; base: number; strain: number } | null = null;
   reelMul = 1; sinkMul = 1; stopMid = false; // 사용자 설정: 릴 속도·하강 속도·중간 수심 자동 멈춤
   phase: Phase = 'ready'; env!: Env; gear!: Gear; loc!: Location;
   events: SimEvent[] = [];
@@ -528,6 +529,26 @@ export class FishingSim {
   }
 
   updateFight(dt: number, reelV: number) {
+    if (this.boss && this.fish[0]) {
+      const B = this.boss, L = this.fish[0]; B.t += dt;
+      if (B.moveT > 0) {
+        B.moveT -= dt;
+        if (this.reel > 0 && B.move !== 'ink') { B.strain += dt * (B.move === 'yank' ? 1.6 : 1); if (B.strain > .35 && Math.floor((B.strain - dt) * 4) !== Math.floor(B.strain * 4)) this.emit('bossstrain', '손 떼요!', 'bad'); }
+        if (B.strain > 2.2) { this.boss = null; this.breakLine('보스의 힘을 버티지 못하고 줄이 끊어졌어요… 큰 동작 때는 손을 떼야 해요!', true); return; }
+        if (B.moveT <= 0) { L.fMax = B.base; B.move = ''; this.emit('bossmove', '지금 감아요!', 'good', { move: 'end' }); }
+      } else {
+        B.strain = Math.max(0, B.strain - dt * .5); B.next -= dt;
+        if (B.next <= 0 && L.stamina > .06) {
+          const mv = B.moves[Math.floor(Math.random() * B.moves.length)]; B.move = mv; B.moveT = mv === 'ink' ? 2.2 : mv === 'yank' ? 1.6 : 2.6;
+          L.fMax = B.base * (mv === 'ink' ? .6 : mv === 'yank' ? 2.1 : 1.7); L.stamina = Math.min(1, L.stamina + .03);
+          L.behavior = mv === 'dive' ? 'dive' : 'run'; L.bt = B.moveT; if (mv === 'jump') L.jumpT = .9;
+          B.next = 5 + Math.random() * 3.5;
+          const lbl: any = { charge: '⚠ 돌진!', jump: '⚠ 점프!', dive: '⚠ 잠수!', tail: '⚠ 꼬리치기!', yank: '⚠ 촉수!', ink: '🖤 먹물!' };
+          this.emit('bossmove', lbl[mv], 'warn', { move: mv });
+        }
+      }
+      if (L.stamina < .03) { const id = L.sp.id; this.boss = null; this.fish = []; this.phase = 'reup'; this.tension = 0; this.emit('bosswin', '', 'good', { sp: id }); return; }
+    }
     if (this.easy) reelV *= 2.3; // 간단 모드: 한 판 3분에 맞게 빠른 파이팅
     this.fightT += dt; const g = this.gear;
     const lineStr = Math.min(g.line.str, g.leader.str) * .92;
@@ -586,19 +607,19 @@ export class FishingSim {
     this.dragSlip = slip / dt;
     const lead = this.fish[0];
     // 원줄 소진
-    if (this.lineOut > g.reel.cap) return this.breakLine('릴의 원줄이 바닥나 터졌습니다! 드랙을 조금 더 조이세요.');
+    if (this.lineOut > g.reel.cap) { if (this.boss) this.lineOut = g.reel.cap; else return this.breakLine('릴의 원줄이 바닥나 터졌습니다! 드랙을 조금 더 조이세요.'); }
     // 줄 터짐
     const lvK = 1 + (this.rodLv - 1) * .08;
     if (this.tension > lineStr * lvK * (this.easy ? 1.7 : 1.12)) return this.breakLine('원줄이 터졌습니다! 드랙이 너무 강했어요.');
-    if (this.tension > lineStr * lvK * (this.easy ? 1.3 : .93)) { this.stress += dt * (this.tension / lineStr - .9) * (this.easy ? 3 : 9); if (this.stress > 1) return this.breakLine('줄이 버티지 못하고 끊어졌습니다…'); }
+    if (!this.boss && this.tension > lineStr * lvK * (this.easy ? 1.3 : .93)) { this.stress += dt * (this.tension / lineStr - .9) * (this.easy ? 3 : 9); if (this.stress > 1) return this.breakLine('줄이 버티지 못하고 끊어졌습니다…'); }
     else this.stress = Math.max(0, this.stress - dt * .4);
     // 이빨에 목줄 절단
-    if (lead.sp.fight.teeth > 0 && !g.leader.wire) {
+    if (!this.boss && lead.sp.fight.teeth > 0 && !g.leader.wire) {
       const p = lead.sp.fight.teeth * .03 * Math.max(0, 1 - g.leader.str / 26) * (lead.behavior === 'shake' || lead.behavior === 'run' ? 1.4 : .6);
       if (Math.random() < p * dt) return this.breakLine(`${lead.sp.name}의 이빨에 목줄이 잘렸어요! 굵은 리더나 와이어를 쓰세요.`, true);
     }
     // 바위 박힘
-    if (lead.sp.fight.dive > .6 && this.loc.rocky > .6 && lead.pos.y < -this.bottom + .6 && lead.behavior === 'dive') {
+    if (!this.boss && lead.sp.fight.dive > .6 && this.loc.rocky > .6 && lead.pos.y < -this.bottom + .6 && lead.behavior === 'dive') {
       if (this.tension < lead.fMax * .5 && Math.random() < dt * .25 * this.loc.rocky) return this.escape('바위 틈으로 파고들어 줄이 쓸려 끊어졌어요. 입질 직후 빠르게 띄워야 해요!', true);
     }
     // 느슨한 줄 → 바늘 빠짐
@@ -606,13 +627,13 @@ export class FishingSim {
     if (effSlack > .4 || this.tension < .03) { lead.slackT += dt; } else lead.slackT = Math.max(0, lead.slackT - dt * 2);
     const barb = lead.sp.fight.barbless ? 3.2 : 1;
     const shaking = lead.behavior === 'shake' || lead.jumpT > 0 ? 2.2 : 1;
-    if (lead.slackT > (lead.sp.fight.barbless ? .8 : 1.5)) {
+    if (!this.boss && lead.slackT > (lead.sp.fight.barbless ? .8 : 1.5)) {
       const calm = lead.behavior === 'tired' || lead.behavior === 'rest' ? .2 : 1;
       const p = (1 - lead.hold * .9) * .6 * barb * shaking * calm * (this.easy ? .35 : 1);
       if (Math.random() < p * dt) return this.escape(lead.sp.fight.barbless ? '줄이 늘어져 에기에서 빠졌어요! 일정하게 감아야 해요.' : '줄이 늘어진 사이 바늘이 빠졌습니다!');
     }
     // 점프 중 로드를 높이 세우면 바늘털이
-    if (lead.jumpT > 0 && this.rodLift > .6 && this.tension > lead.fMax * .6 && Math.random() < dt * 1.4 * (1 - lead.hold * .7)) return this.escape('바늘털이! 점프할 때는 로드를 숙여야 해요.');
+    if (!this.boss && lead.jumpT > 0 && this.rodLift > .6 && this.tension > lead.fMax * .6 && Math.random() < dt * 1.4 * (1 - lead.hold * .7)) return this.escape('바늘털이! 점프할 때는 로드를 숙여야 해요.');
     // 다수확: 고기가 걸린 채로 기다리면 추가 입질
     if (this.multiLeft > 0 && this.reel === 0 && lead.pos.y < -5 && Math.random() < dt * .22) {
       const s = lead.sp; const L = Math.max(s.len[0], Math.min(s.len[1], s.len[2] * Math.exp(gauss() * .18)));
@@ -628,7 +649,7 @@ export class FishingSim {
     }
     // 수면 도달
     const horiz = Math.hypot(lead.pos.x - this.tipPos.x, lead.pos.z - this.tipPos.z);
-    if (this.phase === 'fight' && lead.pos.y > -2.2 && horiz < 6 && this.lineOut < (this.easy ? 12 : 9) && (lead.stamina < .38 || lead.w < .6 && lead.stamina < .7)) {
+    if (!this.boss && this.phase === 'fight' && lead.pos.y > -2.2 && horiz < 6 && this.lineOut < (this.easy ? 12 : 9) && (lead.stamina < .38 || lead.w < .6 && lead.stamina < .7)) {
       this.phase = 'surface'; this.emit('surface');
     }
     if (this.phase === 'surface') {

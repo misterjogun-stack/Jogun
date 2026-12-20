@@ -432,7 +432,19 @@ SPECIES.push(
   );
 }
 
-export const SP: Record<string, Species> = Object.fromEntries(SPECIES.map(s => [s.id, s]));
+// ── 보스 (보스 도전 전용 · 일반 낚시에는 나오지 않음 · 이기면 항상 놓아준다) ──
+const _hb = SPECIES.find(x => x.id === 'humpback')!, _mu = SPECIES.find(x => x.id === 'muneo')!;
+export const BOSS_SPECIES: Species[] = [
+  { ..._hb, id: 'bluewhale', name: '흰수염고래', alias: '대왕고래', sci: 'Balaenoptera musculus', desc: '지구에서 가장 큰 동물. 길이 30m에 가까운 푸른 회색 거인으로, 멸종위기종이다.', tip: '힘으로는 절대 못 이깁니다. 깊이 잠수할 때는 손을 떼고, 숨 쉬러 올라올 때 감으세요.', col: ['#3c5a74', '#6f8aa2', '#b9c8d4', '#2c4256'], len: [2000, 2800, 2400], rarity: 5 } as Species,
+  { ..._mu, id: 'kraken', name: '크라켄', alias: '전설의 바다 괴물', sci: 'Legend', desc: '북쪽 바다 전설 속의 거대한 문어 괴물. 배를 통째로 끌어당긴다는 이야기가 전해진다. (상상의 생물)', tip: '촉수로 확 잡아당길 때 손을 떼야 줄이 버텨요. 먹물을 뿜으면 잠깐 기다리세요.', col: ['#5a1020', '#8c2a3c', '#d88a8a', '#2a0610'], len: [1200, 1800, 1500], rarity: 5 } as Species,
+];
+export const SP: Record<string, Species> = Object.fromEntries([...SPECIES, ...BOSS_SPECIES].map(s => [s.id, s]));
+export interface BossDef { id: string; title: string; stars: number; len: number; w: number; scale: number; time: number; hp: number; moves: ('charge' | 'jump' | 'dive' | 'tail' | 'yank' | 'ink')[]; need: { fish?: number; boss?: string }; reward: number; intro: string }
+export const BOSSES: BossDef[] = [
+  { id: 'baeksang', title: '바다의 포식자', stars: 1, len: 520, w: 1100, scale: 5.2, time: 150, hp: 115, moves: ['charge', 'jump', 'charge'], need: { fish: 10 }, reward: 300000, intro: '거대한 지느러미가 배 곁을 맴돌아요…' },
+  { id: 'bluewhale', title: '바다의 거인', stars: 2, len: 2400, w: 9000, scale: 11, time: 170, hp: 150, moves: ['dive', 'tail', 'dive'], need: { boss: 'baeksang' }, reward: 600000, intro: '바다 밑에서 엄청난 그림자가 올라와요…' },
+  { id: 'kraken', title: '전설의 괴물', stars: 3, len: 1500, w: 6000, scale: 8, time: 180, hp: 185, moves: ['yank', 'ink', 'yank', 'dive'], need: { boss: 'bluewhale' }, reward: 1000000, intro: '바다가 검붉게 물들기 시작해요…' },
+];
 
 export function weightOf(s: Species, L: number): number { return s.a * Math.pow(L, s.b) / 1000; } // kg
 
