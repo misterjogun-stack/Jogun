@@ -137,8 +137,9 @@ class Game implements GameAPI {
     this.pr = q === 'auto' ? Math.min(this.prMax, isMobile ? 1.25 : 1.5) : this.prMax;
     this.world.setPixelRatio(this.pr);
   }
+  applySimSettings(sim: FishingSim | null) { if (!sim) return; const st = this.save.settings; sim.reelMul = st.reelSpeed || 1; sim.sinkMul = st.sinkSpeed || 1; sim.stopMid = st.stopAt === 'mid'; }
   applySettings() {
-    const st = this.save.settings; sfx.setVolume(st.volume); this.world.shake = st.shake;
+    const st = this.save.settings; this.applySimSettings(this.sim); sfx.setVolume(st.volume); this.world.shake = st.shake;
     document.body.classList.toggle('lefty', st.lefty);
     const q = this.qualityLevel(); if (q !== this.world.quality) { this.world.quality = q; this.world.buildOcean(); this.world.applyQuality(); if (this.world.loc) this.world.setLocation(this.world.loc, 3); }
     this.applyPR();
@@ -176,7 +177,7 @@ class Game implements GameAPI {
     this.world.scenery!.group.position.z = pier ? 0 : -260;
     document.getElementById('dragRow')!.style.display = this.save.settings.mode === 'easy' ? 'none' : '';
     this.world.setCam('fp'); this.world.lookYaw = 0; this.world.lookPitch = -.12;
-    const sim = new FishingSim(); sim.assist = this.save.settings.assist; sim.targetId = this.targetId;
+    const sim = new FishingSim(); sim.assist = this.save.settings.assist; sim.targetId = this.targetId; this.applySimSettings(sim);
     const gear = resolveGear(this.save.equip); sim.setup(env, gear); sim.skill = this.level();
     sim.easy = this.save.settings.mode === 'easy';
     sim.rodLv = this.save.counters.rodLv || 1;

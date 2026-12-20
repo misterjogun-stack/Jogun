@@ -40,6 +40,7 @@ const CHUM_K: Record<string, number> = { gamseong: 1.4, bengeo: 1.6, doldom: .35
 
 export class FishingSim {
   targetId = '';
+  reelMul = 1; sinkMul = 1; stopMid = false; // 사용자 설정: 릴 속도·하강 속도·중간 수심 자동 멈춤
   phase: Phase = 'ready'; env!: Env; gear!: Gear; loc!: Location;
   events: SimEvent[] = [];
   // 지형·채비
@@ -378,7 +379,7 @@ export class FishingSim {
     if (this.weightCue > 0 && this.phase !== 'biting') this.weightCue = Math.max(0, this.weightCue - dt * 2);
     const cur = this.currentSpeed();
     const sinkKg = this.gear.sinker * .00375;
-    const reelV = this.gear.reel.speed * this.reel;
+    const reelV = this.gear.reel.speed * this.reel * this.reelMul;
     this.dragSlip = 0;
     switch (this.phase) {
       case 'ready': {
@@ -462,7 +463,7 @@ export class FishingSim {
       this.tension = this.reel > 0 ? .08 + reelV * .22 : .03;
       if (this.rigH < 2.5) { this.msg('채비를 다 감았습니다.'); this.resetRig(); this.castDist = 0; return; }
     } else {
-      const fall = Math.min(6.5, 2.4 + g.sinker * .055) * (1 - this.lineAngle * .4);
+      const fall = Math.min(6.5, 2.4 + g.sinker * .055) * (1 - this.lineAngle * .4) * this.sinkMul;
       if (this.phase === 'dropping' && this.spoolFree) {
         this.lineOut += fall * dt;
         if (this.lineOut > g.reel.cap) { this.lineOut = g.reel.cap; this.spoolFree = false; this.phase = 'fishing'; this.msg('릴의 원줄을 모두 풀었습니다! 더 깊은 곳은 원줄이 긴 릴이 필요해요.', 'warn'); }
@@ -477,6 +478,7 @@ export class FishingSim {
       // 채비 하강 속도 제한(줄을 풀어도 추는 천천히 가라앉음)
       if (d > this.rigDepth) this.rigDepth = Math.min(d, this.rigDepth + fall * dt * 1.15); else this.rigDepth = d;
       this.onBottom = this.rigDepth >= this.bottom - .06;
+      if (this.stopMid && this.phase === 'dropping' && !this.onBottom && this.rigDepth >= this.bottom * .5) { this.spoolFree = false; this.phase = 'fishing'; this.emit('midstop'); this.msg(`중간 수심 ${this.rigDepth.toFixed(0)}m에서 멈췄어요`); }
       if (this.onBottom && !wasBottom) {
         this.emit('bottom');
         if (this.phase === 'dropping') { this.spoolFree = false; this.phase = 'fishing'; }
@@ -576,7 +578,7 @@ export class FishingSim {
       // 체력
       for (const f of this.fish) {
         const exert = this.behaviorMul(f) * (.5 + .5 * Math.min(1.5, T / f.fMax)) + (T >= this.drag * .97 ? .35 : 0) + Math.min(.4, T / f.fMax * .25);
-        f.stamina = Math.max(0, Math.min(1, f.stamina - h * exert / (f.staminaMax * (this.easy ? .35 : 1)) + (f.behavior === 'rest' && T < f.fMax * .3 ? h * .01 : 0)));
+        f.stamina = Math.max(0, Math.min(1, f.stamina - h * exert * Math.pow(this.reelMul, 1.3) / (f.staminaMax * (this.easy ? .35 : 1)) + (f.behavior === 'rest' && T < f.fMax * .3 ? h * .01 : 0)));
       }
       stretch = D - this.lineOut;
       this.slack = Math.max(0, -stretch);
