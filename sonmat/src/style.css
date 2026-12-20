@@ -493,3 +493,9 @@ body.driving #bottom,body.driving #move,body.driving #sonarBox,body.driving .tut
 .tabbar button:active{background:rgba(255,255,255,.12)}
 .tstep{display:flex;align-items:center;gap:4px;justify-content:center;margin-bottom:3px}.tstep i{width:16px;height:4px;border-radius:3px;background:rgba(255,255,255,.3)}.tstep i.on{background:#3fe0d0}.tstep em{font-style:normal;font-size:11px;font-weight:800;margin-left:4px;color:#9ef3ea}
 .waitchip{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 210px);z-index:6;padding:7px 14px;border-radius:999px;background:rgba(6,16,28,.72);border:1px solid rgba(255,255,255,.18);font-size:13px;font-weight:800;color:#e8f4ff;white-space:nowrap;pointer-events:none;backdrop-filter:blur(6px)}.waitchip.hot{border-color:#3fe0d0;color:#9ef3ea}
+
+/* 파이팅 안내: 도망 방향 + 초록 구간 */
+.dirchip{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 52px);z-index:6;white-space:nowrap;padding:5px 12px;border-radius:999px;background:rgba(6,16,28,.78);border:1px solid rgba(255,255,255,.22);color:#fff;font-size:12px;font-weight:800;text-align:center;pointer-events:none}
+.dirchip.good{background:rgba(20,90,60,.85);border-color:#4fe3a8}
+body.simple #tBar::before{content:'';position:absolute;left:22%;width:43%;top:0;bottom:0;background:rgba(47,211,160,.22);border-left:1px dashed rgba(255,255,255,.55);border-right:1px dashed rgba(255,255,255,.55);z-index:0}
+body.simple #tFill{z-index:1;opacity:.92}

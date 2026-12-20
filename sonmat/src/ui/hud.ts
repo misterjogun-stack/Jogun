@@ -296,7 +296,8 @@ export class Hud {
     const pct = this.lastPct = Math.min(100, T / (lineStr * (this.simple ? 1.2 * (1 + ((sim as any).rodLv - 1) * .08) : 1)) * 100);
     this.tFill.style.width = pct + '%';
     this.tDrag.style.left = Math.min(99, sim.drag / lineStr * 100) + '%';
-    this.tLbl.textContent = this.simple ? (sim.phase === 'fight' ? (pct > 86 ? '⚠ 손 떼세요! 줄이 끊어져요' : '줄 긴장도') : '줄 긴장도') : `장력 ${T.toFixed(1)}kg · 한계 ${lineStr.toFixed(1)}kg`;
+    if (this.simple) this.tFill.style.background = pct > 86 ? '#ff4d5e' : pct > 65 ? '#ffd166' : pct < 22 && sim.phase === 'fight' ? '#7fa8c9' : '#2fd3a0'; // 초록=좋음 노랑=주의 빨강=위험
+    this.tLbl.textContent = this.simple ? (sim.phase === 'fight' ? (pct > 86 ? '⚠ 손 떼세요! 줄이 끊어져요' : pct > 65 ? '조심! 조금만 풀어 주세요' : pct < 22 ? '줄이 느슨해요 · 더 감으세요' : '✔ 초록 구간 유지 중') : '줄 긴장도') : `장력 ${T.toFixed(1)}kg · 한계 ${lineStr.toFixed(1)}kg`;
     this.tBar.classList.toggle('danger', pct > 86);
     this.dVal.textContent = `드랙 ${sim.drag.toFixed(1)}kg`;
     const cnt = this.ctl.isCounter();
@@ -412,9 +413,21 @@ export class Hud {
     const on = sim.phase === 'fishing' && !sim.approach; const t = sim.jigT > 0 ? '✨ 고패질 효과! 입질이 빨라져요' : '🎣 로드 패드를 위아래로 쓸어 보세요 · 입질 ↑';
     this.chipEl.style.display = on ? '' : 'none'; if (on && this.chipEl.textContent !== t) { this.chipEl.textContent = t; this.chipEl.classList.toggle('hot', sim.jigT > 0); }
   }
-  chipEl: HTMLElement | null = null;
+  chipEl: HTMLElement | null = null; dirEl: HTMLElement | null = null;
+  // 파이팅 중: 물고기가 가는 방향과 당길 방향(반대쪽)을 한 줄로 안내
+  dirChip(sim: FishingSim) {
+    if (!this.dirEl) { this.dirEl = document.createElement('div'); this.dirEl.className = 'dirchip'; this.el.appendChild(this.dirEl); }
+    const on = this.simple && sim.phase === 'fight' && !!sim.fish[0];
+    this.dirEl.style.display = on ? '' : 'none'; if (!on) return;
+    const f = sim.fishSide; let t: string, good = false;
+    if (sim.sideGood > 0) { t = '👍 좋아요! 그대로 감기'; good = true; }
+    else if (f > .3) t = '🐟 오른쪽 도망 → 로드 ⬅ 왼쪽';
+    else if (f < -.3) t = '🐟 왼쪽 도망 → 로드 오른쪽 ➡';
+    else t = '🐟 정면 버티기 · 계속 감기';
+    if (this.dirEl.textContent !== t) this.dirEl.textContent = t; this.dirEl.classList.toggle('good', good);
+  }
   tutorial(sim: FishingSim) {
-    this.waitChip(sim);
+    this.waitChip(sim); this.dirChip(sim);
     this.hand(sim);
     if (this.tutStep < 0) { if (this.tutEl) this.tutEl.style.display = 'none'; return; }
     const steps: Record<string, string> = {
