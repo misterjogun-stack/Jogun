@@ -25,7 +25,7 @@ export async function makeCatchCard(o: CardInfo): Promise<Blob | null> {
   bg.addColorStop(0, o.rank === 2 ? '#4a3208' : '#17405f'); bg.addColorStop(.55, '#0d2740'); bg.addColorStop(1, '#06121f');
   c.fillStyle = bg; c.fillRect(0, 0, W, H);
   c.globalAlpha = .08; c.strokeStyle = '#fff'; c.lineWidth = 3;
-  for (let i = 0; i < 9; i++) { c.beginPath(); for (let x = 0; x <= W; x += 20) { const y = 150 + i * 135 + Math.sin(x / 90 + i) * 14; x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); }
+  for (let i = 0; i < 7; i++) { c.beginPath(); for (let x = 0; x <= W; x += 20) { const y = 130 + i * 140 + Math.sin(x / 90 + i) * 14; x ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke(); }
   c.globalAlpha = 1;
 
   // 상단 타이틀

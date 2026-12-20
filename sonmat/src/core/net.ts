@@ -27,11 +27,33 @@ class Net {
     try { localStorage.setItem('sonmat_pid', this.id); localStorage.setItem('sonmat_nick', this.nick); } catch { /* 무시 */ }
   }
 
+  private async client() {
+    if (!this.sb) { const m = await import('@supabase/supabase-js'); this.sb = m.createClient(URL, KEY, { realtime: { params: { eventsPerSecond: 4 } }, auth: { persistSession: false, autoRefreshToken: false } }); }
+    return this.sb;
+  }
+  myId() { this.ident(); return this.id; }
+  myNick() { this.ident(); return this.nick; }
+  // 주간 랭킹 — 이번 주 어종별 최대어를 서버에 올림(더 큰 기록만 남음). 실패해도 게임은 그대로.
+  async submitRank(week: number, sp: string, len: number, loc: string) {
+    this.ident();
+    try { const sb = await this.client(); await sb.rpc('sonmat_submit', { p_week: week, p_pid: this.id, p_sp: sp, p_nick: this.nick, p_len: Math.round(len * 10) / 10, p_loc: loc }); } catch { /* 오프라인 */ }
+  }
+  async topRank(week: number, sp: string, n = 10): Promise<{ nick: string; len: number; loc: string; me: boolean }[] | null> {
+    this.ident();
+    try {
+      const sb = await this.client();
+      const q = sb.from('sonmat_rank').select('pid,nick,len,loc').eq('week', week).eq('sp', sp).order('len', { ascending: false }).limit(n);
+      const r: any = await Promise.race([q, new Promise(res => setTimeout(() => res({ error: 'timeout' }), 8000))]);
+      const { data, error } = r || {};
+      if (error || !data) return null;
+      return data.map((r: any) => ({ nick: String(r.nick).slice(0, 14), len: Number(r.len), loc: String(r.loc || ''), me: r.pid === this.id }));
+    } catch { return null; }
+  }
   async join(locId: string, hooks: NetHooks) {
     this.ident(); this.hooks = hooks; const my = ++this.seq;
     await this.leave(); if (my !== this.seq) return;
     try {
-      if (!this.sb) { const m = await import('@supabase/supabase-js'); this.sb = m.createClient(URL, KEY, { realtime: { params: { eventsPerSecond: 4 } }, auth: { persistSession: false, autoRefreshToken: false } }); }
+      await this.client();
       if (my !== this.seq) return;
       const ch = this.sb.channel('sonmat:' + locId, { config: { presence: { key: this.id }, broadcast: { self: false } } });
       ch.on('presence', { event: 'sync' }, () => {

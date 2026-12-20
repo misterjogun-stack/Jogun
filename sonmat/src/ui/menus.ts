@@ -10,6 +10,7 @@ import { iconFor, methodIcon } from './icons';
 import { isInstalled, platform, canPrompt, promptInstall } from '../core/pwa';
 import { weekKey, tourSpecies, standings, TOUR_REWARD } from '../core/tournament';
 import { todayMission, dayKey, DAILY_REWARD } from '../core/daily';
+import { net } from '../core/net';
 
 // 간단 모드 장소: 잡은 마릿수로 열림
 export const SPOTS = [
@@ -31,6 +32,8 @@ export interface GameAPI {
 export const nowHour = () => { const n = new Date(); return n.getHours() + n.getMinutes() / 60; };
 const clockLabel = () => { const n = new Date(); return `${n.getHours() < 12 ? '오전' : '오후'} ${n.getHours() % 12 || 12}:${String(n.getMinutes()).padStart(2, '0')}`; };
 const won = (n: number) => n.toLocaleString('ko-KR') + '원';
+const DEX_GOALS: [number, number][] = [[5, 30000], [10, 60000], [20, 120000], [30, 200000], [40, 300000], [50, 500000]];
+const dexGoals = (): [number, number][] => [...DEX_GOALS.filter(g => g[0] < SPECIES.length), [SPECIES.length, 1000000]];
 const SLOT: { key: string; label: string; list: Item[] }[] = [
   { key: 'rod', label: '로드', list: RODS }, { key: 'reel', label: '릴', list: REELS }, { key: 'line', label: '원줄', list: LINES }, { key: 'leader', label: '목줄·리더', list: LEADERS },
   { key: 'rig', label: '채비', list: RIGS }, { key: 'bait', label: '미끼·루어', list: BAITS }, { key: 'hook', label: '바늘', list: HOOKS },
@@ -113,6 +116,7 @@ export class Menus {
             <button class="tile" data-go="dex">📖 물고기 도감<small>${dexN}종 모음</small></button>
             <button class="tile" data-act="rodup" ${lv >= 10 || s.money < cost ? 'disabled' : ''}>🎣 낚싯대 Lv.${lv}<small>${lv >= 10 ? '최고 레벨!' : `강화 ${won(cost)}`}</small></button>
             <button class="tile" data-go="tank">🐠 내 수족관<small>${Math.min(14, s.catches.filter(c => c.kept).length)}마리 헤엄 중</small></button>
+            <button class="tile" data-go="rank">🏁 이번 주 랭킹<small>${tourSpecies().name} 대어전</small></button>
             <button class="tile" data-go="records">🏆 기록<small>최고 ${s.counters.bestScore || 0}점</small></button>
             <button class="tile" data-go="settings">⚙ 설정<small>그래픽·소리</small></button>
           </div>
@@ -368,7 +372,11 @@ export class Menus {
   r_dex() {
     const n = Object.keys(this.s.dex).length;
     if (this.dexSel) return this.dexDetail(SP[this.dexSel]);
+    const goals = dexGoals(); const ready = goals.find(([g]) => n >= g && !this.s.counters['dexr_' + g]); const next = goals.find(([g]) => n < g);
+    const rw = ready ? `<button class="big go" data-act="dexclaim" data-g="${ready[0]}" style="margin-top:8px">🎁 ${ready[0]}종 달성 보상 받기 · ${won(ready[1])}</button>` : '';
+    const bar = next ? `<div class="muted">다음 보상까지 <b>${next[0] - n}종</b> · ${next[0]}종 모으면 ${won(next[1])}</div><div style="height:10px;border-radius:6px;background:rgba(255,255,255,.12);margin-top:6px;overflow:hidden"><i style="display:block;height:100%;width:${Math.round(n / next[0] * 100)}%;background:#c8ff3a"></i></div>` : '<div class="muted">🏆 모든 어종을 모았어요!</div>';
     return `<div class="wrap">${this.head(`어종 도감 ${n}/${SPECIES.length}`, this.g.inTrip ? 'pause' : 'title')}
+      <div class="card">${bar}${rw}</div>
       ${[4, 3, 2, 1].map(r => { const L = SPECIES.filter(s => s.rarity === r); if (!L.length) return ''; const got = L.filter(s => this.s.dex[s.id]).length; const nm = ['', '흔함', '보통', '귀함', '희귀'][r]; return `<h3 class="dxh">${'★'.repeat(r)} ${nm} <small>${got}/${L.length}</small></h3><div class="dex">${L.map(s => { const d = this.s.dex[s.id]; return `<button class="dx ${d ? '' : 'no'}" data-dex="${s.id}"><img data-th="${s.id}" alt="${d ? s.name : '미발견'}"><b>${d ? s.name : '???'}</b><small>${d ? `최대 ${d.bestLen}cm · ${d.count}마리` : '아직 못 잡았어요'}</small></button>`; }).join('')}</div>`; }).join('')}</div>`;
   }
   dexDetail(s: Species) {
@@ -423,6 +431,27 @@ export class Menus {
     return [0, 1];
   }
   missionReady() { return MISSIONS.filter(m => { const [a, b] = this.progress(m.id); return a >= b && this.s.missions[m.id] !== 2; }).length; }
+  rankSp = '';
+  r_rank() {
+    const wk = weekKey(); const tsp = tourSpecies();
+    const mine = SPECIES.filter(x => (this.s.counters['wk_' + wk + '_' + x.id] || 0) > 0);
+    const opts = [tsp, ...mine.filter(x => x.id !== tsp.id)];
+    if (!this.rankSp || !opts.find(x => x.id === this.rankSp)) this.rankSp = tsp.id;
+    const sp = SP[this.rankSp]; const my = this.s.counters['wk_' + wk + '_' + sp.id] || 0;
+    setTimeout(() => this.loadRank(wk, sp.id), 0);
+    return `<div class="wrap">${this.head('🏁 이번 주 랭킹')}
+      <div class="card"><div class="muted">이번 주 어종별 최대어 · 다른 사람들과 실제 기록으로 겨뤄요 · 매주 새로 시작</div>
+      <div class="tabs" style="margin-top:8px;flex-wrap:wrap">${opts.map(x => `<button class="${x.id === sp.id ? 'on' : ''}" data-rsp="${x.id}">${x.id === tsp.id ? '⭐ ' : ''}${x.name}</button>`).join('')}</div></div>
+      <div class="card" style="margin-top:10px"><div style="display:flex;justify-content:space-between"><b>${sp.name} TOP 10</b><span class="muted">내 기록 ${my ? my + 'cm' : '없음'}</span></div><div id="rankList" style="margin-top:6px"><div class="muted" style="padding:8px 0">불러오는 중…</div></div></div>
+      <p class="muted" style="text-align:center">내 이름: <b>${net.myNick()}</b> · 낚을 때마다 이번 주 최고 기록이 자동으로 올라가요</p></div>`;
+  }
+  async loadRank(wk: number, id: string) {
+    const L = await net.topRank(wk, id, 10); const el = document.getElementById('rankList'); if (!el || this.cur !== 'rank' || this.rankSp !== id) return;
+    if (!L) { el.innerHTML = '<div class="muted" style="padding:8px 0">인터넷이 연결되지 않아 순위를 못 불러왔어요</div>'; return; }
+    if (!L.length) { el.innerHTML = '<div class="muted" style="padding:8px 0">아직 아무도 못 잡았어요. 1등의 기회!</div>'; return; }
+    const md = ['🥇', '🥈', '🥉'];
+    el.innerHTML = L.map((x, i) => `<div style="display:flex;justify-content:space-between;padding:7px 2px;border-top:1px solid rgba(255,255,255,.06);${x.me ? 'color:#c8ff3a;font-weight:800' : ''}"><span>${md[i] || (i + 1) + '위'} ${x.nick.replace(/[<>&]/g, '')}${x.me ? ' (나)' : ''}<small class="muted" style="margin-left:6px">${x.loc.replace(/[<>&]/g, '')}</small></span><b>${x.len}cm</b></div>`).join('');
+  }
   r_tour() {
     const sp = tourSpecies(); const k = 'tour_' + weekKey(); const mine = this.s.counters[k] || 0; const st = standings(mine); const rank = mine ? st.findIndex(x => x.me) + 1 : 0; const claimed = !!this.s.counters['tourc_' + weekKey()];
     return `<div class="wrap">${this.head('🏁 주간 대어 대회')}
@@ -508,6 +537,7 @@ export class Menus {
   onClick(e: Event) {
     const t = (e.target as HTMLElement).closest('button') as HTMLButtonElement; if (!t || t.disabled) return; sfx.click();
     const d = t.dataset; const s = this.s;
+    if (d.rsp) { this.rankSp = d.rsp; return this.show('rank'); }
     if (d.go) {
       if (d.go === 'pause' && this.g.inTrip) return this.show('pause');
       if (d.go === 'shop' && this.cur === 'gear') this.back = 'gear'; else if (d.go === 'shop') this.back = 'title';
@@ -554,6 +584,7 @@ export class Menus {
       case 'resume': this.hide(); this.g.resume(); return;
       case 'gearTrip': this.selLoc = this.g.tripEnv()!.loc.id; return this.show('gear');
       case 'endTrip': return this.confirm('입항할까요?', '오늘 낚시를 마치고 항구로 돌아갑니다. 쿨러에 담은 고기는 모두 기록돼요.', [['no', '더 낚을래요', () => { }], ['yes', '입항하기', () => this.g.endTrip()]]);
+      case 'dexclaim': { const g = Number(d.g || 0); const goal = dexGoals().find(x => x[0] === g); if (goal && Object.keys(this.s.dex).length >= g && !this.s.counters['dexr_' + g]) { this.s.counters['dexr_' + g] = 1; this.s.money += goal[1]; persist(this.s, true); sfx.mission(); } return this.show('dex'); }
       case 'tourclaim': { const wk = weekKey(), mine = this.s.counters['tour_' + wk] || 0; const rk = standings(mine).findIndex(x => x.me); if (mine && rk >= 0 && rk < 3 && !this.s.counters['tourc_' + wk]) { this.s.counters['tourc_' + wk] = 1; this.s.money += TOUR_REWARD[rk]; persist(this.s, true); sfx.mission(); } return this.show('tour'); }
       case 'dexback': this.dexSel = ''; return this.show('dex');
       case 'fbsend': {

@@ -579,6 +579,7 @@ class Game implements GameAPI {
       if (kept) { s.money += f.reward; tr.reward += f.reward; tr.kg += f.w; s.stats.kg += f.w; } else { s.stats.released++; tr.released++; }
       if (!tr.best || f.w > tr.best.w) tr.best = { sp: f.sp.id, len: f.len, w: f.w };
       net.sendCatch(f.sp.name, f.len);
+      { const wk = weekKey(), rk = 'wk_' + wk + '_' + f.sp.id; if (f.len > (s.counters[rk] || 0)) { s.counters[rk] = f.len; net.submitRank(wk, f.sp.id, f.len, this.trip!.loc.name); } }
       s.catches.push({ sp: f.sp.id, len: f.len, w: Math.round(f.w * 1000) / 1000, loc: this.trip!.loc.id, date: ds, t: Date.now(), kept, legal: f.legal, reward: kept ? f.reward : 0 });
       if (s.catches.length > 400) s.catches.splice(0, s.catches.length - 400);
     }
