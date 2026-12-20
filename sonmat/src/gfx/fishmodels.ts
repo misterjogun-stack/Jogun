@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Species } from '../data/species';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // 실사 3D 모델 (CC0) — 불러오면 해당 어종은 실사 모델로 보여 준다
@@ -9,7 +10,7 @@ const REAL_SRC: Record<string, string> = { nongeo: './models/seabass.glb' };
 const REAL: Record<string, THREE.Object3D> = {};
 export let REAL_ROT = Math.PI / 2; // 모델의 머리를 +X로
 const ROT: Record<string, number> = {}; const LOADING: Record<string, Promise<boolean>> = {};
-const gltfLoader = new GLTFLoader();
+const gltfLoader = new GLTFLoader(); gltfLoader.setMeshoptDecoder(MeshoptDecoder as any); // 압축(meshopt) 모델 해석
 // 시작할 때는 목록(manifest.json)만 읽는다. 모델 파일은 그 어종이 입질하거나 도감에서 필요할 때 한 마리씩 불러온다
 // manifest.json 형식: {"gwangeo": {"file": "gwangeo.glb", "rot": 90}} — 파일만 추가하면 자동으로 쓰임
 export async function preloadRealFish(): Promise<string[]> {
@@ -39,7 +40,7 @@ function loadOne(id: string): Promise<boolean> {
 }
 // 어종 하나에 필요한 모델만 불러온다 (농어 몸을 공유하는 어종은 농어도 함께). 새로 불러왔으면 true
 export async function ensureReal(id: string): Promise<boolean> {
-  const ids = [id]; if (REAL_LIKE.has(id)) ids.push('nongeo');
+  const ids = [id]; if (REAL_LIKE.has(id) && !REAL_SRC[id]) ids.push('nongeo');
   const r = await Promise.all(ids.map(loadOne)); return r.some(Boolean);
 }
 export function hasReal(id: string) { return !!REAL[id]; }
