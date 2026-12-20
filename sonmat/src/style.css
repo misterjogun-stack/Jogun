@@ -499,3 +499,5 @@ body.driving #bottom,body.driving #move,body.driving #sonarBox,body.driving .tut
 .dirchip.good{background:rgba(20,90,60,.85);border-color:#4fe3a8}
 body.simple #tBar::before{content:'';position:absolute;left:22%;width:43%;top:0;bottom:0;background:rgba(47,211,160,.22);border-left:1px dashed rgba(255,255,255,.55);border-right:1px dashed rgba(255,255,255,.55);z-index:0}
 body.simple #tFill{z-index:1;opacity:.92}
+.rv .basis{font-size:11px;opacity:.75;margin:2px 0 6px;text-align:center}
+.rv .kdesc{flex-basis:100%;font-size:11px;opacity:.8;margin:6px 0 0;text-align:center;order:5;width:100%}

@@ -75,7 +75,7 @@ void main(){
     c += vec3(st) * uStars * (1.0 - uCloud) * smoothstep(0.0, 0.2, d.y);
   }
   float sd = dot(d, uSunDir);
-  c += uSunCol * smoothstep(0.99955, 0.9998, sd) * 6.0;
+  c += uSunCol * smoothstep(0.99955, 0.9998, sd) * 6.0 * smoothstep(0.02, 0.09, uSunDir.y); // 지평선에 반쯤 걸린 해 원판은 서서히 사라지게
   float md = dot(d, uMoonDir);
   float disc = smoothstep(0.99955, 0.9997, md);
   c = mix(c, vec3(0.92, 0.93, 0.98) * (0.55 + 0.45 * uMoonVis), disc * clamp(uMoonVis * 1.4, 0.0, 1.0));

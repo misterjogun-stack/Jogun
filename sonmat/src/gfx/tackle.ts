@@ -312,7 +312,7 @@ export class Tackle {
       for (let k = 0; k < 2; k++) {
         const p = k ? b : a; const s = (i + k) / (n - 1);
         const distFromEnd = (1 - s) * lineOut; // 채비부터의 거리
-        c.set(PE_COLORS[Math.floor((lineOut - (1 - s) * Math.min(lineOut, tip.distanceTo(end))) / 10 + 50) % 5] || '#fff');
+        c.set('#e8f0f3'); // 원줄은 한 가지 색(10m 색 띠는 무지개처럼 보여서 제거)
         if (s < .02 || distFromEnd < 2.5) c.set('#d8e8ee'); // 쇼크리더/목줄
         if (p.y < 0) { const dk = Math.min(1, -p.y / Math.max(1, visibleDepth)); c.lerp(underTint, .35 + dk * .65); }
         col.set([c.r, c.g, c.b], i * 6 + k * 3);

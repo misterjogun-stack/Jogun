@@ -308,7 +308,7 @@ class Game implements GameAPI {
     if (this.trip.simple) {
       const R = this.trip.run; const best = !this.trip.relax && R.score > (this.save.counters.bestScore || 0) && R.score > 0;
       if (best) this.save.counters.bestScore = R.score; persist(this.save, true);
-      this.menus.show('result', { run: R, stats: st, best, dailyDone: !!this.save.counters['daily_' + dayKey()] });
+      this.menus.show('result', { run: R, stats: st, best, dailyDone: !!this.save.counters['daily_' + dayKey()], dailyRun: todayMission().get(R) >= todayMission().goal });
     } else this.menus.show('summary', { stats: st });
     this.trip = null; document.getElementById('edge')!.className = ''; document.getElementById('reveal')!.className = '';
     this.world.setCam('title'); this.world.moving = 0;
@@ -606,6 +606,10 @@ class Game implements GameAPI {
       const dir = W.camera.getWorldDirection(new THREE.Vector3()); // 지금 보고 있는 방향 정중앙, 화면 가운데보다 살짝 아래
       board.position.copy(cp).addScaledVector(dir, LA.bd).addScaledVector(right, -LA.fc).addScaledVector(f, -.08 * LA.bd);
       board.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, new THREE.Vector3().crossVectors(right, up)));
+      // 줄자가 바닥 밑으로 파묻히거나 카메라가 줄자 안으로 들어가 화면이 깨지지 않게 높이를 제한
+      const bwp = new THREE.Vector3(); W.body.getWorldPosition(bwp); const floorY = bwp.y - 1.52;
+      if (board.position.y < floorY + .03) board.position.y = floorY + .03;
+      if (cp.y - board.position.y < .35) board.position.y = cp.y - .35;
     }
     const bw = new THREE.Vector3(); board.getWorldPosition(bw); const bq = new THREE.Quaternion(); board.getWorldQuaternion(bq);
     const bx = new THREE.Vector3(1, 0, 0).applyQuaternion(bq);
@@ -704,7 +708,7 @@ class Game implements GameAPI {
     const g = new THREE.Group(); const M = (c: string, r = .7) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
     if (kind === 'boot') { const leg = new THREE.Mesh(new THREE.CylinderGeometry(.06, .065, .28, 12), M('#2f5d3a', .5)); leg.position.y = .14; g.add(leg); const foot = new THREE.Mesh(new THREE.BoxGeometry(.11, .07, .2), M('#2f5d3a', .5)); foot.position.set(0, .03, .06); g.add(foot); const sea = new THREE.Mesh(new THREE.TorusGeometry(.05, .012, 6, 12), M('#6b8e23')); sea.position.set(0, .26, 0); sea.rotation.x = 1.4; g.add(sea); g.rotation.z = Math.PI / 2; }
     else if (kind === 'star') { for (let i = 0; i < 5; i++) { const a = new THREE.Mesh(new THREE.ConeGeometry(.035, .14, 8), M('#ff7a3d')); const ang = i / 5 * Math.PI * 2; a.position.set(Math.cos(ang) * .07, 0, Math.sin(ang) * .07); a.rotation.set(0, -ang, -Math.PI / 2); g.add(a); } g.add(new THREE.Mesh(new THREE.SphereGeometry(.05, 12, 8), M('#ff8f50'))); }
-    else if (kind === 'shell') { const sh = new THREE.Mesh(new THREE.SphereGeometry(.08, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), M('#f3d9c4', .4)); sh.scale.set(1, .45, .85); g.add(sh); for (let i = 0; i < 7; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.079, .004, 4, 20, Math.PI), M('#d9a98a')); r.rotation.set(0, (i - 3) * .22, 0); r.scale.set(1, .45, .85); g.add(r); } }
+    else if (kind === 'shell') { const sh = new THREE.Mesh(new THREE.SphereGeometry(.08, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), M('#f3d9c4', .4)); sh.scale.set(1, .45, .85); g.add(sh); const lo = new THREE.Mesh(new THREE.SphereGeometry(.079, 18, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M('#d9b9a0', .5)); lo.scale.set(1, .3, .85); g.add(lo); }
     else if (kind === 'weed') { for (let i = 0; i < 6; i++) { const w = new THREE.Mesh(new THREE.BoxGeometry(.04, .006, .3), M('#3b7a3a', .9)); w.rotation.y = (i - 3) * .3; w.position.x = (i - 3) * .015; g.add(w); } }
     else { // 바다거북
       const shell = new THREE.Mesh(new THREE.SphereGeometry(.2, 20, 12), M('#6b5a2e', .55)); shell.scale.set(1.25, .38, 1); g.add(shell);
@@ -718,7 +722,7 @@ class Game implements GameAPI {
   }
   surpriseCatch(kind: string): boolean {
     const L = this.land!; const tr = this.trip!; const R = tr.run; const W = this.world; const board = W.tackle.board;
-    const INFO: Record<string, [string, string, string, number]> = { boot: ['🥾', '헌 장화', '바다를 깨끗하게! 🗑 버려 주기', 20], star: ['⭐', '불가사리', '💙 바다로 돌려보내기', 30], shell: ['🐚', '커다란 조개', '💙 바다로 돌려보내기', 30], weed: ['🌿', '해초 뭉치', '🗑 치우기', 10], turtle: ['🐢', '바다거북', '💙 소중한 친구, 바다로 보내 주기', 200] };
+    const INFO: Record<string, [string, string, string, number]> = { boot: ['🥾', '헌 장화', '바다를 깨끗하게! 🗑 버려 주기', 3], star: ['⭐', '불가사리', '💙 바다로 돌려보내기', 6], shell: ['🐚', '커다란 조개', '💙 바다로 돌려보내기', 8], weed: ['🌿', '해초 뭉치', '🗑 치우기', 2], turtle: ['🐢', '바다거북', '💙 소중한 친구, 바다로 보내 주기', 60] };
     const [emo, name, btn, pts] = INFO[kind];
     for (const m of L.models) { m.group.parent?.remove(m.group); m.dispose(); }
     const g = this.makeSurprise(kind); board.add(g); g.position.set((L as any).fc ?? 0, .06, 0); g.scale.setScalar(kind === 'turtle' ? .42 : kind === 'boot' ? .7 : .9);
@@ -726,7 +730,7 @@ class Game implements GameAPI {
     L.models = [fake]; L.list = L.list.slice(0, 1);
     R.score += pts; if (kind === 'turtle') { sfx.mission(); vibrate(this.save.settings.vibrate, [40, 30, 40] as any); } else sfx.flop();
     this.save.counters['surprise_' + kind] = (this.save.counters['surprise_' + kind] || 0) + 1;
-    setTimeout(() => this.hud.reveal({ name, img: `<span style="font-size:58px">${emo}</span>`, len: 0, rank: kind === 'turtle' ? 2 : 0, isNew: (this.save.counters['surprise_' + kind] || 0) === 1, combo: 1, points: pts, legal: false, only: btn, badge: kind === 'turtle' ? '🍀 행운' : '깜짝 손님', newLbl: '✨ 처음 만났어요' } as any, () => {
+    setTimeout(() => this.hud.reveal({ name, img: `<span style="font-size:58px">${emo}</span>`, len: 0, rank: kind === 'turtle' ? 2 : 0, isNew: (this.save.counters['surprise_' + kind] || 0) === 1, combo: 1, points: pts, legal: false, only: btn, basis: '깜짝 손님은 고정 점수예요 (물고기보다 낮게)', badge: kind === 'turtle' ? '🍀 행운' : '깜짝 손님', newLbl: '✨ 처음 만났어요' } as any, () => {
       const L2 = this.land; if (!L2) return; L2.stage = 2; L2.t = 0; L2.kind = 'release'; L2.to = W.tackle.tipWorld.clone().setY(0).add(new THREE.Vector3(-1.5, 0, 0));
       for (const m of L2.models) { W.scene.attach(m.group); m.group.userData.p0 = m.group.position.clone(); }
       this.hud.toast(kind === 'turtle' ? '🐢 거북이가 고맙대요! 행운 +200점' : kind === 'boot' || kind === 'weed' ? '🌊 바다가 깨끗해졌어요!' : '💙 바다로 돌아갔어요!', 'good', 2600);
@@ -764,7 +768,7 @@ class Game implements GameAPI {
     this.checkDaily();
     const sp = f.sp; const img = `<img src="${this.thumb(sp, false)}" alt="">`;
     // 먼저 줄자 위의 고기를 보여주고, 잠시 뒤 결과 카드 (카드는 위쪽에 작게)
-    setTimeout(() => this.hud.reveal({ name: sp.name + (items.length > 1 ? ` ×${items.length}` : ''), img, len: f.len, rank, isNew: f.isNew, combo: tr.combo, points: pts, legal: f.legal, card: { big: () => renderThumb(this.world.renderer, sp, 720, false), place: this.trip!.loc.name, date: fmtDate(new Date()), name: sp.name } } as any, keep => {
+    setTimeout(() => this.hud.reveal({ name: sp.name + (items.length > 1 ? ` ×${items.length}` : ''), img, len: f.len, rank, isNew: f.isNew, combo: tr.combo, points: pts, legal: f.legal, reward: f.reward, basis: `점수 = ${f.len}cm × ${['일반 ×1','대물 ×2','전설 ×5'][rank]}${tr.combo>1?` × 콤보 ${tr.combo}`:''}${f.isNew?' + 도감 신규 50':''}`, card: { big: () => renderThumb(this.world.renderer, sp, 720, false), place: this.trip!.loc.name, date: fmtDate(new Date()), name: sp.name } } as any, keep => {
       if (!keep || !f.legal) { R.released = (R.released || 0) + items.length; R.score += 10; this.save.counters.released = (this.save.counters.released || 0) + items.length; this.hud.toast('💙 놓아줬어요! 바다로 돌아갔어요 (+10점)', 'good', 2400); }
       this.resolveCatch(items, keep && f.legal);
     }), 1500);

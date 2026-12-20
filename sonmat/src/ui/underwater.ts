@@ -227,7 +227,7 @@ export class Underwater {
   }
   fish(c: CanvasRenderingContext2D, a: Agent, sim: FishingSim) {
     const s = a.sp; const L = a.size; const x = a.x, y = this.y(a.d, sim); const dir = a.dir; const sw = Math.sin(a.t * (a.role === 'hook' ? 16 : 6)) * .25;
-    c.save(); c.globalAlpha = a.fade * (a.role === 'amb' ? .85 : 1); c.translate(x, y); c.scale(dir, 1);
+    c.save(); const hooked = sim.phase === 'fight' || sim.phase === 'surface'; c.globalAlpha = a.fade * (a.role === 'amb' ? .85 : a.role !== 'hook' && !hooked && sim.phase !== 'biting' ? .3 : 1); // 입질 전엔 흐릿한 그림자만 c.translate(x, y); c.scale(dir, 1);
     const [back, side, belly, fin] = s.col;
     if (['octopus', 'squid', 'cuttle'].includes(s.body)) {
       c.fillStyle = side; c.beginPath(); c.ellipse(-L * .15, 0, L * .32, L * .2, 0, 0, Math.PI * 2); c.fill();
@@ -243,7 +243,7 @@ export class Underwater {
       c.fillStyle = '#111'; c.beginPath(); c.arc(rx * .64, -ry * .2, Math.max(.8, L * .035), 0, Math.PI * 2); c.fill();
     }
     c.restore();
-    if (a.role !== 'amb') { c.fillStyle = 'rgba(255,255,255,.9)'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.fillText(s.name, x, y + L * .3 + 10); c.textAlign = 'left'; }
+    if (a.role !== 'amb' && hooked) { c.fillStyle = 'rgba(255,255,255,.9)'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.fillText(s.name, x, y + L * .3 + 10); c.textAlign = 'left'; }
   }
 }
 export const ALL_SPECIES = SPECIES;

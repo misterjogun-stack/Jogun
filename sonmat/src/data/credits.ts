@@ -1,10 +1,8 @@
-// 3D 모델 원작자 표기 (CC BY 등) — 모델을 넣을 때 여기에 한 줄씩 추가
+// 3D 모델 원작자 표기. CC BY 항목은 scripts/gen-credits.mjs가 public/models/*.glb 메타데이터에서 빌드 때 자동 생성한다.
+import gen from './credits.gen.json';
 export const CREDITS: { name: string; author: string; license: string; url?: string }[] = [
-  { name: '황새치', author: 'Carlos.Maciel', license: 'CC BY 4.0', url: 'https://sketchfab.com/Carlos.Maciel' },
-  { name: '홍어(가오리)', author: 'Ian Christopher', license: 'CC BY 4.0', url: 'https://sketchfab.com/ianchrisjohn' },
-  { name: '개복치', author: 'fikriazzikri', license: 'CC BY 4.0', url: 'https://sketchfab.com/fikriazr21' },
-  { name: '백상아리', author: 'LasquetiSpice', license: 'CC BY 4.0', url: 'https://sketchfab.com/LasquetiSpice' },
-  { name: '오징어잡이 배', author: 'masterjack20', license: 'CC BY 4.0', url: 'https://sketchfab.com/masterjack20' },
-  { name: '뜰채', author: 'kai9987kai', license: 'CC BY 4.0', url: 'https://sketchfab.com/kai9987kai' },
-  { name: '그 외 대부분의 물고기', author: 'ffish.asia / floraZia.com', license: 'CC0 (표기 의무 없음, 감사 표기)', url: 'https://sketchfab.com/ffishAsia-and-floraZia' },
+  ...(gen.ccby as { name: string; author: string; license: string; url?: string }[]),
+  { name: '물고기 대부분', author: 'ffish.asia / floraZia.com', license: 'CC0 (표기 의무 없음, 감사 표기)', url: 'https://sketchfab.com/ffishAsia-and-floraZia' },
+  { name: '어종팩 · 밍크고래', author: 'polyy.ai · Innerscene Corp', license: 'CC0 (표기 의무 없음, 감사 표기)' },
+  { name: '캐스팅 동작', author: 'Quaternius', license: 'CC0 (표기 의무 없음, 감사 표기)', url: 'https://quaternius.itch.io/universal-animation-library-2' },
 ];

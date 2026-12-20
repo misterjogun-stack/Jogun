@@ -221,10 +221,11 @@ export class Menus {
     return `<div class="wrap" style="max-width:460px;padding-top:6vh"><div class="hd"><h2>${r.count ? '오늘의 손맛!' : '오늘은 꽝…'}</h2></div>
       <div class="card resultc">
         <div class="score"><small>점수</small><b>${r.score}</b>${best ? '<span class="badge rec">최고 기록!</span>' : ''}</div>
-        <div class="big3"><div><b>${r.count}</b><small>마리</small></div><div><b>${r.maxLen ? r.maxLen.toFixed(0) : '-'}</b><small>최대 cm</small></div><div><b>${r.newDex}</b><small>새 도감</small></div></div>
+        <div class="big3"><div><b>${r.count}</b><small>마리</small></div><div><b>${r.maxLen ? r.maxLen.toFixed(1) : '-'}</b><small>최대 cm</small></div><div><b>${r.newDex}</b><small>새 도감</small></div></div>
+        <div class="big3" style="margin-top:6px"><div><b>${won(st.reward)}</b><small>🧊 가져간 보상 (정산)</small></div><div><b>${st.xp}</b><small>경험치</small></div><div><b>${st.released}</b><small>💙 놓아준 수</small></div></div>
         ${st.best ? `<p style="margin:8px 0 0;text-align:center">오늘의 대표: <b>${SP[st.best.sp].name} ${st.best.len}cm</b></p>` : '<p class="muted" style="text-align:center">물속 카메라에서 물고기가 다가오면 준비했다가, <b>!!</b> 가 뜰 때 탭!</p>'}
         <p style="text-align:center;margin:8px 0 0">${r.legend ? `🌟 전설 ${r.legend} · ` : ''}${r.big ? `⭐ 대물 ${r.big} · ` : ''}🔥 최대 콤보 x${r.maxCombo || 0}${r.released ? ` · 💙 놓아준 고기 ${r.released}` : ''}</p>
-        <div class="daily ${dDone ? 'done' : ''}" style="margin-top:10px"><span>🎯 오늘의 미션</span><b>${m.label}</b><em>${dDone ? '달성 완료!' : '다음 판에 도전!'}</em></div>
+        <div class="daily ${dDone ? 'done' : ''}" style="margin-top:10px"><span>🎯 오늘의 미션</span><b>${m.label}</b><em>${o.dailyRun ? '이번 판 달성! +' + won(DAILY_REWARD) : dDone ? '오늘 이전 판에서 이미 달성' : '이번 판 ' + (m.id === 'len30' ? r.maxLen.toFixed(1) : m.get(r)) + ' / ' + m.goal}</em></div>
       </div>
       <div class="tmenu" style="max-width:none"><button class="big go" data-act="again">🎣 한 판 더!</button><button class="big alt" data-go="title">처음으로</button></div></div>`;
   }
@@ -668,7 +669,7 @@ export class Menus {
     this.confirm('홈 화면에 앱으로 설치', p === 'ios' ? ios : p === 'android' ? and : other, [['ok', '알겠어요', () => { }]]);
   }
   howto() {
-    this.confirm('조작법', `<b>① 채비 내리기</b> — 봉돌이 바닥에 닿으면 "툭" 소리와 함께 멈춰요. 중층 고기는 원하는 수심에서 <b>멈춤</b>.<br><b>② 로드 패드</b>(왼쪽) — 위로 쓸어 올리면 고패질·저킹. 입질 때 <b>빠르게 툭 올리면 챔질!</b> (화면을 위로 빠르게 쓸어도 챔질)<br><b>③ 릴 패드</b>(오른쪽) — 누르면 감기, 원을 그리며 돌리면 더 빠르게.<br><b>④ 파이팅</b> — 장력 막대가 빨갛게 되면 줄이 터져요. 드랙(−/+)으로 풀려 나갈 힘을 조절하고, 고기가 차고 나갈 땐 감기를 멈추세요. 줄이 늘어지면 바늘이 빠져요.<br><b>⑤ 랜딩</b> — 수면에 뜨면 뜰채·들어뽕·갸프 중 알맞은 방법으로!`, [['ok', '알겠어요', () => { }]]);
+    this.confirm('조작법', document.body.classList.contains('simple') ? `<b>① 던지기·채비 내리기</b> — 화면 가운데 아래의 큰 버튼을 눌러요.<br><b>② 입질</b> — <b>!!</b> 가 뜨면 같은 큰 버튼(챔질)을 바로 탭!<br><b>③ 릴 감기</b> — <b>왼쪽 아래 둥근 릴 패드</b>를 꾹 누르거나 원을 그리며 돌려요. 가운데 \"릴 돌리기\" 버튼도 같은 역할이에요.<br><b>④ 파이팅</b> — 아래 <b>줄 긴장도</b> 막대를 초록에 두세요. 노랑이면 릴에서 손을 떼고, 빨강이면 줄이 터져요. 화면 안내 칩이 물고기가 도망가는 방향을 알려줘요.<br><b>⑤ 건져 올리기</b> — 물고기가 가까이 오면 힌트가 먼저 뜨고, 수면에 뜨면 가운데 큰 버튼이 \"건져 올린다!\"로 바뀌어요.` : `<b>① 채비 내리기</b> — 봉돌이 바닥에 닿으면 "툭" 소리와 함께 멈춰요. 중층 고기는 원하는 수심에서 <b>멈춤</b>.<br><b>② 로드 패드</b>(왼쪽) — 위로 쓸어 올리면 고패질·저킹. 입질 때 <b>빠르게 툭 올리면 챔질!</b> (화면을 위로 빠르게 쓸어도 챔질)<br><b>③ 릴 패드</b>(오른쪽) — 누르면 감기, 원을 그리며 돌리면 더 빠르게.<br><b>④ 파이팅</b> — 장력 막대가 빨갛게 되면 줄이 터져요. 드랙(−/+)으로 풀려 나갈 힘을 조절하고, 고기가 차고 나갈 땐 감기를 멈추세요. 줄이 늘어지면 바늘이 빠져요.<br><b>⑤ 랜딩</b> — 수면에 뜨면 뜰채·들어뽕·갸프 중 알맞은 방법으로!`, [['ok', '알겠어요', () => { }]]);
   }
 
   onClick(e: Event) {

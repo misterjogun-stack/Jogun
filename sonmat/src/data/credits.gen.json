@@ -1,0 +1,68 @@
+{
+ "ccby": [
+  {
+   "id": "baeksang",
+   "name": "백상아리",
+   "author": "LasquetiSpice",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/LasquetiSpice"
+  },
+  {
+   "id": "dipnet",
+   "name": "뜰채",
+   "author": "kai9987kai",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/kai9987kai"
+  },
+  {
+   "id": "gaebokchi",
+   "name": "개복치",
+   "author": "fikriazzikri",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/fikriazr21"
+  },
+  {
+   "id": "hongeo",
+   "name": "홍어(가오리)",
+   "author": "Ian Christopher",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/ianchrisjohn"
+  },
+  {
+   "id": "hwangsaechi",
+   "name": "황새치",
+   "author": "Carlos.Maciel",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/Carlos.Maciel"
+  },
+  {
+   "id": "squidboat",
+   "name": "오징어잡이 배",
+   "author": "masterjack20",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/masterjack20"
+  }
+ ],
+ "cc0": 28,
+ "unknown": [
+  "bluewhale",
+  "buoy",
+  "cheongsaechi",
+  "cheongsang",
+  "consoleboat",
+  "cooler",
+  "dolphin",
+  "gapo",
+  "gosangeo",
+  "humpback",
+  "hwangdarang",
+  "lighthouse",
+  "muneo",
+  "ojing",
+  "sanggwaengi",
+  "seabass",
+  "smallboat",
+  "sportboat",
+  "trawler"
+ ]
+}

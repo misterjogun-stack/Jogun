@@ -302,7 +302,7 @@ export class Hud {
     this.dVal.textContent = `드랙 ${sim.drag.toFixed(1)}kg`;
     const cnt = this.ctl.isCounter();
     const lo = sim.lineOut; const band = Math.floor(lo / 10) + 1;
-    this.mLine.textContent = cnt ? `원줄 ${lo.toFixed(1)}m` : `원줄 약 ${Math.round(lo)}m (${band}번째 색)`;
+    this.mLine.textContent = cnt ? `원줄 ${lo.toFixed(1)}m` : `원줄 약 ${Math.round(lo)}m`;
     this.mDepth.textContent = sim.phase === 'fight' || sim.phase === 'surface' ? `고기 수심 ${(-sim.fish[0]?.pos.y || 0).toFixed(1)}m` : `채비 ${sim.rigDepth.toFixed(1)}m`;
     this.mBottom.textContent = `바닥 ${sim.bottom.toFixed(1)}m`;
     const [kg, cap] = this.ctl.coolerInfo();
@@ -371,7 +371,8 @@ export class Hud {
       <div class="img sil">${o.img}</div>
       <div class="nm hide">${o.name}</div>${o.len ? `<div class="ln hide">${o.len}<small>cm</small></div>` : ''}
       <div class="tags hide">${o.isNew ? `<span class="new">${(o as any).newLbl || '📖 도감 신규!'}</span>` : ''}${o.combo > 1 ? `<span class="cb">🔥 콤보 x${o.combo}</span>` : ''}<span class="pt">+${o.points}점</span></div>
-      <div class="ch">${(o as any).only ? `<button data-k="0" class="rel wide">${(o as any).only}</button>` : o.legal ? '<button data-k="0" class="rel">💙 놓아주기</button><button data-k="1" class="keep">🧊 가져가기</button>' : '<button data-k="0" class="rel wide">💙 아직 어려요, 놓아주기</button>'}</div></div>`;
+      ${(o as any).basis ? `<div class="basis">${(o as any).basis}</div>` : ''}
+      <div class="ch">${(o as any).only ? `<button data-k="0" class="rel wide">${(o as any).only}</button>` : o.legal ? '<button data-k="0" class="rel">💙 놓아주기</button><button data-k="1" class="keep">🧊 가져가기</button><p class="kdesc">🧊 가져가기 = 돈 ₩' + ((o as any).reward || 0).toLocaleString('ko-KR') + ' + 경험치 · 💙 놓아주기 = 경험치 ×1.3 + 10점</p>' : '<button data-k="0" class="rel wide">💙 아직 어려요, 놓아주기</button>'}</div></div>`;
     el.querySelector('.ch')?.insertAdjacentHTML('beforeend', '<button data-sh="1" class="shr">📣 자랑하기</button>');
     el.className = 'on';
     let closed = false; const close = (keep: boolean) => { if (closed) return; closed = true; el.className = ''; el.innerHTML = ''; done(keep); };

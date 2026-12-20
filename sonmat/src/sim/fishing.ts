@@ -278,9 +278,9 @@ export class FishingSim {
       b.windowT -= dt;
       if (b.windowT <= 0) {
         b.open = false;
-        // 자동 걸림 확률
+        // 자동 걸림: 입력 없이 놓친 타이밍은 헛챔질. 스스로 박히는 채비(타이라바·사비키 등)만 예외
         const self = style === 'tairaba' ? (reeling ? .85 : .25) : style === 'sabiki' ? .7 : style === 'strike' ? .5 : s.id === 'ureok' ? .35 : style === 'ribbon' ? (reeling ? .35 : .15) : .08;
-        if (Math.random() < Math.min(.9, self + (this.easy ? .35 : 0))) { this.hookFish(b, .62 + Math.random() * .15); return; }
+        if (self >= .5 && Math.random() < self) { this.hookFish(b, .62 + Math.random() * .15); return; }
         if (this.gear.bait.cat === 'natural' && Math.random() < .55) { this.baitOk = false; this.emit('baitgone'); }
         this.endBite(); return;
       }
@@ -592,7 +592,7 @@ export class FishingSim {
       // 드랙
       if (T > this.drag) { const ex = stretch - this.drag / kEff; this.lineOut += ex; slip += ex; T = this.drag; }
       // 릴
-      const tiredEz = (this.fish[0]?.stamina ?? 1) < (this.easy ? .25 : .2);
+      const tiredEz = (this.fish[0]?.stamina ?? 1) < (this.easy ? .24 : .2);
       if (this.reel > 0 && (T < this.drag * .97 || tiredEz)) this.lineOut = Math.max(.8, this.lineOut - reelV * (tiredEz ? 4 : 1) * h);
       // 물고기 운동
       const v = lead.vel;
@@ -620,7 +620,7 @@ export class FishingSim {
       for (const f of this.fish) {
         const exert = this.behaviorMul(f) * (.5 + .5 * Math.min(1.5, T / f.fMax)) + (T >= this.drag * .97 ? .35 : 0) + Math.min(.4, T / f.fMax * .25);
         const sideK = this.sideGood > 0 ? 1.9 : this.sideGood < 0 ? .8 : 1;
-        f.stamina = Math.max(0, Math.min(1, f.stamina - h * exert * sideK * Math.pow(this.reelMul, 1.3) / (f.staminaMax * (this.easy ? .35 : 1)) + (f.behavior === 'rest' && T < f.fMax * .3 ? h * .01 : 0)));
+        f.stamina = Math.max(0, Math.min(1, f.stamina - h * exert * sideK * Math.pow(this.reelMul, 1.3) / (f.staminaMax * (this.easy ? .5 : 1)) + (f.behavior === 'rest' && T < f.fMax * .3 ? h * .01 : 0)));
       }
       stretch = D - this.lineOut;
       this.slack = Math.max(0, -stretch);
@@ -662,12 +662,14 @@ export class FishingSim {
       this.fish.push(nf); this.multiLeft--; this.emit('multi', `한 마리 더! (${this.fish.length}마리)`, 'good');
     }
     // 간단 모드: 지친 고기는 감는 만큼 곧장 끌려온다
-    if (this.phase === 'fight' && this.reel > 0 && lead.stamina < (this.easy ? .25 : .2)) {
+    if (this.phase === 'fight' && this.reel > 0 && lead.stamina < (this.easy ? .24 : .2)) {
       const v = new THREE.Vector3(this.tipPos.x - lead.pos.x, 0, this.tipPos.z - lead.pos.z); const d = v.length();
-      if (d > 1) { v.multiplyScalar(Math.min(d - 1, 3.2 * dt * this.reelMul) / d); for (const f of this.fish) f.pos.add(v); }
+      if (d > 1) { v.multiplyScalar(Math.min(d - 1, 2.6 * dt * this.reelMul) / d); for (const f of this.fish) f.pos.add(v); }
       for (const f of this.fish) f.pos.y += (-.6 - f.pos.y) * Math.min(1, dt * .8);
       this.lineOut = Math.min(this.lineOut, Math.hypot(lead.pos.x - this.tipPos.x, lead.pos.z - this.tipPos.z, lead.pos.y - this.tipPos.y) + 1);
     }
+    // 수면 직전 사전 힌트: 곧 '건져 올리기' 버튼이 나온다고 미리 알림 (물고기별 1회)
+    if (this.phase === 'fight' && !(lead as any)._nh && Math.hypot(lead.pos.x - this.tipPos.x, lead.pos.z - this.tipPos.z, lead.pos.y - this.tipPos.y) < 2.5) { (lead as any)._nh = 1; this.msg('거의 다 왔어요! 곧 <b>건져 올리기</b> 버튼이 나와요 — 계속 감기', 'info'); }
     // 수면 도달
     const horiz = Math.hypot(lead.pos.x - this.tipPos.x, lead.pos.z - this.tipPos.z);
     if (!this.boss && this.phase === 'fight' && lead.pos.y > -2.2 && horiz < 6 && this.lineOut < (this.easy ? 12 : 9) && (lead.stamina < .38 || lead.w < .6 && lead.stamina < .7)) {

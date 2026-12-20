@@ -12,6 +12,7 @@ const LIST: Daily[] = [
 ];
 export const DAILY_REWARD = 30000;
 export function dayKey(d = new Date()) { return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; }
+export type DailyT = Daily;
 export function todayMission(d = new Date()): Daily {
   const k = Number(dayKey(d)); let h = k * 2654435761 % 4294967296;
   return LIST[h % LIST.length];
