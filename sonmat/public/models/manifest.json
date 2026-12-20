@@ -1,1 +1,2 @@
-{"nongeo": {"file": "seabass.glb", "rot": 90}, "dolphin": {"file": "dolphin.glb", "rot": 90}}
+{"nongeo": {"file": "seabass.glb", "rot": 90}, "dolphin": {"file": "dolphin.glb", "rot": 90},
+ "galchi": {"file": "galchi.glb", "rot": 180}, "nakji": {"file": "nakji.glb", "rot": 0}, "bungjang": {"file": "bungjang.glb", "rot": 180}, "gadarang": {"file": "gadarang.glb", "rot": 180}}

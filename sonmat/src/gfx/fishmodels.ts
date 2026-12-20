@@ -16,6 +16,7 @@ export async function preloadRealFish(): Promise<string[]> {
   await Promise.all(Object.entries(REAL_SRC).map(async ([id, url]) => {
     try {
       const g = await loader.loadAsync(url); const root = g.scene;
+      const junk: any[] = []; root.traverse((o: any) => { if (o.isMesh && (o.geometry.index?.count ?? o.geometry.attributes.position.count) <= 36) junk.push(o); }); junk.forEach(o => o.parent?.remove(o)); // 스캔에 딸려온 작은 상자 제거
       root.traverse((o: any) => { if (o.isMesh) { o.userData.shared = true; o.castShadow = true; if (o.material) { const m = o.material; m.userData.shared = true; if ('metalness' in m) { m.metalness = Math.min(m.metalness, .25); m.roughness = Math.max(m.roughness ?? .5, .45); } if (m.color) m.color.multiplyScalar(1.25); } } });
       const pivot = new THREE.Group(); pivot.add(root); root.rotation.y = rotOf[id] ?? REAL_ROT;
       root.updateMatrixWorld(true);
@@ -488,14 +489,14 @@ function buildCrab(sp: Species, U: FU, g: THREE.Group) {
 
 export function makeFishModel(sp: Species, lenCm: number): FishModel {
   const U = makeUniforms(sp); const inner = new THREE.Group(); const group = new THREE.Group(); group.add(inner);
-  if (sp.body === 'flat') buildFlat(sp, U, inner);
+  if (REAL[sp.id]) inner.add(REAL[sp.id].clone(true));
+  else if (sp.body === 'flat') buildFlat(sp, U, inner);
   else if (sp.body === 'angler') buildAngler(sp, U, inner);
   else if (sp.body === 'octopus') buildOctopus(sp, U, inner);
   else if (sp.body === 'squid' || sp.body === 'cuttle') buildSquid(sp, U, inner);
   else if (sp.body === 'crab') buildCrab(sp, U, inner);
-  else if (REAL[sp.id]) inner.add(REAL[sp.id].clone(true));
   else if (!(REAL_LIKE.has(sp.id) && buildRealLike(sp, U, inner))) buildFish(sp, U, inner);
-  const isReal = !!REAL[sp.id] && !['flat', 'angler', 'octopus', 'squid', 'cuttle', 'crab'].includes(sp.body);
+  const isReal = !!REAL[sp.id];
   let scale = Math.min((sp as any).bossScale || 2.2, lenCm / 100);
   if ((sp as any).bossScale) scale = (sp as any).bossScale;
   else if (sp.body === 'squid') scale = lenCm / 100 / .55; else if (sp.body === 'cuttle') scale = lenCm / 100 / .5;
