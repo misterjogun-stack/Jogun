@@ -1,3 +1,5 @@
+// 3D 모델이 실제 종이 아니라 근연·외형 대체인 어종 — 도감에서 실제 종처럼 보이지 않게 표기
+const MODEL_STANDIN: Record<string, string> = { ureok: '볼락', ojing: '훔볼트오징어', hanchi: '훔볼트오징어', nongeo: '대서양연어', samchi: '고등어', busiri: '잿방어', yeolgi: '볼락', gopsang: '별상어', heunbsang: '흉상어속 다른 종', dolphin: '큰돌고래', hongeo: '노랑가오리류', bluewhale: '긴수염고래', kkachisang: '흑기흉상어', cheongeo: '대서양청어', sseobaengi: '노르웨이볼락', ssugimi: '스톤피시', myeongtae: '대서양대구', imyeonsu: '대서양고등어', okdom: '레드스내퍼' };
 // 메뉴 화면 — 타이틀 · 포인트 · 채비 · 상점 · 도감 · 기록 · 미션 · 설정 · 결과
 import { CREDITS } from '../data/credits';
 import { SPECIES, SP, Species, isClosed, legalLimit, BOSSES } from '../data/species';
@@ -445,7 +447,7 @@ export class Menus {
     const closed = s.closed ? s.closed.map(([a, b, c, e]) => `${a}/${b}~${c}/${e}`).join(', ') : '';
     return `<div class="wrap"><div class="hd"><button class="ib" data-act="dexback" aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>${d ? s.name : '???'}</h2></div>
       <div class="card" style="text-align:center"><img data-th="${s.id}" style="width:100%;max-width:420px;aspect-ratio:1.6;object-fit:contain"></div>
-      <div class="card"><div class="muted">${s.alias} · <i>${s.sci}</i></div><p style="line-height:1.6;margin:8px 0">${d ? s.desc : '아직 잡지 못한 어종이에요. 아래 정보를 참고해 도전해 보세요.'}</p>
+      <div class="card"><div class="muted">${s.alias} · <i>${s.sci}</i></div>${MODEL_STANDIN[s.id] ? `<div class="muted" style="font-size:12px;margin-top:4px">※ 3D 모습은 근연종(${MODEL_STANDIN[s.id]}) 모델로 대신 보여 줘요</div>` : ''}<p style="line-height:1.6;margin:8px 0">${d ? s.desc : '아직 잡지 못한 어종이에요. 아래 정보를 참고해 도전해 보세요.'}</p>
         <div class="kv"><span>서식 수심 ${s.depth[0]}~${s.depth[1]}m</span><span>${{ bottom: '바닥층', mid: '중층', surface: '표층' }[s.zone]}</span><span>적정 수온 ${s.temp[2]}℃</span><span>크기 ${s.len[0]}~${s.len[1]}cm</span></div>
         <div class="muted" style="margin-top:8px">계절별 출현 (빗금 = 금어기) · 이번 달 ${nowM}월</div><div class="months">${months}</div><div class="mlab">${Array.from({ length: 12 }, (_, i) => `<span>${i + 1}</span>`).join('')}</div>
         ${lim ? `<div class="warnbox w" style="margin-top:10px">포획금지체장: ${s.legalNote || lim + 'cm 이하'} — 이보다 작으면 반드시 방생${closed ? `<br>금어기: ${closed}` : ''}<br><small>2024년 수산자원관리법 시행령 기준. 실제 출조 전에는 최신 규정을 확인하세요.</small></div>` : closed ? `<div class="warnbox w" style="margin-top:10px">금어기: ${closed}</div>` : ''}

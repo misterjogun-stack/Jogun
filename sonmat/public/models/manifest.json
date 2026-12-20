@@ -194,5 +194,45 @@
  "hanchi": {
   "file": "ojing.glb",
   "rot": 0
+ },
+ "mansaegi": {
+  "file": "mansaegi.glb",
+  "rot": 90
+ },
+ "kraken": {
+  "file": "kraken.glb",
+  "rot": 90
+ },
+ "kkachisang": {
+  "file": "kkachisang.glb",
+  "rot": 90
+ },
+ "ssugimi": {
+  "file": "ssugimi.glb",
+  "rot": 90
+ },
+ "myeongtae": {
+  "file": "myeongtae.glb",
+  "rot": 90
+ },
+ "imyeonsu": {
+  "file": "imyeonsu.glb",
+  "rot": 90
+ },
+ "okdom": {
+  "file": "okdom.glb",
+  "rot": 90
+ },
+ "chambok": {
+  "file": "chambok.glb",
+  "rot": 0
+ },
+ "cheongeo": {
+  "file": "cheongeo.glb",
+  "rot": 0
+ },
+ "sseobaengi": {
+  "file": "sseobaengi.glb",
+  "rot": 0
  }
 }
