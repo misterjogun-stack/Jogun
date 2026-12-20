@@ -12,6 +12,7 @@ export interface Ctl {
   look(dx: number, dy: number): void; hookset(): void; menu(): void; landing(m: 'net' | 'lift' | 'gaff'): void;
   netKind(): string; isCounter(): boolean; coolerInfo(): [number, number];
   speed(): { reelSpeed: number; sinkSpeed: number; stopAt: string }; setSpeed(k: string, v: number | string): void;
+  screen(n: string): void; info(): { lv: number; best: string; spot: string };
 }
 export class Hud {
   el = $('hud'); ctl: Ctl;
@@ -32,6 +33,10 @@ export class Hud {
     this.uw = new Underwater($('uw') as HTMLCanvasElement);
     $('sonarBox').addEventListener('click', () => { if (this.simple) return; this.uwOn = !this.uwOn; $('sonarBox').classList.toggle('uw', this.uwOn); sfx.click(); });
     $('bMore').addEventListener('click', () => { sfx.click(); $('tools').classList.toggle('open'); });
+    // v76 하단 탭바 (레퍼런스): 가방=도감, 지도=포인트 이동, 장비=채비, 설정
+    document.querySelectorAll<HTMLButtonElement>('#tabBar button').forEach(b => b.addEventListener('click', () => { sfx.click(); const t = b.dataset.tab!;
+      if (t === 'map') { if (this.ctl.canSail()) this.ctl.sail(); else this.toast('이 포인트는 걸어서 낚시해요 · 다른 포인트는 입항 후 지도에서 골라요', 'info', 2400); return; }
+      this.ctl.screen(t); }));
     $('bSpd').addEventListener('click', e => { e.stopPropagation(); sfx.click(); const p = $('spdPop'); if (p.hidden) this.renderSpd(); p.hidden = !p.hidden; });
     $('spdPop').addEventListener('click', e => {
       e.stopPropagation(); const b = (e.target as HTMLElement).closest('button') as HTMLElement | null; if (!b) return;
@@ -184,6 +189,10 @@ export class Hud {
       else if (s.phase === 'fishing' && !s.isCastRig() && !s.approach && !s.onBottom) { sfx.click(); s.actDrop(); } // 멈춘 뒤 탭 = 더 내리기
     };
     this.bMain.addEventListener('pointerup', sup); this.bMain.addEventListener('pointercancel', sup);
+    { let lx = 0, ly = 0, on = false; // v76: 큰 '릴 감기' 버튼 위에서 손가락을 돌리거나 문지르면 그만큼 감긴다 (원형 패드와 같은 손맛)
+      this.bMain.addEventListener('pointerdown', e => { const s = this.ctl.sim(); if (!this.simple || !s || !['fight', 'surface'].includes(s.phase)) return; on = true; lx = e.clientX; ly = e.clientY; this.reelHeld = true; this.burstT = .4; });
+      this.bMain.addEventListener('pointermove', e => { if (!on) return; const d = Math.hypot(e.clientX - lx, e.clientY - ly); lx = e.clientX; ly = e.clientY; this.angVel = this.angVel * .7 + d / 22 * 60 * .3; this.reelAng += d / 22; });
+      const off = () => { if (on) { on = false; this.reelHeld = false; this.angVel = 0; } }; this.bMain.addEventListener('pointerup', off); this.bMain.addEventListener('pointercancel', off); }
     this.bMain.addEventListener('pointerdown', e => {
       if (this.simple) return;
       const s = this.ctl.sim(); if (!s) return; sfx.init();
@@ -295,6 +304,8 @@ export class Hud {
     }
     this.rodKnob.style.bottom = `${8 + sim.rodLift * 72}px`;
     this.uiT -= dt; if (this.uiT > 0) return; this.uiT = 1 / 12;
+    { const inf = this.ctl.info(); const lv = 'Lv.' + inf.lv; const pl = document.querySelector('#pLv b')!; if (pl.textContent !== lv) pl.textContent = lv;
+      const pc = document.querySelector('#pCatch b')!; const t = inf.best || '첫 고기 노리는 중'; if (pc.textContent !== t) pc.textContent = t; }
     const g = sim.gear; const lineStr = Math.min(g.line.str, g.leader.str);
     const T = sim.tension + sim.weightCue * .35 + sim.tapPulse * .25;
     const pct = this.lastPct = Math.min(100, T / (lineStr * (this.simple ? 1.2 * (1 + ((sim as any).rodLv - 1) * .08) : 1)) * 100);
@@ -357,8 +368,8 @@ export class Hud {
       case 'fishing': label = sim.approach ? '👀 물고기가 다가와요…' : !cast && !sim.onBottom ? `🎣 대기 중 ${sim.rigDepth.toFixed(0)}m · 탭하면 더 내려요` : '🎣 입질 기다리는 중'; cls += ' wait'; break;
       case 'biting': label = '지금! 탭!'; cls += ' hot'; break;
       case 'fight': if (sim.boss && sim.boss.moveT > 0) { label = sim.boss.move === 'ink' ? '🖤 잠깐 기다려요…' : '✋ 손 떼요!'; cls += ' hot'; break; }
-        label = this.reelHeld ? (this.reelSpeed > 1.2 ? '🔄🔄 빠르게 감는 중!' : '🔄 감는 중… (빨개지면 멈추기)') : '릴 돌리기 · 또는 꾹 누르기'; cls += ' hold'; break;
-      case 'surface': label = '건져 올린다!'; cls += ' hot'; break;
+        label = this.reelHeld && this.reelSpeed > 0 ? (this.reelSpeed > 1.2 ? '릴 감기 ⟳⟳' : '릴 감기 ⟳') : '릴 감기'; cls += ' hold reelbtn'; break;
+      case 'surface': label = '건져 올린다!'; cls += ' hot reelbtn'; break;
       case 'snag': label = '밑걸림! 탭해서 털기'; cls += ' alt'; break;
       case 'tangle': label = '엉킨 줄 푸는 중…'; dis = true; break;
       case 'moving': label = '포인트로 이동 중…'; dis = true; break;

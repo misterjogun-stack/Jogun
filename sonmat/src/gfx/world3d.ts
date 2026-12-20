@@ -164,9 +164,18 @@ export class World {
     this.waterCol.set(loc.water); this.deepCol.set(loc.deep);
     this.oceanU.uAlpha.value = THREE.MathUtils.clamp(1 - loc.clarity * .018, .52, .96);
   }
+  // 오후에 해 높이가 약 11°가 되는 시각 (빠른 낚시 3분 동안 노을로 넘어간다)
+  goldenHour(date: Date) { for (let h = 13; h < 20; h += .05) if (celestial(date, h).el / D2R < 11) return h; return 16.5; }
+  goldenMode = false; goldK = 0;
+  sunYaw = 0; // v76: 빠른 낚시는 해가 화면 왼쪽 앞에 오도록 하늘 전체를 돌린다
+  alignSun(date: Date, hour: number, viewDir: THREE.Vector3, leftRad = .5) {
+    this.sunYaw = 0; const s = celestial(date, hour); const d = this.geoDir(s.az, s.el); d.y = 0; d.normalize();
+    const v = viewDir.clone().setY(0).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), leftRad);
+    this.sunYaw = Math.atan2(d.x, d.z) - Math.atan2(v.x, v.z); this.sunYaw = -this.sunYaw;
+  }
   geoDir(az: number, el: number): THREE.Vector3 {
     const v = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
-    return v.applyAxisAngle(new THREE.Vector3(0, 1, 0), (this.facing - 270) * D2R);
+    return v.applyAxisAngle(new THREE.Vector3(0, 1, 0), (this.facing - 270) * D2R + this.sunYaw);
   }
   setTime(date: Date, hour: number, w: Weather, moonAge: number) {
     this.weather = w;
@@ -192,6 +201,10 @@ export class World {
     U.uHaze.value = .08 + w.fog * .8; U.uCloudCol.value.copy(pal.hor).lerp(new THREE.Color(1, 1, 1), this.day * .7).add(pal.glow.clone().multiplyScalar(.3));
     U.uCloudShade.value.copy(pal.zen).lerp(pal.hor, .5).multiplyScalar(.75 + this.day * .2);
     U.uWindV.value.set(Math.sin(w.windDir * D2R) * .002 * (1 + w.wind * .15), Math.cos(w.windDir * D2R) * .002 * (1 + w.wind * .15));
+    const goldK = Math.max(0, 1 - Math.abs(elDeg - 7) / 13) * (1 - gray) * (this.goldenMode ? 1 : .6); this.goldK = goldK; // v76: 골든아워 — 수평선·구름을 주황빛으로
+    U.uHorizon.value.lerp(new THREE.Color('#ffa860'), goldK * .7); U.uSunGlow.value.lerp(new THREE.Color('#ff8a30'), goldK * .8); U.uCloudCol.value.lerp(new THREE.Color('#ffb878'), goldK * .75);
+    U.uZenith.value.lerp(new THREE.Color('#3f6fa8'), goldK * .5); U.uCloudShade.value.lerp(new THREE.Color('#6a5a78'), goldK * .5);
+    if (this.goldenMode) U.uHaze.value = .03;
     this.horizon.copy(pal.hor);
     // 조명
     const sunI = Math.pow(THREE.MathUtils.clamp(elDeg / 12, 0, 1), .7) * 2.7 * (1 - w.cloud * .55);
@@ -200,15 +213,15 @@ export class World {
     else { this.sun.position.copy(moonDir).multiplyScalar(100); this.sun.color.set('#9fb4e0'); this.sun.intensity = moonI; }
     this.hemi.color.copy(pal.zen).lerp(new THREE.Color('#ffffff'), .3); this.hemi.groundColor.copy(this.deepCol).multiplyScalar(.6 + this.day * .4);
     this.hemi.intensity = .12 + this.day * 1.15 + moonLight * this.night * .15 + this.night * 1.0; // 밤에도 방파제·등대 실루엣이 보이게 기본 밝기
-    (this.scene.fog as THREE.FogExp2).color.copy(pal.hor).lerp(new THREE.Color('#22345a'), this.night * .6); (this.scene.fog as THREE.FogExp2).density = .00028 + w.fog * .0019 + (w.kind === 'rain' ? .0004 : 0);
+    (this.scene.fog as THREE.FogExp2).color.copy(pal.hor).lerp(new THREE.Color('#22345a'), this.night * .6); (this.scene.fog as THREE.FogExp2).density = (.00028 + w.fog * .0019 + (w.kind === 'rain' ? .0004 : 0)) * (this.goldenMode ? .35 : 1);
     if (this.underwater) { (this.scene.fog as THREE.FogExp2).color.set(this.night > .5 ? '#04182a' : '#145a78'); (this.scene.fog as THREE.FogExp2).density = .085; } // 물속: 10m 앞이 뿌옇게
-    this.renderer.toneMappingExposure = .9 + this.night * .95;
+    this.renderer.toneMappingExposure = .9 + this.night * .95 - this.goldK * .12;
     if (this.bloom) { const hi = this.quality >= 2 ? 1 : 0; this.bloom.strength = (.2 + this.night * .14 + hi * this.day * .1 + this.punch * .25) * this.landDim; this.bloom.threshold = this.landDim < 1 ? 1.0 : this.night > .5 ? .9 : 1.15 - hi * .12; }
-    if (this.grade) { const g = this.grade.uniforms; g.uTime.value = (performance.now() % 1e5) * .001; g.uSat.value = 1.12 - gray * .12 + this.night * .05 + this.vivid * .14; g.uCon.value = 1.06 + this.vivid * .04; g.uVig.value = .3 + this.night * .15; const gold = Math.max(0, 1 - Math.abs(elDeg - 6) / 14) * (1 - w.cloud * .5); g.uGain.value.set(1.04 * (1 + gold * .1), 1.0 * (1 + gold * .02), 0.96 * (1 - gold * .1)); }
+    if (this.grade) { const g = this.grade.uniforms; g.uTime.value = (performance.now() % 1e5) * .001; g.uSat.value = 1.12 - gray * .12 + this.night * .05 + this.vivid * .14 + this.goldK * .12; g.uCon.value = 1.06 + this.vivid * .04; g.uVig.value = .3 + this.night * .15; const gold = Math.max(0, 1 - Math.abs(elDeg - 6) / 14) * (1 - w.cloud * .5); g.uGain.value.set(1.04 * (1 + gold * .1), 1.0 * (1 + gold * .02), 0.96 * (1 - gold * .1)); }
     // 바다
     const O = this.oceanU;
     O.uDeep.value.copy(this.deepCol).multiplyScalar(.2 + .8 * this.day); O.uShallow.value.copy(this.waterCol);
-    O.uDayLight.value = Math.max(.22, this.day); O.uFogCol.value.copy(pal.hor).lerp(new THREE.Color('#22345a'), this.night * .6); O.uFogD.value = .00012 + w.fog * .0016 + (w.kind === 'rain' ? .0003 : 0);
+    O.uDayLight.value = Math.max(.22, this.day); O.uFogCol.value.copy(pal.hor).lerp(new THREE.Color('#22345a'), this.night * .6); O.uFogD.value = (.00012 + w.fog * .0016 + (w.kind === 'rain' ? .0003 : 0)) * (this.goldenMode ? .4 : 1);
     O.uDetail.value = .7 + Math.min(1, w.wind / 8) * .6;
     if (Math.abs(this.wf.h - w.wave) > .01 || this.wf.dir !== w.windDir) this.wf.set(w.wave, w.windDir);
     this.rain.U.uOp.value = w.rain; this.oceanU.uRain.value = w.rain;

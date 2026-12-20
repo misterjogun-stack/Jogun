@@ -31,7 +31,7 @@ export const rodCost = (lv: number) => 20000 * lv;
 export interface GameAPI {
   startBoss(id: string): void;
   save: SaveData; inTrip: boolean;
-  startTrip(locId: string, date: Date, depart: string): void;
+  startTrip(locId: string, date: Date, depart: string, golden?: boolean): void;
   thumb(sp: Species, sil: boolean): string;
   bigThumb(sp: Species): string;
   gearChanged(): void; resume(): void; endTrip(): void; applySettings(): void; resetAll(): void;
@@ -654,7 +654,9 @@ export class Menus {
       <p class="muted">놓친 고기 ${st.lost}마리 · 방생 ${st.released}마리 · 경험치 +${st.xp}</p></div>
       <div class="tmenu" style="max-width:none"><button class="big" data-go="map">다시 출항</button><button class="big alt" data-go="title">메인으로</button></div></div>`;
   }
+  quickFlow = false;
   prepQuickShow(locId: string) {
+    this.quickFlow = true;
     const s = this.s; if (!s.unlocked.includes(locId)) s.unlocked.push(locId); this.dateOff = 0; if (this.selLoc !== locId) { this.method = ''; this.target = ''; this.autoKey = ''; } this.selLoc = locId; (s as any).lastSpot = locId;
     { const l = LOC[locId]; const h = new Date().getHours(); const pref = h >= 17 || h < 4 ? 'night' : h < 7 ? 'dawn' : h < 12 ? 'morning' : 'afternoon';
       this.depart = !l || l.departures.includes(pref as any) ? 'now' : l.departures[0]; // 밤 전용 포인트(갈치)는 밤에 출항
@@ -700,7 +702,7 @@ export class Menus {
       return this.show(d.go);
     }
     if (d.spot) { this.prepQuickShow(d.spot); return; }
-    if (d.dep) { this.depart = d.dep; return this.show('map'); }
+    if (d.dep) { this.depart = d.dep; this.quickFlow = false; return this.show('map'); }
     if (d.loc) { this.selLoc = d.loc; this.target = ''; return this.show('gear'); }
     if (d.unlock) { const l = LOC[d.unlock]; if (s.money >= l.unlock) { s.money -= l.unlock; s.unlocked.push(l.id); persist(s, true); sfx.coin(); } return this.show('map'); }
     if (d.tg) { this.target = d.tg; return this.show('gear'); }
@@ -747,7 +749,7 @@ export class Menus {
       case 'dm30': this.dateOff += 30; return this.show('map');
       case 'dm0': this.dateOff = 0; return this.show('map');
       case 'auto': this.autoGear(); return this.show('gear');
-      case 'depart': { const l = LOC[this.selLoc]; this.hide(); (this.g as any).targetId = this.target; this.g.startTrip(l.id, this.date(), this.depart && this.depart !== 'now' && !l.departures.includes(this.depart as any) ? l.departures[0] : (this.depart || 'now')); return; }
+      case 'depart': { const l = LOC[this.selLoc]; this.hide(); (this.g as any).targetId = this.target; const dp = this.depart && this.depart !== 'now' && !l.departures.includes(this.depart as any) ? l.departures[0] : (this.depart || 'now'); this.g.startTrip(l.id, this.date(), dp, this.quickFlow && dp !== 'night' && this.s.settings.golden !== false && this.s.settings.mode === 'easy'); this.quickFlow = false; return; }
       case 'applyGear': (this.g as any).targetId = this.target; this.hide(); this.g.gearChanged(); this.g.resume(); return;
       case 'resume': this.hide(); this.g.resume(); return;
       case 'gearTrip': this.selLoc = this.g.tripEnv()!.loc.id; return this.show('gear');

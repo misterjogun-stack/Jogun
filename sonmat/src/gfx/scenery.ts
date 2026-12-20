@@ -15,8 +15,8 @@ export function makeIsland(radius: number, height: number, seed: number, style: 
   const near = radius < 60;
   const rings = near ? 22 : 26, segs = near ? 64 : 84; const pos: number[] = [], idx: number[] = [];
   const P = {
-    green: { rock: ['#6d6a62', '#57544d'], veg: ['#2e4a27', '#3d5f30', '#24391e', '#4a6b35'], shore: '#8a8475' },
-    karst: { rock: ['#7b7a74', '#5e5d58'], veg: ['#2f5226', '#3f6a2f', '#26421f', '#557a39'], shore: '#9a9585' },
+    green: { rock: ['#5f6a4e', '#4f5842'], veg: ['#2f5a2a', '#3f7332', '#264a22', '#558a3c'], shore: '#8a8475' },
+    karst: { rock: ['#6a6f5c', '#555a4a'], veg: ['#2f5a2a', '#3f7332', '#264a22', '#558a3c'], shore: '#9a9585' },
     west: { rock: ['#7a705d', '#605847'], veg: ['#4d5a3a', '#5e6b45', '#3f4a2e', '#6a7449'], shore: '#a59a80' },
     rock: { rock: ['#2c2e30', '#3b3d3f'], veg: ['#2f3a2a', '#3a4632', '#2a3326', '#3a4632'], shore: '#1d1f20' },
     volcano: { rock: ['#4a4641', '#3a3733'], veg: ['#3d5236', '#4e6340', '#2c3b26', '#56693f'], shore: '#3a3835' },
@@ -264,9 +264,18 @@ export function makeScenery(kind: string, seed: number): Scenery {
     const cap = new THREE.Mesh(new THREE.ConeGeometry(1.3, 1.2, 12), new THREE.MeshStandardMaterial({ color: '#b72a24' })); cap.position.y = 13.2; lhG.add(cap);
     const lgl = glowSprite('#ff5040', 30, 0); lgl.position.y = 11.8; lhG.add(lgl); lights.push(lgl); lhG.userData.blink = lgl; beams.push(lhG);
     // 주변: 항구 마을, 산, 묶여 있는 배(내항), 지나가는 어선(외항)
-    ridge(1500, Math.PI * .55, Math.PI * 1.25, 280, 'green');
-    islands(5, 900, 2800, 120, 340, inner ? 'green' : 'karst', inner ? .45 : 1.1, [-1.2, 1.2]);
+    ridge(1500, Math.PI * .55, Math.PI * 1.25, 150, 'green');
+    islands(5, 900, 2800, 120, 340, 'green', .42, [-1.2, 1.2]); // v76: 레퍼런스처럼 둥근 초록 섬
     townLights(-200, 600, 900, 120);
+    { // v76: 레퍼런스의 해안 마을·흰 등대 (오른쪽 산기슭)
+      for (let i = 0; i < 46; i++) { const a = Math.PI * .58 + rnd() * .34; const d = 1180 + rnd() * 140; const h = 7 + rnd() * 9; const c = ['#f2efe8', '#e9e4da', '#dfe6ea', '#f3e7d6'][Math.floor(rnd() * 4)];
+        const hb = box(14 + rnd() * 12, h, 12 + rnd() * 10, c, Math.cos(a) * d, h / 2 + 2 + rnd() * 10, Math.sin(a) * d); hb.rotation.y = -a; add(hb);
+        const roof = box(15 + rnd() * 10, 2, 13 + rnd() * 8, ['#8a3b2e', '#3c5a7a', '#6a6a6a'][Math.floor(rnd() * 3)], hb.position.x, hb.position.y + h / 2 + 1, hb.position.z); roof.rotation.y = hb.rotation.y; add(roof); }
+      const la = Math.PI * .62, ld = 1150; const wl = new THREE.Group(); wl.position.set(Math.cos(la) * ld, 6, Math.sin(la) * ld);
+      const tw = new THREE.Mesh(new THREE.CylinderGeometry(4, 5.5, 34, 16), new THREE.MeshLambertMaterial({ color: '#f6f4ee' })); tw.position.y = 17; wl.add(tw);
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 6, 16), new THREE.MeshLambertMaterial({ color: '#c8352b' })); top.position.y = 37; wl.add(top);
+      const gl2 = glowSprite('#fff2c0', 70, 0); gl2.position.y = 37; wl.add(gl2); lights.push(gl2); add(wl);
+    }
     for (let i = 0; i < 40; i++) { const a = Math.PI * .6 + rnd() * .8; const d = 420 + rnd() * 260; const h = 6 + rnd() * 18; const c = ['#e8e2d8', '#d7d0c4', '#b8c4cc', '#e6d2b8', '#c9d6c8'][Math.floor(rnd() * 5)];
       const b = box(10 + rnd() * 14, h, 10 + rnd() * 12, c, Math.cos(a) * d, h / 2 - 1, Math.sin(a) * d + 250); b.rotation.y = rnd(); add(b); }
     if (inner) { for (let i = 0; i < 9; i++) { const b = makeFarBoat(i % 2 ? '#f0f0ee' : '#e8e0c8', 0); b.position.set(-16 - (i % 3) * 9, 0, -30 + Math.floor(i / 3) * 22 + rnd() * 4); b.rotation.y = Math.PI / 2 + (rnd() - .5) * .2; b.scale.setScalar(.85); add(b); boats.push(b); } }
@@ -327,7 +336,7 @@ export function makeScenery(kind: string, seed: number): Scenery {
     for (let i = 0; i < 5; i++) { const m = makeIsland(40 + rnd() * 25, 35 + rnd() * 25, rnd() * 50, i % 2 ? 'green' : 'rock', 1.3); m.position.set(190 + rnd() * 60, -2, -260 + i * 130); add(m); }
     // 바다 쪽 바위섬 (여)
     for (let i = 0; i < 6; i++) { const a = -1 + rnd() * 2; const d = 70 + rnd() * 260; const r = 6 + rnd() * 20; const m = makeIsland(r, r * (.5 + rnd() * .8), rnd() * 50, i % 2 ? 'karst' : 'rock', .8 + rnd() * .7); m.position.set(-Math.cos(a) * d, 0, Math.sin(a) * d); add(m); }
-    islands(5, 1000, 3600, 200, 600, 'green', .5); islands(4, 700, 2600, 50, 180, 'karst', 1.2);
+    islands(5, 1000, 3600, 200, 600, 'green', .5); islands(4, 700, 2600, 50, 180, 'karst', .55);
     for (let i = 0; i < 4; i++) { const b = makeFarBoat('#f2f2f0', 6, '#fff2d0'); const a = Math.PI * .7 + rnd() * .6, d = 300 + rnd() * 1000; b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = rnd() * 6; add(b); boats.push(b); }
     // 밤: 멀리 등대 하나
     const lg = glowSprite('#ff5040', 30, 0); lg.position.set(-260, 18, -380); const lgG = new THREE.Group(); lgG.add(lg); lgG.userData.blink = lg; lights.push(lg); add(lgG); beams.push(lgG);
@@ -337,7 +346,7 @@ export function makeScenery(kind: string, seed: number): Scenery {
     townLights(-4000, 300, 1600, 140, '#ffe2b0');
     for (let i = 0; i < (kind === 'flat' ? 14 : 6); i++) { const b = makeFarBoat(rnd() < .5 ? '#f0f0ee' : '#e8e0c8'); const a = rnd() * 6.28, d = 150 + rnd() * 900; b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = rnd() * 6; add(b); boats.push(b); }
   } else if (kind === 'south') {
-    islands(6, 700, 4200, 180, 700, 'green', .5); islands(7, 600, 3200, 60, 220, 'karst', 1.3);
+    islands(6, 700, 4200, 180, 700, 'green', .5); islands(7, 600, 3200, 60, 220, 'karst', .55);
     for (let i = 0; i < 8; i++) { const b = makeFarBoat('#f2f2f0', 6, '#fff2d0'); const a = rnd() * 6.28, d = 300 + rnd() * 1500; b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = rnd() * 6; add(b); boats.push(b); }
   } else if (kind === 'reef') {
     // 가까운 검은 바위섬
@@ -345,7 +354,7 @@ export function makeScenery(kind: string, seed: number): Scenery {
       const a = -1.2 + rnd() * 2.4; const d = 60 + rnd() * 160; const r = 8 + rnd() * 26;
       const m = makeIsland(r, r * (.6 + rnd() * .9), rnd() * 50, i % 3 === 0 ? 'karst' : 'rock', .7 + rnd() * .8); m.position.set(-Math.cos(a) * d, 0, Math.sin(a) * d); add(m);
     }
-    islands(5, 1100, 3800, 200, 600, 'green', .5); islands(4, 800, 2600, 50, 160, 'karst', 1.2);
+    islands(5, 1100, 3800, 200, 600, 'green', .5); islands(4, 800, 2600, 50, 160, 'karst', .55);
     for (let i = 0; i < 4; i++) { const b = makeFarBoat('#f2f2f0', 4, '#fff2d0'); const a = rnd() * 6.28, d = 300 + rnd() * 900; b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = rnd() * 6; add(b); boats.push(b); }
   } else if (kind === 'fleet') {
     islands(2, 6000, 7000, 500, 900, 'green', .35);

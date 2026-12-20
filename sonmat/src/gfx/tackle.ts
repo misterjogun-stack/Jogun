@@ -12,7 +12,8 @@ export const PE_COLORS = ['#ff6d1f', '#2f7bff', '#2fd36a', '#ff2f6d', '#ffd23a']
 
 function glovedHand(side: number, grip = .8): THREE.Group {
   const g = new THREE.Group();
-  const glove = S('#ffffff', .92, 0, { color: '#30343b', map: fabricTex('#9a9a9a', 'glove') }), skin = S('#d6a585', .6), cuff = S('#ff6a2b', .75, 0, { map: fabricTex('#ffffff', 'cuff') });
+  // v76: 레퍼런스처럼 맨손 + 남색 소매
+  const glove = new THREE.MeshPhysicalMaterial({ color: '#c98f6c', roughness: .55, sheen: .5, sheenColor: new THREE.Color('#ffb592'), sheenRoughness: .6 }), skin = glove, cuff = S('#ffffff', .9, 0, { color: '#26303d', map: fabricTex('#a8a8a8', 'cuff') });
   const pad = S('#1b1d21', .7);
   const palm = new THREE.Mesh(new THREE.SphereGeometry(.05, 16, 12), glove); palm.scale.set(.92, .38, 1.05); palm.position.z = -.022; g.add(palm);
   const grip2 = new THREE.Mesh(new THREE.SphereGeometry(.03, 10, 8), pad); grip2.scale.set(1.2, .25, 1); grip2.position.set(0, -.016, -.03); g.add(grip2);
@@ -116,14 +117,14 @@ export class Tackle {
     this.loadGlb();
     // 전완: 맨살(손목~중간) + 걷어 올린 소매 + 접힌 소맷단
     const skin = new THREE.MeshPhysicalMaterial({ color: '#c08a68', roughness: .58, sheen: .4, sheenColor: new THREE.Color('#ffb08a'), sheenRoughness: .6 });
-    const slv = S('#ffffff', .95, 0, { color: '#34485c', map: fabricTex('#a8a8a8', 'sleeve') });
+    const slv = S('#ffffff', .95, 0, { color: '#1f2a38', map: fabricTex('#a8a8a8', 'sleeve') });
     const mkArm = () => {
       const g = new THREE.Group();
-      const sg = new THREE.CylinderGeometry(.027, .036, .62, 16, 1, true); sg.translate(0, .31, 0);
+      const sg = new THREE.CylinderGeometry(.027, .031, .11, 16, 1, true); sg.translate(0, .055, 0); // 손목만 살짝
       const sk = new THREE.Mesh(sg, skin); g.add(sk);
-      const cuffG = new THREE.CylinderGeometry(.045, .043, .07, 16, 1, false); cuffG.translate(0, .655, 0);
+      const cuffG = new THREE.CylinderGeometry(.046, .044, .06, 16, 1, false); cuffG.translate(0, .13, 0);
       g.add(new THREE.Mesh(cuffG, slv));
-      const sl = new THREE.CylinderGeometry(.044, .05, .4, 16, 1, true); sl.translate(0, .89, 0); g.add(new THREE.Mesh(sl, slv));
+      const sl = new THREE.CylinderGeometry(.05, .062, .95, 16, 1, true); sl.translate(0, .63, 0); g.add(new THREE.Mesh(sl, slv)); // 소매가 팔 전체를 덮는다 (작업복 재킷)
       return g;
     };
     this.armL = mkArm(); this.armR = mkArm(); this.root.add(this.armL, this.armR);

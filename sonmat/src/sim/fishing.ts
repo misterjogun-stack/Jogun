@@ -669,6 +669,11 @@ export class FishingSim {
       for (const f of this.fish) f.pos.y += (-.6 - f.pos.y) * Math.min(1, dt * .8);
       this.lineOut = Math.min(this.lineOut, Math.hypot(lead.pos.x - this.tipPos.x, lead.pos.z - this.tipPos.z, lead.pos.y - this.tipPos.y) + 1);
     }
+    // v76 히어로 점프: 파이팅 중 한 번, 가까이 끌려온 고기가 수면을 박차고 뛰어오른다 (몸통형 물고기만)
+    if (!this.boss && this.phase === 'fight' && !(lead as any)._hero && lead.jumpT <= 0 && this.fightT > 2.5 && this.lineOut < 26 && lead.len >= 18
+      && ['fusiform', 'deep', 'shark', 'rock'].includes(lead.sp.body)) {
+      (lead as any)._hero = 1; lead.pos.y = Math.max(lead.pos.y, -.4); lead.behavior = 'jump'; lead.jumpT = .95; lead.bt = 1.1; this.emit('jump', '점프! 로드를 숙이세요!', 'warn', { hero: true });
+    }
     // 수면 직전 사전 힌트: 곧 '건져 올리기' 버튼이 나온다고 미리 알림 (물고기별 1회)
     if (this.phase === 'fight' && !(lead as any)._nh && Math.hypot(lead.pos.x - this.tipPos.x, lead.pos.z - this.tipPos.z, lead.pos.y - this.tipPos.y) < 2.5) { (lead as any)._nh = 1; this.msg('거의 다 왔어요! 곧 <b>건져 올리기</b> 버튼이 나와요 — 계속 감기', 'info'); }
     // 수면 도달
