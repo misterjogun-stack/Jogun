@@ -162,7 +162,7 @@ class Game implements GameAPI {
     const tr = this.trip!; tr.simple = true; tr.relax = false; tr.boss = id; tr.left = B.time;
     { const s0 = this.sim!; if (s0.phase === 'moving') { s0.newSpot(); s0.phase = 'ready'; s0.moveT = 0; tr.travelLeft = 0; this.world.moving = 0; } }
     this.hud.endTutorial(); document.body.classList.remove('firstrun');
-    sfx.horn(2); vibrate(this.save.settings.vibrate, [80, 60, 120]);
+    sfx.bossWarn(); setTimeout(() => sfx.bossVoice(id, 1), 1200); vibrate(this.save.settings.vibrate, [80, 60, 120]);
     this.hud.cue(`⚠ 보스 출현! ${SP[id].name}`, 'warn', 2400); this.hud.toast(B.intro, 'cap', 3000);
     const go = () => {
       const s = this.sim; if (!s || this.trip !== tr) return;
@@ -332,12 +332,12 @@ class Game implements GameAPI {
       }
       case 'bossmove': {
         const mv = e.data?.move; if (mv === 'end') { hud.cue(e.text!, 'good', 1000); break; }
-        hud.cue(e.text!, mv === 'ink' ? 'warn' : 'bad', 1800); hud.toast(mv === 'ink' ? '앞이 안 보여요! 잠깐 기다렸다 감으세요' : '손을 떼세요! 이때 감으면 줄이 끊어져요', mv === 'ink' ? 'warn' : 'bad', 1800); vibrate(vib, mv === 'ink' ? 60 : [120, 40, 160]); sfx.thump(1.6);
+        hud.cue(e.text!, mv === 'ink' ? 'warn' : 'bad', 1800); hud.toast(mv === 'ink' ? '앞이 안 보여요! 잠깐 기다렸다 감으세요' : '손을 떼세요! 이때 감으면 줄이 끊어져요', mv === 'ink' ? 'warn' : 'bad', 1800); vibrate(vib, mv === 'ink' ? 60 : [120, 40, 160]); sfx.thump(1.6); if (this.trip?.boss) sfx.bossVoice(this.trip.boss, .9);
         this.moment(.35, .9); if (mv === 'jump' || mv === 'tail') { const f = s.fish[0]; if (f) this.spawnSplash(f.pos.clone().setY(0), 30, 4); sfx.splash(1.4); }
         if (mv === 'ink') { const el = document.getElementById('uwfx'); if (el) { el.classList.add('ink'); setTimeout(() => el.classList.remove('ink'), 2200); } }
         break;
       }
-      case 'bosssplash': { const p = new THREE.Vector3(e.data.x, 0, e.data.z); this.spawnSplash(p, 60, 7); this.ripple(p, 4); sfx.splash(2); sfx.thump(1.8); vibrate(vib, [160, 60, 220]); this.moment(.4, .8); break; }
+      case 'bosssplash': { const p = new THREE.Vector3(e.data.x, 0, e.data.z); this.spawnSplash(p, 60, 7); this.ripple(p, 4); sfx.bigSplash(1); sfx.thump(1.8); vibrate(vib, [160, 60, 220]); this.moment(.4, .8); break; }
       case 'bossstrain': hud.cue(e.text!, 'bad', 900); vibrate(vib, 200); break;
       case 'bosswin': {
         const tr = this.trip!; const id = e.data.sp; const B = BOSSES.find(b => b.id === id)!; const sec = Math.round(B.time - tr.left);
@@ -345,7 +345,7 @@ class Game implements GameAPI {
         this.save.money += reward; this.save.counters[k] = first ? sec : Math.min(this.save.counters[k], sec); persist(this.save, true);
         { const wk = weekKey(), rk = 'wkb_' + wk + '_' + id; if (!this.save.counters[rk] || sec < this.save.counters[rk]) { this.save.counters[rk] = sec; net.submitRank(wk, 'boss_' + id, 400 - sec, this.save.counters.rodLv ? `낚싯대 Lv.${this.save.counters.rodLv}` : '보스 도전'); } }
         tr.bossDone = true; document.getElementById('bossBar')!.hidden = true;
-        hud.cue('🏆 보스 격파!', 'good', 2600); sfx.mission(); vibrate(vib, [100, 60, 100, 60, 200]); this.moment(1.2, 1);
+        hud.cue('🏆 보스 격파!', 'good', 2600); sfx.fanfare(); vibrate(vib, [100, 60, 100, 60, 200]); this.moment(1.2, 1);
         this.bossWin = { id, sec, reward, first };
         const bf = s.bossFish; if (bf && this.fishM.length) { s.fish = [bf]; this.startLanding([{ sp: bf.sp, len: 95, w: B.w, trophy: true }], 'net'); s.fish = []; for (const m of this.land!.models) { m.group.scale.setScalar(.95 / B.scale); m.group.visible = true; m.group.traverse(o => { o.visible = true; }); if ((m.U as any).uUnder) (m.U as any).uUnder.value = 0; } }
         else { this.clearFish(); setTimeout(() => this.bossResult(true, id, sec, reward, first), 2000); }
@@ -628,7 +628,7 @@ class Game implements GameAPI {
     const pts = Math.round(items.reduce((a, x) => a + x.len, 0) * [1, 2, 5][rank] * tr.combo) + (f.isNew ? 50 : 0);
     R.count += items.length; R.maxLen = Math.max(R.maxLen, ...items.map(x => x.len)); R.score += pts; R.maxCombo = Math.max(R.maxCombo, tr.combo);
     if (rank === 2) R.legend++; else if (rank === 1) R.big++; if (f.isNew) R.newDex++;
-    if (rank === 2) { const fl = document.getElementById('flash')!; fl.className = 'gold'; fl.style.opacity = '1'; setTimeout(() => { fl.style.opacity = '0'; setTimeout(() => fl.className = '', 500); }, 450); sfx.mission(); vibrate(s.settings.vibrate, [60, 40, 60, 40, 120] as any); this.spawnSplash(this.world.tackle.tipWorld.clone().setY(0), 30, 2); }
+    if (rank === 2) { const fl = document.getElementById('flash')!; fl.className = 'gold'; fl.style.opacity = '1'; setTimeout(() => { fl.style.opacity = '0'; setTimeout(() => fl.className = '', 500); }, 450); sfx.fanfare(); vibrate(s.settings.vibrate, [60, 40, 60, 40, 120] as any); this.spawnSplash(this.world.tackle.tipWorld.clone().setY(0), 30, 2); }
     this.checkDaily();
     const sp = f.sp; const img = `<img src="${this.thumb(sp, false)}" alt="">`;
     // 먼저 줄자 위의 고기를 보여주고, 잠시 뒤 결과 카드 (카드는 위쪽에 작게)

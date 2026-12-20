@@ -164,7 +164,7 @@ export class Sound {
   // ── 효과음 ──
   click() { this.burst(2400, 3, .04, .18); }
   tick(str = 1) { this.burst(900, 4, .06, .5 * str); this.tone(160, .09, .35 * str, 'sine', 0, -60); }
-  thump(str = 1) { this.tone(90, .22, .6 * str, 'sine', 0, -40); this.burst(300, 1, .15, .3 * str, 'lowpass'); }
+  thump(str = 1) { if (str >= 1.2 && this.play('strike', Math.min(1, .5 * str), this.rnd(.92, 1.06))) { this.tone(70, .25, .35 * str, 'sine', 0, -30); return; } this.tone(90, .22, .6 * str, 'sine', 0, -40); this.burst(300, 1, .15, .3 * str, 'lowpass'); }
   bottom() { this.tone(120, .12, .5, 'triangle', 0, -50); this.burst(600, 2, .08, .25); }
   clutch() { if (!this.play('clutch', .9, this.rnd(.95, 1.05))) this.burst(1800, 5, .05, .3); }
   cast() { if (!this.play('cast', .9, this.rnd(.95, 1.05))) this.burst(1500, 1, .5, .25, 'bandpass'); }
@@ -184,7 +184,12 @@ export class Sound {
   snap() { if (!this.play('snap', 1)) { this.burst(5000, 1, .08, .8, 'highpass'); this.tone(1800, .12, .25, 'square', 0, -1500); } }
   net() { if (!this.play('net', .95)) { this.burst(1200, .8, .3, .4, 'lowpass'); this.splash(1.3); } }
   cooler() { if (!this.play('cooler', .9)) this.thump(.5); }
-  coin() { this.tone(1320, .12, .22, 'triangle'); this.tone(1760, .2, .2, 'triangle', .08); }
+  coin() { if (this.play('coins', .8, this.rnd(.96, 1.04))) return; this.tone(1320, .12, .22, 'triangle'); this.tone(1760, .2, .2, 'triangle', .08); }
+  fanfare() { if (!this.play('win_fanfare', .9)) this.mission(); }
+  bossWarn() { if (!this.play('boss_warn', 1)) this.horn(2); }
+  bigSplash(g = 1) { if (!this.play('big_splash', g, this.rnd(.9, 1.05))) this.splash(2); }
+  lastRoar = 0;
+  bossVoice(id: string, g = 1) { const c = this.ctx; if (!c || c.currentTime - this.lastRoar < 4) return; this.lastRoar = c.currentTime; if (id === 'bluewhale') this.play('whale_call', g, this.rnd(.92, 1.02)); else if (id === 'kraken') this.play('kraken_roar', g, this.rnd(.9, 1.05)); else this.play('big_splash', .5 * g, .8); }
   hookset() { if (!this.play('hookset', 1, this.rnd(.95, 1.08))) { this.burst(3500, 2, .12, .5, 'bandpass'); this.tone(240, .1, .3, 'sine', 0, -120); } }
   ink() { this.burst(500, 3, .4, .45, 'bandpass'); this.burst(200, 2, .3, .3, 'lowpass', .1); }
   horn(n = 1) {
@@ -214,7 +219,7 @@ export class Sound {
   navStart() { [660, 880].forEach((f, i) => this.tone(f, .18, .16, 'sine', i * .1)); }
   arrive() { [523, 659, 784].forEach((f, i) => this.tone(f, .28, .18, 'triangle', i * .12)); }
   warn() { this.tone(980, .08, .12, 'square'); this.tone(980, .08, .12, 'square', .14); }
-  mission() { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, .25, .18, 'triangle', i * .09)); }
+  mission() { if (this.play('chime', .8)) return; [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, .25, .18, 'triangle', i * .09)); }
 
   setReel(rate: number, load = 0) { this.reelRate = rate; this.reelLoad = load; }   // rate: 초당 클릭(손잡이 속도), load: 0~1 원줄 부하
   setElectric(on: number) { this.electric = on; }
