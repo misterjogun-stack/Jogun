@@ -11,6 +11,7 @@ import { isInstalled, platform, canPrompt, promptInstall } from '../core/pwa';
 import { weekKey, tourSpecies, standings, TOUR_REWARD } from '../core/tournament';
 import { todayMission, dayKey, DAILY_REWARD } from '../core/daily';
 import { net } from '../core/net';
+import { rawSave, restoreRaw } from '../core/save';
 import { shareCatchCard } from './sharecard';
 
 // 간단 모드 장소: 잡은 마릿수로 열림
@@ -33,6 +34,7 @@ export interface GameAPI {
 }
 export const nowHour = () => { const n = new Date(); return n.getHours() + n.getMinutes() / 60; };
 const clockLabel = () => { const n = new Date(); return `${n.getHours() < 12 ? '오전' : '오후'} ${n.getHours() % 12 || 12}:${String(n.getMinutes()).padStart(2, '0')}`; };
+const inApp = (): string => { const u = navigator.userAgent; return /Instagram/i.test(u) ? '인스타' : /KAKAOTALK/i.test(u) ? '카카오톡' : /FBAN|FBAV/i.test(u) ? '페이스북' : /NAVER\(inapp/i.test(u) ? '네이버' : /\bLine\//i.test(u) ? '라인' : ''; };
 const won = (n: number) => n.toLocaleString('ko-KR') + '원';
 const DEX_GOALS: [number, number][] = [[5, 30000], [10, 60000], [20, 120000], [30, 200000], [40, 300000], [50, 500000]];
 const dexGoals = (): [number, number][] => [...DEX_GOALS.filter(g => g[0] < SPECIES.length), [SPECIES.length, 1000000]];
@@ -107,12 +109,15 @@ export class Menus {
     const s = this.s; const dexN = Object.keys(s.dex).length; const lv = s.counters.rodLv || 1; const cost = rodCost(lv);
     const m = todayMission(); const done = !!s.counters['daily_' + dayKey()];
     const last = SPOTS.find(p => p.id === (s as any).lastSpot) || SPOTS[0];
+    if (!isInstalled() && platform() !== 'other' && !inApp() && s.stats.trips >= 3 && !s.counters.instShown) { s.counters.instShown = 1; persist(s, true); setTimeout(() => { if (this.cur === 'title') this.install(); }, 700); }
     return `<div class="wrap title simple">
       <div><div class="logo">바다 손맛<small>던지고 · 기다리고 · 낚아올리기</small></div></div>
       <div>
+        ${inApp() && !this.s.counters.inappX ? `<div class="inapp">📱 <b>${inApp()} 앱 안</b>에서 열렸어요. 오른쪽 위 <b>⋯</b> → <b>"${platform() === 'ios' ? 'Safari로 열기' : '다른 브라우저로 열기'}"</b>를 누르면 소리·진동·카드 공유가 잘 돼요 <button data-act="inappX" aria-label="닫기">✕</button></div>` : ''}
         <div class="daily ${done ? 'done' : ''}"><span>🎯 오늘의 미션</span><b>${m.label}</b><em>${done ? '달성 완료!' : `보상 ${won(DAILY_REWARD)}`}</em></div>
         <div class="tmenu">
-          <button class="big go" data-act="quick">🎣 바로 낚시하기<small>${last.name} · 3분</small></button>
+          <button class="big go" data-act="quick">🎣 바로 낚시하기<small>${last.name} · ${s.settings.relax ? '시간 제한 없음' : '3분'}</small></button>
+          <div class="seg relaxseg"><button class="${s.settings.relax ? '' : 'on'}" data-act="relax0">⏱ 3분 도전</button><button class="${s.settings.relax ? 'on' : ''}" data-act="relax1">🌊 느긋하게</button></div>
           <button class="big alt" data-go="spots">📍 장소 고르기</button>
           <div class="tgrid">
             <button class="tile" data-go="dex">📖 물고기 도감<small>${dexN}종 모음</small></button>
@@ -449,6 +454,15 @@ export class Menus {
   }
   missionReady() { return MISSIONS.filter(m => { const [a, b] = this.progress(m.id); return a >= b && this.s.missions[m.id] !== 2; }).length; }
   rankSp = '';
+  r_backup() {
+    const c = net.backupCode();
+    return `<div class="wrap">${this.head('💾 기록 백업', this.g.inTrip ? 'pause' : 'title')}
+      <div class="card"><h3 style="font-size:15px">내 백업 코드</h3>
+        ${c ? `<div class="bkcode">${c}</div><p class="muted">이 코드를 캡처하거나 적어 두세요. 다른 폰이나, 기록이 지워졌을 때 이 코드로 불러올 수 있어요. 다시 저장해도 같은 코드로 덮어써요.</p>` : '<p class="muted">아직 백업하지 않았어요. 저장하면 6자리 코드가 생겨요.</p>'}
+        <button class="big go" data-act="bkSave">${c ? '지금 기록으로 다시 저장' : '백업 코드 만들기'}</button></div>
+      <div class="card"><h3 style="font-size:15px">다른 기기 기록 불러오기</h3><p class="muted">받은 백업 코드를 넣으면 그 기록으로 바뀌어요.</p><button class="btn" data-act="bkLoad">코드로 불러오기</button></div>
+      <p class="muted" style="text-align:center">코드를 아는 사람은 누구나 이 기록을 불러갈 수 있어요. 코드는 나만 보관하세요.</p></div>`;
+  }
   r_rank() {
     const wk = weekKey(); const tsp = tourSpecies();
     const mine = SPECIES.filter(x => (this.s.counters['wk_' + wk + '_' + x.id] || 0) > 0);
@@ -508,6 +522,7 @@ export class Menus {
       <div class="card"><h3 style="font-size:15px">입질 도우미</h3>${seg('assist', [[true, '켜기'], [false, '끄기 (실전)']])}<p class="muted">켜면 입질·챔질 타이밍을 글자로도 알려 줘요. 끄면 초릿대·소리·장력만으로 읽어야 해요.</p></div>
       <div class="card"><h3 style="font-size:15px">조작 위치</h3>${seg('lefty', [[false, '오른손 릴'], [true, '왼손 릴']])}</div>
       <div class="card"><h3 style="font-size:15px">만든 사람</h3><p class="muted">바다 손맛은 미용실 원장 조군이 만들었어요. 불편한 점이나 바라는 점을 인스타 DM으로 보내 주세요.</p><button class="btn" data-go="feedback">💬 건의·개선 보내기</button></div>
+      <div class="card"><h3 style="font-size:15px">기록 백업</h3><p class="muted">6자리 코드로 다른 폰에서도 이어서 할 수 있어요.</p><button class="btn" data-go="backup">💾 기록 백업·불러오기</button></div>
       <div class="card"><button class="btn g" data-act="reset">모든 기록 초기화</button></div></div>`;
   }
   // ── 일시정지 ──
@@ -589,6 +604,19 @@ export class Menus {
       (s.settings as any)[d.set] = v; persist(s, true); this.g.applySettings(); return this.show('settings');
     }
     switch (d.act) {
+      case 'relax0': case 'relax1': s.settings.relax = d.act === 'relax1'; persist(s, true); return this.show('title');
+      case 'inappX': s.counters.inappX = 1; persist(s, true); return this.show('title');
+      case 'bkSave': {
+        t.textContent = '저장 중…'; net.backupSave(rawSave()).then(c => { if (c) { this.show('backup'); } else { t.textContent = '실패 · 인터넷 확인 후 다시'; } }); return;
+      }
+      case 'bkLoad': {
+        const v = window.prompt('백업 코드 6자리를 입력하세요'); if (!v) return;
+        t.textContent = '불러오는 중…';
+        net.backupLoad(v).then(r => {
+          if (r === 'none') { t.textContent = '없는 코드예요'; return; } if (!r) { t.textContent = '실패 · 인터넷 확인 후 다시'; return; }
+          this.confirm('기록 불러오기', '지금 이 기기의 기록이 <b>백업 코드의 기록으로 바뀝니다</b>. 계속할까요?', [['no', '취소', () => this.show('backup')], ['ok', '불러오기', () => { if (restoreRaw(r)) location.reload(); }]]);
+        }); return;
+      }
       case 'quick': { const id = (s as any).lastSpot || 'pier_tip'; this.prepQuickShow(id); return; }
       case 'again': { const id = (s as any).lastSpot || 'pier_tip'; this.hide(); this.g.quickStart(id); return; }
       case 'rodup': { const lv = s.counters.rodLv || 1; const c = rodCost(lv); if (lv < 10 && s.money >= c) { s.money -= c; s.counters.rodLv = lv + 1; persist(s, true); sfx.coin(); } return this.show('title'); }

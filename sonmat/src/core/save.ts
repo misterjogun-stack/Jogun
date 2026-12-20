@@ -4,7 +4,7 @@ export interface CatchRec {
 }
 export interface DexEntry { count: number; bestLen: number; bestW: number; bestDate: string; bestLoc: string; first: string; }
 export interface Settings {
-  quality: 'auto' | 'low' | 'mid' | 'high'; mode: 'easy' | 'pro'; view: 'fp' | 'tp' | 'wide'; shake: number; volume: number; vibrate: boolean; timeSpeed: number; assist: boolean; lefty: boolean; reelSpeed: number; sinkSpeed: number; stopAt: 'bottom' | 'mid';
+  quality: 'auto' | 'low' | 'mid' | 'high'; mode: 'easy' | 'pro'; view: 'fp' | 'tp' | 'wide'; shake: number; volume: number; vibrate: boolean; timeSpeed: number; assist: boolean; lefty: boolean; reelSpeed: number; sinkSpeed: number; stopAt: 'bottom' | 'mid'; relax: boolean;
 }
 export interface Equip {
   rod: string; reel: string; line: string; leader: string; rig: string; bait: string; hook: string; sinker: number; net: string; cooler: string; light: string;
@@ -27,7 +27,7 @@ export const DEFAULT: SaveData = {
   equip: { rod: 'r_multi', reel: 'l_bait_s', line: 'pe15', leader: 'cb5', rig: 'downshot', bait: 'grub', hook: 'h2', sinker: 20, net: 'n_s', cooler: 'c25', light: 'none' },
   unlocked: ['pier_in', 'pier_tip', 'harbor', 'west', 'jjukku'],
   catches: [], dex: {}, missions: {}, counters: {},
-  settings: { quality: 'auto', mode: 'easy', view: 'fp', shake: 1, volume: .8, vibrate: true, timeSpeed: 30, assist: true, lefty: false, reelSpeed: 1, sinkSpeed: 1, stopAt: 'bottom' },
+  settings: { quality: 'auto', mode: 'easy', view: 'fp', shake: 1, volume: .8, vibrate: true, timeSpeed: 30, assist: true, lefty: false, reelSpeed: 1, sinkSpeed: 1, stopAt: 'bottom', relax: false },
   tutorial: false,
   stats: { trips: 0, fish: 0, kg: 0, released: 0, lost: 0 },
 };
@@ -56,6 +56,8 @@ export function save(d: SaveData, now = false) {
   clearTimeout(timer);
   if (now) w(); else timer = setTimeout(w, 400);
 }
+export function rawSave(): string { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } }
+export function restoreRaw(json: string): boolean { try { const d = JSON.parse(json); if (!d || typeof d !== 'object' || !d.settings) return false; localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch { return false; } }
 export function reset(): SaveData { try { localStorage.removeItem(KEY); } catch { } return clone(DEFAULT); }
 
 export function level(xp: number): { lv: number; cur: number; next: number } {

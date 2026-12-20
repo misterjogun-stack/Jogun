@@ -62,6 +62,36 @@ class Net {
       return data.map((r: any) => ({ nick: String(r.nick).slice(0, 14), len: Number(r.len), loc: String(r.loc || ''), me: r.pid === this.id }));
     } catch { return null; }
   }
+  // 기록 백업 코드 — 6자리 코드로 다른 기기에서 불러오기
+  backupCode(): string { try { return localStorage.getItem('sonmat_bk_code') || ''; } catch { return ''; } }
+  async backupSave(json: string): Promise<string | null> {
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const rnd = (n: number) => { const b = new Uint8Array(n); crypto.getRandomValues(b); return Array.from(b, x => A[x % A.length]).join(''); };
+    let code = this.backupCode(), sec = ''; try { sec = localStorage.getItem('sonmat_bk_sec') || ''; } catch { }
+    if (!sec) { sec = rnd(24); try { localStorage.setItem('sonmat_bk_sec', sec); } catch { } }
+    let data: any; try { data = JSON.parse(json); } catch { return null; }
+    try {
+      const sb = await this.client();
+      for (let i = 0; i < 4; i++) {
+        if (!code) code = rnd(6);
+        const r: any = await Promise.race([sb.rpc('sonmat_backup_save', { p_code: code, p_secret: sec, p_data: data }), new Promise(res => setTimeout(() => res({ error: 'timeout' }), 10000))]);
+        if (r.error) return null;
+        if (r.data === 'ok') { try { localStorage.setItem('sonmat_bk_code', code); } catch { } return code; }
+        if (r.data === 'taken') { code = ''; continue; }
+        return null;
+      }
+    } catch { }
+    return null;
+  }
+  async backupLoad(code: string): Promise<string | null | 'none'> {
+    const c = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length !== 6) return 'none';
+    try {
+      const sb = await this.client();
+      const r: any = await Promise.race([sb.rpc('sonmat_backup_load', { p_code: c }), new Promise(res => setTimeout(() => res({ error: 'timeout' }), 10000))]);
+      if (r.error) return null; if (!r.data) return 'none';
+      try { localStorage.setItem('sonmat_bk_code', ''); localStorage.removeItem('sonmat_bk_sec'); } catch { } // 불러온 기기는 새 코드로 백업
+      return JSON.stringify(r.data);
+    } catch { return null; }
+  }
   async join(locId: string, hooks: NetHooks) {
     this.ident(); this.hooks = hooks; const my = ++this.seq;
     await this.leave(); if (my !== this.seq) return;
