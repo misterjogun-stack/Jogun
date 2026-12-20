@@ -9,7 +9,7 @@ export class Sound {
   waveF!: BiquadFilterNode; waveG!: GainNode; windF!: BiquadFilterNode; windG!: GainNode;
   engG!: GainNode; engF!: BiquadFilterNode; engO: OscillatorNode[] = []; genG!: GainNode;
   rainG!: GainNode; spoolG!: GainNode; spoolF!: BiquadFilterNode;
-  vol = .8; t = 0;
+  vol = .8; sfxV = 1; ambV = 1; muted = false; tens = 0; t = 0;
   reelRate = 0; reelLoad = 0; reelPh = 0; dragRate = 0; dragPh = 0; spoolRate = 0; electric = 0;
   wind = 4; wave = .6; engine = 0; night = 0; rain = 0; nextGull = 8; nextSlap = 1;
   // 녹음 효과음
@@ -22,11 +22,11 @@ export class Sound {
     if (!AC) return;
     const ctx: AudioContext = new AC();
     this.ctx = ctx;
-    this.master = ctx.createGain(); this.master.gain.value = this.vol;
+    this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : this.vol;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 3.5; comp.attack.value = .004; comp.release.value = .2;
     this.master.connect(comp); comp.connect(ctx.destination);
-    this.amb = ctx.createGain(); this.amb.gain.value = 1; this.amb.connect(this.master);
-    this.fx = ctx.createGain(); this.fx.gain.value = 1; this.fx.connect(this.master);
+    this.amb = ctx.createGain(); this.amb.gain.value = this.ambV; this.amb.connect(this.master);
+    this.fx = ctx.createGain(); this.fx.gain.value = this.sfxV; this.fx.connect(this.master);
     const n = ctx.sampleRate * 2;
     this.white = ctx.createBuffer(1, n, ctx.sampleRate); this.brown = ctx.createBuffer(1, n, ctx.sampleRate);
     const w = this.white.getChannelData(0), b = this.brown.getChannelData(0); let last = 0;
@@ -67,10 +67,11 @@ export class Sound {
       } catch { /* 이 파일만 절차음으로 대체 */ }
     }));
     this.synthFallback();
-    for (const nm of Object.keys(this.man)) if (this.man[nm].loop && this.buf[nm]) {
+    const REPL: Record<string, string> = { waves: 'el_waves', engine_idle: 'el_engine', engine_run: 'el_engine' };
+    for (const nm of Object.keys(this.man)) if (this.man[nm].loop && this.buf[nm] && !(REPL[nm] && this.buf[REPL[nm]])) {
       const src = ctx.createBufferSource(); src.buffer = this.buf[nm]; src.loop = true;
       const g = ctx.createGain(); g.gain.value = 0;
-      src.connect(g).connect(['waves', 'wind', 'rain', 'engine_idle', 'engine_run', 'gulls'].includes(nm) ? this.amb : this.fx);
+      src.connect(g).connect(['waves', 'wind', 'rain', 'engine_idle', 'engine_run', 'gulls', 'el_waves', 'el_gulls', 'el_engine'].includes(nm) ? this.amb : this.fx);
       src.start(0, Math.random() * this.buf[nm].duration * .9);
       this.loops[nm] = { src, g, on: 0 };
     }
@@ -144,7 +145,15 @@ export class Sound {
     L.src.playbackRate.setTargetAtTime(rate, ctx.currentTime, tc);
     L.on = gain;
   }
-  setVolume(v: number) { this.vol = v; if (this.master) this.master.gain.value = v; }
+  setVolume(v: number) { this.vol = v; this.applyMix(); }
+  // 전체 음량 · 효과음 · 배경음 · 음소거 (설정 화면)
+  setMix(master: number, sfxV: number, ambV: number, muted: boolean) { this.vol = master; this.sfxV = sfxV; this.ambV = ambV; this.muted = muted; this.applyMix(); }
+  private applyMix() {
+    const c = this.ctx; if (!c || !this.master) return; const t = c.currentTime;
+    this.master.gain.setTargetAtTime(this.muted ? 0 : this.vol, t, .03);
+    this.fx.gain.setTargetAtTime(this.sfxV, t, .03); this.amb.gain.setTargetAtTime(this.ambV, t, .03);
+  }
+  setTension(x: number) { this.tens = Math.max(0, Math.min(1, x)); }
 
   burst(freq: number, q: number, dur: number, gain: number, type: BiquadFilterType = 'bandpass', when = 0, buf?: AudioBuffer) {
     const ctx = this.ctx; if (!ctx) return;
@@ -162,17 +171,17 @@ export class Sound {
   }
   private rnd(a: number, b: number) { return a + Math.random() * (b - a); }
   // ── 효과음 ──
-  click() { if (!this.play('ui_click', .6, this.rnd(.95, 1.08))) this.burst(2400, 3, .04, .18); }
+  click() { if (!this.play('el_click', .7, this.rnd(.95, 1.08)) && !this.play('ui_click', .6, this.rnd(.95, 1.08))) this.burst(2400, 3, .04, .18); }
   tick(str = 1) { this.burst(900, 4, .06, .5 * str); this.tone(160, .09, .35 * str, 'sine', 0, -60); }
   thump(str = 1) { if (str >= 1.2 && this.play('strike', Math.min(1, .5 * str), this.rnd(.92, 1.06))) { this.tone(70, .25, .35 * str, 'sine', 0, -30); return; } this.tone(90, .22, .6 * str, 'sine', 0, -40); this.burst(300, 1, .15, .3 * str, 'lowpass'); }
   bottom() { if (!this.play('sinker_bottom', .9, this.rnd(.92, 1.08))) { this.tone(120, .12, .5, 'triangle', 0, -50); this.burst(600, 2, .08, .25); } }
   clutch() { if (!this.play('clutch', .9, this.rnd(.95, 1.05))) this.burst(1800, 5, .05, .3); }
-  cast() { if (!this.play('cast', .9, this.rnd(.95, 1.05))) this.burst(1500, 1, .5, .25, 'bandpass'); }
-  plop() { if (!this.play('plop', .8, this.rnd(.9, 1.1))) this.splash(.4); }
+  cast() { if (!this.play('el_cast', .9, this.rnd(.97, 1.05)) && !this.play('cast', .9, this.rnd(.95, 1.05))) this.burst(1500, 1, .5, .25, 'bandpass'); }
+  plop() { if (!this.play('el_splash', .85, this.rnd(.95, 1.08)) && !this.play('plop', .8, this.rnd(.9, 1.1))) this.splash(.4); }
   splash(size = 1) {
     if (size < .6 && this.play(Math.random() < .5 && this.has('splash_s') ? 'splash_s' : 'plop', .5 + size, this.rnd(.85, 1.1))) return;
     if (size >= .6 && size < 1.15 && Math.random() < .5 && this.play('splash_m', Math.min(1.1, .5 + size * .4), this.rnd(.9, 1.1))) return;
-    if (size >= 1.15 && this.play('jump', Math.min(1.2, .6 + size * .35), this.rnd(.9, 1.05))) return;
+    if (size >= 1.15 && (this.play('el_jump', Math.min(1.1, .6 + size * .3), this.rnd(.95, 1.05)) || this.play('jump', Math.min(1.2, .6 + size * .35), this.rnd(.9, 1.05)))) return;
     if (this.play('thrash', Math.min(1.1, .45 + size * .4), this.rnd(.9, 1.1))) return;
     this.burst(900, .7, .35 + size * .3, .55 * Math.min(1.6, size), 'lowpass');
     this.burst(2600, 1, .25 + size * .2, .3 * Math.min(1.5, size), 'bandpass', .03);
@@ -185,13 +194,17 @@ export class Sound {
   snap() { if (!this.play('snap', 1)) { this.burst(5000, 1, .08, .8, 'highpass'); this.tone(1800, .12, .25, 'square', 0, -1500); } }
   net() { if (!this.play('net', .95)) { this.burst(1200, .8, .3, .4, 'lowpass'); this.splash(1.3); } }
   cooler() { if (!this.play('cooler', .9)) this.thump(.5); }
-  coin() { if (this.play('coins', .8, this.rnd(.96, 1.04))) return; this.tone(1320, .12, .22, 'triangle'); this.tone(1760, .2, .2, 'triangle', .08); }
+  coin() { if (this.play('el_coin', .8, this.rnd(.97, 1.04)) || this.play('coins', .8, this.rnd(.96, 1.04))) return; this.tone(1320, .12, .22, 'triangle'); this.tone(1760, .2, .2, 'triangle', .08); }
   fanfare() { if (!this.play('win_fanfare', .9)) this.mission(); }
   bossWarn() { if (!this.play('boss_warn', 1)) this.horn(2); }
   bigSplash(g = 1) { if (!this.play('big_splash', g, this.rnd(.9, 1.05))) this.splash(2); }
   lastRoar = 0;
   bossVoice(id: string, g = 1) { const c = this.ctx; if (!c || c.currentTime - this.lastRoar < 4) return; this.lastRoar = c.currentTime; if (id === 'bluewhale') this.play('whale_call', g, this.rnd(.92, 1.02)); else if (id === 'kraken') this.play('kraken_roar', g, this.rnd(.9, 1.05)); else this.play('big_splash', .5 * g, .8); }
-  hookset() { if (!this.play('hookset', 1, this.rnd(.95, 1.08))) { this.burst(3500, 2, .12, .5, 'bandpass'); this.tone(240, .1, .3, 'sine', 0, -120); } }
+  hookset() { if (!this.play('el_hookset', 1, this.rnd(.97, 1.06)) && !this.play('hookset', 1, this.rnd(.95, 1.08))) { this.burst(3500, 2, .12, .5, 'bandpass'); this.tone(240, .1, .3, 'sine', 0, -120); } }
+  bite() { this.play('el_bite', .85, this.rnd(.97, 1.04)); }
+  success() { this.play('el_success', .85); }
+  fail() { this.play('el_fail', .85); }
+  levelUp() { if (!this.play('el_levelup', .95)) this.mission(); }
   ink() { if (!this.play('ink', .9, this.rnd(.9, 1.1))) { this.burst(500, 3, .4, .45, 'bandpass'); this.burst(200, 2, .3, .3, 'lowpass', .1); } }
   horn(n = 1) {
     if (this.has('horn')) { for (let i = 0; i < n; i++) this.play('horn', .75, 1, i * 1.25, 0); return; }
@@ -238,13 +251,18 @@ export class Sound {
     // 환경음
     if (rec('uw_amb')) this.loopTo('uw_amb', this.uw ? .75 : 0, 1, .4);
     if (rec('boss_drums')) this.loopTo('boss_drums', this.bossOn ? .5 : 0, 1, .8);
-    if (rec('waves')) { this.loopTo('waves', (.45 + this.wave * .35) * (.7 + swell * .45), .92 + this.wave * .05, .5); this.waveG.gain.setTargetAtTime(0, now, .3); }
+    const wv = rec('el_waves') ? 'el_waves' : 'waves';
+    if (rec(wv)) { this.loopTo(wv, (.45 + this.wave * .35) * (.7 + swell * .45), .92 + this.wave * .05, .5); this.waveG.gain.setTargetAtTime(0, now, .3); }
     else { this.waveG.gain.setTargetAtTime((0.22 + this.wave * 0.22) * (0.55 + swell * 0.6), now, .3); this.waveF.frequency.setTargetAtTime(280 + swell * 500 + this.wave * 120, now, .3); }
     if (rec('wind')) { this.loopTo('wind', Math.min(.75, Math.max(0, this.wind - 2) * .06 * gust), .9 + gust * .15, .6); this.windG.gain.setTargetAtTime(0, now, .3); }
     else { this.windG.gain.setTargetAtTime(Math.min(.3, this.wind * 0.012 * gust), now, .4); this.windF.frequency.setTargetAtTime(400 + this.wind * 60 * gust, now, .4); }
     if (rec('rain')) { this.loopTo('rain', this.rain * .7, 1, .8); this.rainG.gain.setTargetAtTime(0, now, .3); }
     else this.rainG.gain.setTargetAtTime(this.rain * .12, now, .5);
-    if (rec('engine_idle') && rec('engine_run')) {
+    if (rec('el_engine')) {
+      const run = Math.max(0, Math.min(1, (this.engine - .2) / .8));
+      this.loopTo('el_engine', this.engine > .05 ? .32 + run * .5 : 0, .9 + run * .3, .6);
+      this.engG.gain.setTargetAtTime(0, now, .3);
+    } else if (rec('engine_idle') && rec('engine_run')) {
       const run = Math.max(0, Math.min(1, (this.engine - .2) / .8));
       this.loopTo('engine_idle', this.engine > .05 ? (1 - run) * .55 + .12 : 0, 1, .6);
       this.loopTo('engine_run', run * .8, .9 + run * .12, .8);
@@ -270,19 +288,23 @@ export class Sound {
     if (rec('electric')) this.loopTo('electric', this.electric * .7, .85 + this.electric * .25, .08);
     else if (this.electric > 0 && Math.random() < dt * 8) this.tone(900, .1, .015, 'sawtooth');
     // ── 드랙 ── 느릴 땐 '딸깍'을 미끄러지는 만큼 정확히, 빠르면 '지이이익' 비명
-    const dr = this.dragRate; const scream = Math.max(0, Math.min(1, (dr - 14) / 16));
+    const dr = this.dragRate * (1 + this.tens * 1.1); const scream = Math.max(0, Math.min(1, (dr - 14) / 16));
     if (rec('drag_scream')) this.loopTo('drag_scream', scream * (.55 + Math.min(.45, (dr - 14) / 60)), .8 + Math.min(.5, dr / 90), .05);
     this.dragPh += dr * dt * (1 - scream);
     const tickGr = this.man.drag_tick?.grains?.length || 0;
     let k = 0; while (this.dragPh >= 1 && k++ < 8) {
       this.dragPh -= 1;
-      if (tickGr) this.play('drag_tick', this.rnd(.95, 1.35), this.rnd(.92, 1.12), k * .012 + Math.random() * .01, Math.floor(Math.random() * tickGr));
+      if (this.has('el_dragclick')) this.play('el_dragclick', this.rnd(.45, .75) * (.8 + this.tens * .5), this.rnd(.95, 1.15) + this.tens * .2, k * .012 + Math.random() * .01);
+      else if (tickGr) this.play('drag_tick', this.rnd(.95, 1.35), this.rnd(.92, 1.12), k * .012 + Math.random() * .01, Math.floor(Math.random() * tickGr));
       else this.burst(4200 + Math.random() * 800, 10, .02, .22);
     }
     if (dr <= 0) this.dragPh = 0;
     if (!rec('drag_scream') && scream > 0) { /* 녹음 없으면 위의 절차 클릭이 담당 */ this.dragPh += dr * dt * scream; }
-    // 갈매기
-    if (this.night < .5 && this.engine < .2) { this.nextGull -= dt; if (this.nextGull < 0) { this.nextGull = (12 + Math.random() * 25) / this.gullK; this.gull(); } }
+    // 갈매기 (녹음 루프가 있으면 낮에 엔진이 꺼져 있을 때만 은은하게)
+    if (rec('el_gulls')) this.loopTo('el_gulls', this.night < .5 && this.engine < .2 ? .34 : 0, 1, 1.2);
+    // 줄 팽팽함 소리: 긴장도가 오르면 커지고 음이 높아짐
+    if (rec('el_tension')) { const x = this.tens; this.loopTo('el_tension', x > .3 ? Math.min(.75, (x - .3) * 1.1) : 0, .85 + x * .45, .12); }
+    if (!rec('el_gulls') && this.night < .5 && this.engine < .2) { this.nextGull -= dt; if (this.nextGull < 0) { this.nextGull = (12 + Math.random() * 25) / this.gullK; this.gull(); } }
   }
 }
 export const sfx = new Sound();

@@ -62,6 +62,13 @@ export class Menus {
   constructor(g: GameAPI) {
     this.g = g;
     this.el.addEventListener('click', e => this.onClick(e));
+    this.el.addEventListener('input', e => {
+      const t = e.target as HTMLInputElement; const k = t?.dataset?.mix; if (!k) return;
+      const v = Number(t.value) / 100; (this.s.settings as any)[k] = v;
+      const lab = document.getElementById(k === 'volume' ? 'vMaster' : k === 'sfxVol' ? 'vSfx' : 'vAmb'); if (lab) lab.textContent = Math.round(v * 100) + '%';
+      this.g.applySettings();
+    });
+    this.el.addEventListener('change', e => { const t = e.target as HTMLInputElement; if (t?.dataset?.mix) { persist(this.s, true); sfx.coin(); } });
     this.modal.addEventListener('click', e => { const t = (e.target as HTMLElement).closest('[data-m]') as HTMLElement; if (t) { sfx.click(); const f = (this.modal as any)._cb[t.dataset.m!]; this.closeModal(); f && f(); } });
   }
   get s() { return this.g.save; }
@@ -610,7 +617,12 @@ export class Menus {
         <p class="muted">내려가는 중에 화면을 톡 누르면 언제든 그 자리에서 멈춰요. 릴이 빠를수록 고기가 빨리 지쳐서 빨리 올라오고, 천천히 하면 손맛을 오래 즐길 수 있어요.</p></div>
       <div class="card"><h3 style="font-size:15px">그래픽 품질</h3>${seg('quality', [['auto', '자동'], ['low', '낮음'], ['mid', '보통'], ['high', '높음']])}<p class="muted">자동은 기기 성능에 맞춰 해상도를 조절해 프레임을 지켜요.</p></div>
       <div class="card"><h3 style="font-size:15px">화면 흔들림 (배 멀미 방지)</h3>${seg('shake', [[0.3, '약하게'], [0.65, '조금'], [1, '보통']])}</div>
-      <div class="card"><h3 style="font-size:15px">소리</h3>${seg('volume', [[0, '끄기'], [0.4, '작게'], [0.8, '보통'], [1, '크게']])}</div>
+      <div class="card"><h3 style="font-size:15px">🔊 소리</h3>
+        <div class="muted">음소거</div>${seg('muted', [[false, '소리 켜기'], [true, '음소거']])}
+        <div class="muted" style="margin-top:8px">전체 음량 <b id="vMaster">${Math.round(st.volume * 100)}%</b></div><input type="range" min="0" max="100" step="5" value="${Math.round(st.volume * 100)}" data-mix="volume" style="width:100%">
+        <div class="muted" style="margin-top:8px">효과음 (던지기·입질·릴·드랙) <b id="vSfx">${Math.round((st.sfxVol ?? 1) * 100)}%</b></div><input type="range" min="0" max="100" step="5" value="${Math.round((st.sfxVol ?? 1) * 100)}" data-mix="sfxVol" style="width:100%">
+        <div class="muted" style="margin-top:8px">배경음 (파도·갈매기·배 엔진) <b id="vAmb">${Math.round((st.ambVol ?? 1) * 100)}%</b></div><input type="range" min="0" max="100" step="5" value="${Math.round((st.ambVol ?? 1) * 100)}" data-mix="ambVol" style="width:100%">
+        <p class="muted">슬라이더를 놓으면 확인 소리가 나요.</p></div>
       <div class="card"><h3 style="font-size:15px">🎥 큰 고기와 버틸 때 3인칭으로</h3>${seg('fightCam', [[true, '켜기'], [false, '끄기']])}<p class="muted">대가 크게 휘면 잠깐 뒤에서 보는 화면으로 바뀌어, 몸을 젖혀 버티는 모습이 보여요. 다 끌어올리면 원래 화면으로 돌아와요.</p></div>
       <div class="card"><h3 style="font-size:15px">진동</h3>${seg('vibrate', [[true, '켜기'], [false, '끄기']])}<p class="muted">입질·챔질·릴 감기·고기 잡힘을 진동으로 알려요 (안드로이드, 아이폰 Safari 17.4 이상).</p></div>
       <div class="card"><h3 style="font-size:15px">시간 흐름</h3>${seg('timeSpeed', [[15, '느리게'], [30, '보통'], [60, '빠르게']])}<p class="muted">보통: 실제 2분 = 게임 1시간</p></div>

@@ -151,7 +151,7 @@ class Game implements GameAPI {
   }
   applySimSettings(sim: FishingSim | null) { if (!sim) return; const st = this.save.settings; const RM: any = { .7: .5, 1: 1, 1.4: 1.7, 1.8: 2.6 }, SM: any = { .6: .45, 1: 1, 1.6: 1.9, 2.2: 3 }; sim.reelMul = RM[st.reelSpeed] ?? (st.reelSpeed || 1); sim.sinkMul = SM[st.sinkSpeed] ?? (st.sinkSpeed || 1); sim.stopMid = st.stopAt === 'mid'; }
   applySettings() {
-    const st = this.save.settings; this.applySimSettings(this.sim); sfx.setVolume(st.volume); this.world.shake = st.shake;
+    const st = this.save.settings; this.applySimSettings(this.sim); sfx.setMix(st.volume, st.sfxVol ?? 1, st.ambVol ?? 1, !!st.muted); this.world.shake = st.shake;
     document.body.classList.toggle('lefty', st.lefty);
     const q = this.qualityLevel(); if (q !== this.world.quality) { this.world.quality = q; this.world.buildOcean(); this.world.applyQuality(); if (this.world.loc) this.world.setLocation(this.world.loc, 3); }
     this.applyPR();
@@ -284,6 +284,7 @@ class Game implements GameAPI {
       onCatch: (nick, sp, len) => { if (this.inTrip) { this.hud.toast(`🐟 <b>${nick}</b>님 ${sp} ${len}cm!`, 'npc', 2800); sfx.thump(.3); } },
     });
   }
+  lvSeen = -1; lvN = 0;
   level() { let lv = 1, need = 60, acc = 0; while (this.save.xp >= acc + need && lv < 30) { acc += need; lv++; need = Math.round(need * 1.35); } return lv; }
   applyGearVisual(g: Gear) {
     const t = this.world.tackle; t.setRod(g.rod.len, g.rod.color); t.buildReel(g.reel.kind); t.setLure(g.bait.cat, g.bait.color);
@@ -327,7 +328,7 @@ class Game implements GameAPI {
       case 'clutch': sfx.clutch(); break;
       case 'bottom': sfx.bottom(); vibrate(vib, 25); hud.toast(`바닥! 수심 ${s.rigDepth.toFixed(1)}m — 살짝 감아 띄우세요`, 'info', 2200); this.world.tackle.vib = .5; break;
       case 'tap': { const str = e.data.str; if (!s.isFloat()) sfx.tick(Math.min(1.2, str)); vibrate(vib, tapPattern(s.bite?.sp.bite, str)); this.world.tackle.vib = Math.max(this.world.tackle.vib, (s.isFloat() ? .15 : .4) + str * (s.isFloat() ? .2 : .6)); if (assist) hud.cue(s.isFloat() ? '찌 깜빡…' : '툭', '', 350); if (s.isFloat()) this.ripple(this.world.tackle.float.position, .5 + str * .3); break; }
-      case 'pull': if (s.isFloat()) { this.ripple(this.world.tackle.float.position, 1.4); setTimeout(() => this.ripple(this.world.tackle.float.position, 1), 180); } sfx.thump(1); vibrate(vib, 45); this.world.tackle.vib = 1.2; if (assist) hud.cue(s.isFloat() ? '찌가 쑥! 챔질!' : e.data?.squid ? '멈칫! 챔질!' : e.data?.strike ? '쾅! 챔질!' : '끌고 간다! 챔질!', 'warn', this.save.settings.mode === 'easy' ? 1800 : 900); if (s.isFloat()) this.spawnSplash(new THREE.Vector3(s.rigPos.x, 0, s.rigPos.z), 4, .6); break;
+      case 'pull': sfx.bite(); if (s.isFloat()) { this.ripple(this.world.tackle.float.position, 1.4); setTimeout(() => this.ripple(this.world.tackle.float.position, 1), 180); } sfx.thump(1); vibrate(vib, 45); this.world.tackle.vib = 1.2; if (assist) hud.cue(s.isFloat() ? '찌가 쑥! 챔질!' : e.data?.squid ? '멈칫! 챔질!' : e.data?.strike ? '쾅! 챔질!' : '끌고 간다! 챔질!', 'warn', this.save.settings.mode === 'easy' ? 1800 : 900); if (s.isFloat()) this.spawnSplash(new THREE.Vector3(s.rigPos.x, 0, s.rigPos.z), 4, .6); break;
       case 'weight': vibrate(vib, 20); if (assist) hud.cue('묵직…', '', 900); break;
       case 'bitestart': break;
       case 'approach': if (this.trip?.simple) { sfx.tick(.35); vibrate(vib, 12); } break;
@@ -354,7 +355,7 @@ class Game implements GameAPI {
       }
       case 'break': {
         if (this.trip?.boss && !this.trip.bossDone) { this.trip.bossDone = true; document.getElementById('bossBar')!.hidden = true; const id = this.trip.boss; setTimeout(() => this.bossResult(false, id, 0, 0, false), 1800); }
-        sfx.snap(); vibrate(vib, 220); if (this.trip?.simple) { hud.cue('아깝다!', 'warn', 1200); hud.toast('괜찮아요! 다시 던져 봐요 🎣', 'info', 2600); } else { hud.cue('팅!', 'bad', 1100); hud.toast(e.text!, 'bad', 3600); }
+        sfx.snap(); sfx.fail(); vibrate(vib, 220); if (this.trip?.simple) { hud.cue('아깝다!', 'warn', 1200); hud.toast('괜찮아요! 다시 던져 봐요 🎣', 'info', 2600); } else { hud.cue('팅!', 'bad', 1100); hud.toast(e.text!, 'bad', 3600); }
         if (e.data?.sp) { this.save.stats.lost++; this.trip!.stats.lost++; }
         if (e.data?.rigLost) this.rigCost(); this.clearFish(); break;
       }
@@ -381,7 +382,7 @@ class Game implements GameAPI {
       }
       case 'escape': {
         if (this.trip?.boss && !this.trip.bossDone) { this.trip.bossDone = true; document.getElementById('bossBar')!.hidden = true; const id = this.trip.boss; setTimeout(() => this.bossResult(false, id, 0, 0, false), 1800); }
-        if (this.trip?.simple) { hud.cue('아깝다!', 'warn', 1200); hud.toast('괜찮아요! 다음엔 꼭 잡아요 🎣', 'info', 2600); } else { hud.cue('빠졌다…', 'bad', 1100); hud.toast(e.text!, 'bad', 3200); } this.save.stats.lost++; this.trip!.stats.lost++;
+        if (this.trip?.simple) { hud.cue('아깝다!', 'warn', 1200); hud.toast('괜찮아요! 다음엔 꼭 잡아요 🎣', 'info', 2600); } else { hud.cue('빠졌다…', 'bad', 1100); hud.toast(e.text!, 'bad', 3200); } this.save.stats.lost++; this.trip!.stats.lost++; sfx.fail();
         if (e.data?.rigLost) this.rigCost();
         for (const m of this.fishM) { m.setPose('swim'); } setTimeout(() => this.clearFish(), 900); break;
       }
@@ -407,7 +408,7 @@ class Game implements GameAPI {
         if (s.gear.sinker < rec * .55 && !s.isCastRig()) hud.toast(`지금 봉돌(${s.gear.sinker}호)은 가벼워요. 메뉴 → 채비 변경에서 바꿔 보세요.`, 'warn', 4200);
         break;
       }
-      case 'landed': vibrate(vib, [40, 50, 90]); this.slowT = Math.max(this.slowT, .5); this.startLanding(e.data.fish, e.data.method); break;
+      case 'landed': sfx.success(); vibrate(vib, [40, 50, 90]); this.slowT = Math.max(this.slowT, .5); this.startLanding(e.data.fish, e.data.method); break;
     }
   }
   rigCost() {
@@ -1071,6 +1072,8 @@ class Game implements GameAPI {
       sfx.setReel(s.reel > 0 && !elec ? (turnRate > .25 ? Math.max(9, turnRate * 16) : 10 + s.reel * 14) * (.55 + .45 * s.reelMul) : 0, rload); }
     sfx.setElectric(elec && s.reel > 0 ? Math.min(1, .35 + s.reel * .45 + rload * .25) : 0);
     // 드랙: 실제로 미끄러진 원줄 속도(m/s) → 딸깍 수 (스풀 한 바퀴 ≈ 0.25m, 바퀴당 약 10클릭)
+    sfx.setTension(['fight', 'surface', 'snag'].includes(s.phase) ? Math.min(1, s.tension / Math.max(.8, s.drag)) : 0);
+    if ((this.lvN = (this.lvN + 1) % 20) === 0) { const lv = this.level(); if (this.lvSeen < 0) this.lvSeen = lv; else if (lv > this.lvSeen) { this.lvSeen = lv; sfx.levelUp(); this.hud.toast(`🎉 레벨 업! Lv.${lv}`, 'good', 3000); } }
     sfx.setDrag(s.dragSlip > .03 ? Math.min(80, s.dragSlip * 40) : 0);
     // 스풀 프리: 봉돌 무게만큼 빨리 풀림
     sfx.setSpool(s.phase === 'dropping' && s.spoolFree ? Math.min(3.6, .9 + s.gear.sinker * .028) : 0);
