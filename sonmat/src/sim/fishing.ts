@@ -108,7 +108,7 @@ export class FishingSim {
   isFloat() { return this.gear.rig.tech === 'float'; }
   easy = false; floatDepth = 0; floatSet = false;
   // 집어등(켜짐/세기) · 밑밥(농도 0~1, 90초에 걸쳐 흩어짐)
-  approach: { sp: Species; t: number; dur: number } | null = null; rodLv = 1; boost = 1;
+  waitT = 0; jigT = 0; approach: { sp: Species; t: number; dur: number } | null = null; rodLv = 1; boost = 1;
   lampOn = true; lampBoost = 1; chum = 0; chumOther: Record<string, number> = { bread: 0, sardine: 0, worm: 0 };
   chumN = 0; chumKind: ChumType = 'krill';
   throwChum(type: ChumType = 'krill') { this.chumN++; this.chumKind = type; if (type === 'krill') this.chum = Math.min(1, this.chum + .45); else this.chumOther[type] = Math.min(1, this.chumOther[type] + .5); }
@@ -528,14 +528,16 @@ export class FishingSim {
         if (ti >= 0) { const add = Math.max(rates[ti][1] * 7, .07); rates[ti][1] += add; total += add; }
         else { const ta = activeSpecies({ ...this.env, lightBoost: this.lampOn ? this.lampBoost : 1 }).find(q => q.s.id === this.targetId); if (ta) { const r = .05 + ta.a * .08; rates.push([ta.s, r]); total += r; } }
       }
-      total *= this.boost * (1 + (this.rodLv - 1) * .04);
+      if (Math.abs(this.liftVel) > .9) this.jigT = 3; else this.jigT = Math.max(0, this.jigT - dt); // 대 고패질하면 3초간 입질 ↑
+      this.waitT += dt; // 기다린 시간이 길수록 입질 확률을 점점 올려 지루하지 않게 (8초마다 +100%, 최대 ×2.5)
+      total *= this.boost * (1 + (this.rodLv - 1) * .04) * (1 + Math.min(1.5, this.waitT / 8)) * (this.jigT > 0 ? 1.4 : 1);
       // 간단 모드: 채비·미끼가 그 포인트와 안 맞아도 최소한 10초 안팎엔 한 번은 물어준다 (그 포인트·시간대 고기 중에서)
-      if (this.easy && total < .1) {
+      if (this.easy && total < .18) {
         const act = activeSpecies({ ...this.env, lightBoost: this.lampOn ? this.lampBoost : 1 }).slice(0, 6); const sa = act.reduce((a, q) => a + q.a, 0);
-        if (sa > 0) { rates.length = 0; for (const q of act) rates.push([q.s, q.a / sa * .1 * (q.s.id === this.targetId ? 8 : 1)]); total = rates.reduce((a, q) => a + q[1], 0); }
+        if (sa > 0) { rates.length = 0; for (const q of act) rates.push([q.s, q.a / sa * .18 * (q.s.id === this.targetId ? 8 : 1)]); total = rates.reduce((a, q) => a + q[1], 0); }
       }
       if (total > 0 && Math.random() < 1 - Math.exp(-total * dt)) {
-        let x = Math.random() * total; for (const [s, r] of rates) { x -= r; if (x <= 0) { this.approach = { sp: s, t: 0, dur: 1 + Math.random() * 1.2 }; this.emit('approach', undefined, undefined, { sp: s.id }); break; } }
+        let x = Math.random() * total; for (const [s, r] of rates) { x -= r; if (x <= 0) { this.waitT = 0; this.approach = { sp: s, t: 0, dur: 1 + Math.random() * 1.2 }; this.emit('approach', undefined, undefined, { sp: s.id }); break; } }
       }
     }
   }

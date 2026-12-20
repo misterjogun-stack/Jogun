@@ -8,26 +8,39 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 const REAL_SRC: Record<string, string> = { nongeo: './models/seabass.glb' };
 const REAL: Record<string, THREE.Object3D> = {};
 export let REAL_ROT = Math.PI / 2; // 모델의 머리를 +X로
+const ROT: Record<string, number> = {}; const LOADING: Record<string, Promise<boolean>> = {};
+const gltfLoader = new GLTFLoader();
+// 시작할 때는 목록(manifest.json)만 읽는다. 모델 파일은 그 어종이 입질하거나 도감에서 필요할 때 한 마리씩 불러온다
+// manifest.json 형식: {"gwangeo": {"file": "gwangeo.glb", "rot": 90}} — 파일만 추가하면 자동으로 쓰임
 export async function preloadRealFish(): Promise<string[]> {
-  const loader = new GLTFLoader(); const done: string[] = [];
-  // 어종별 실사 모델 목록: public/models/manifest.json ({"gwangeo": {"file": "gwangeo.glb", "rot": 90}} 형식) — 파일만 추가하면 자동으로 쓰임
-  const rotOf: Record<string, number> = {};
-  try { const mf = await (await fetch('./models/manifest.json', { cache: 'no-cache' })).json(); for (const [id, v] of Object.entries<any>(mf)) { REAL_SRC[id] = './models/' + v.file; if (typeof v.rot === 'number') rotOf[id] = v.rot * Math.PI / 180; } } catch { /* 목록 없으면 기본(농어)만 */ }
-  await Promise.all(Object.entries(REAL_SRC).map(async ([id, url]) => {
+  try { const mf = await (await fetch('./models/manifest.json', { cache: 'no-cache' })).json(); for (const [id, v] of Object.entries<any>(mf)) { REAL_SRC[id] = './models/' + v.file; if (typeof v.rot === 'number') ROT[id] = v.rot * Math.PI / 180; } } catch { /* 목록 없으면 기본(농어)만 */ }
+  return [];
+}
+export const hasModelFile = (id: string) => !!REAL_SRC[id];
+function loadOne(id: string): Promise<boolean> {
+  if (REAL[id]) return Promise.resolve(false);
+  if (LOADING[id]) return LOADING[id];
+  const url = REAL_SRC[id]; if (!url) return Promise.resolve(false);
+  return LOADING[id] = (async () => {
     try {
-      const g = await loader.loadAsync(url); const root = g.scene;
-      const junk: any[] = []; root.traverse((o: any) => { if (o.isMesh && (o.geometry.index?.count ?? o.geometry.attributes.position.count) <= 36) junk.push(o); }); junk.forEach(o => o.parent?.remove(o));
-      root.traverse((o: any) => { if (o.isMesh && o.geometry.index) { const g = o.geometry, P = g.attributes.position, ix = g.index, b = new THREE.Box3(), v = new THREE.Vector3(); for (let i = 0; i < ix.count; i++) { v.fromBufferAttribute(P, ix.getX(i)); b.expandByPoint(v); } g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); } }); // 쓰이지 않는 떠돌이 꼭짓점이 크기·위치를 어지럽히지 않게 // 스캔에 딸려온 작은 상자 제거
+      const g = await gltfLoader.loadAsync(url); const root = g.scene;
+      const junk: any[] = []; root.traverse((o: any) => { if (o.isMesh && (o.geometry.index?.count ?? o.geometry.attributes.position.count) <= 36) junk.push(o); }); junk.forEach(o => o.parent?.remove(o)); // 스캔에 딸려온 작은 상자 제거
+      root.traverse((o: any) => { if (o.isMesh && o.geometry.index) { const g2 = o.geometry, P = g2.attributes.position, ix = g2.index, bb = new THREE.Box3(), v = new THREE.Vector3(); for (let i = 0; i < ix.count; i++) { v.fromBufferAttribute(P, ix.getX(i)); bb.expandByPoint(v); } g2.boundingBox = bb; g2.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); } }); // 떠돌이 꼭짓점 무시
       root.traverse((o: any) => { if (o.isMesh) { o.userData.shared = true; o.castShadow = true; if (o.material) { const m = o.material; m.userData.shared = true; if ('metalness' in m) { m.metalness = Math.min(m.metalness, .25); m.roughness = Math.max(m.roughness ?? .5, .45); } if (m.color) m.color.multiplyScalar(1.25); } } });
-      const pivot = new THREE.Group(); pivot.add(root); root.rotation.y = rotOf[id] ?? REAL_ROT;
+      const pivot = new THREE.Group(); pivot.add(root); root.rotation.y = ROT[id] ?? REAL_ROT;
       root.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(root); const sz = box.getSize(new THREE.Vector3()); const c = box.getCenter(new THREE.Vector3());
       const L = Math.max(sz.x, .001); root.position.sub(c); pivot.scale.setScalar(1 / L);
-      const w = new THREE.Group(); w.add(pivot); REAL[id] = w; done.push(id);
+      const w = new THREE.Group(); w.add(pivot); REAL[id] = w;
       if (id === 'nongeo') buildRealBase(w);
-    } catch { /* 실패하면 그림 모델 사용 */ }
-  }));
-  return done;
+      return true;
+    } catch { return false; /* 실패하면 그림 모델 사용 */ }
+  })();
+}
+// 어종 하나에 필요한 모델만 불러온다 (농어 몸을 공유하는 어종은 농어도 함께). 새로 불러왔으면 true
+export async function ensureReal(id: string): Promise<boolean> {
+  const ids = [id]; if (REAL_LIKE.has(id)) ids.push('nongeo');
+  const r = await Promise.all(ids.map(loadOne)); return r.some(Boolean);
 }
 export function hasReal(id: string) { return !!REAL[id]; }
 // ── 실사 체형 공유: 농어 실사 몸(스캔 같은 형태·비늘 질감)을 어종마다 몸 높이·두께·색·무늬만 바꿔 쓴다 ──

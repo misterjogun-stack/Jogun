@@ -1,4 +1,5 @@
 // 메뉴 화면 — 타이틀 · 포인트 · 채비 · 상점 · 도감 · 기록 · 미션 · 설정 · 결과
+import { CREDITS } from '../data/credits';
 import { SPECIES, SP, Species, isClosed, legalLimit, BOSSES } from '../data/species';
 import { LOCATIONS, LOC, RODS, REELS, LINES, LEADERS, RIGS, BAITS, HOOKS, NETS, COOLERS, LIGHTS, SINKERS, SINKER_PRICE, MISSIONS, ALL_ITEMS, CAT_LABEL, Location, Item, Rig } from '../data/world';
 import { SaveData, level, save as persist } from '../core/save';
@@ -111,34 +112,49 @@ export class Menus {
       </div></div>`;
   }
   r_simpleTitle() {
-    const s = this.s; const dexN = Object.keys(s.dex).length; const lv = s.counters.rodLv || 1; const cost = rodCost(lv);
-    const m = todayMission(); const done = !!s.counters['daily_' + dayKey()];
-    const last = SPOTS.find(p => p.id === (s as any).lastSpot) || SPOTS[0];
+    const s = this.s; const last = SPOTS.find(p => p.id === (s as any).lastSpot) || SPOTS[0];
     if (!isInstalled() && platform() !== 'other' && !inApp() && s.stats.trips >= 3 && !s.counters.instShown) { s.counters.instShown = 1; persist(s, true); setTimeout(() => { if (this.cur === 'title') this.install(); }, 700); }
+    const first = !s.stats.trips;
     return `<div class="wrap title simple">
       <div><div class="logo">바다 손맛<small>던지고 · 기다리고 · 낚아올리기</small></div></div>
       <div>
         ${inApp() && !this.s.counters.inappX ? `<div class="inapp">📱 <b>${inApp()} 앱 안</b>에서 열렸어요. 오른쪽 위 <b>⋯</b> → <b>"${platform() === 'ios' ? 'Safari로 열기' : '다른 브라우저로 열기'}"</b>를 누르면 소리·진동·카드 공유가 잘 돼요 <button data-act="inappX" aria-label="닫기">✕</button></div>` : ''}
-        <div class="daily ${done ? 'done' : ''}"><span>🎯 오늘의 미션</span><b>${m.label}</b><em>${done ? '달성 완료!' : `보상 ${won(DAILY_REWARD)}`}</em></div>
-        ${this.monthCard()}
         <div class="tmenu">
-          <button class="big go" data-act="quick">🎣 바로 낚시하기<small>${last.name} · ${s.settings.relax ? '시간 제한 없음' : '3분'}</small></button>
-          <div class="seg relaxseg"><button class="${s.settings.relax ? '' : 'on'}" data-act="relax0">⏱ 3분 도전</button><button class="${s.settings.relax ? 'on' : ''}" data-act="relax1">🌊 느긋하게</button></div>
-          <button class="big alt" data-go="spots">📍 장소 고르기</button>
-          <button class="big boss" data-go="boss">🐉 보스 도전<small>백상아리 · 흰수염고래 · 크라켄</small></button>
-          <div class="tgrid">
-            <button class="tile" data-go="dex">📖 물고기 도감<small>${dexN}종 모음</small></button>
-            <button class="tile" data-act="rodup" ${lv >= 10 || s.money < cost ? 'disabled' : ''}>🎣 낚싯대 Lv.${lv}<small>${lv >= 10 ? '최고 레벨!' : `강화 ${won(cost)}`}</small></button>
-            <button class="tile" data-go="tank">🐠 내 수족관<small>${Math.min(14, s.catches.filter(c => c.kept).length)}마리 헤엄 중</small></button>
-            <button class="tile" data-go="rank">🏁 이번 주 랭킹<small>${tourSpecies().name} 대어전</small></button>
-            <button class="tile" data-go="rigs">📘 채비 교실<small>실제 채비 17가지</small></button>
-            <button class="tile" data-go="records">🏆 기록<small>최고 ${s.counters.bestScore || 0}점</small></button>
-            <button class="tile" data-go="settings">⚙ 설정<small>그래픽·소리</small></button>
-          </div>
-          <div class="pbar"><span>보유 <b>${won(s.money)}</b></span><span>잡은 고기 <b>${s.stats.fish}</b>마리</span></div>
-          <div class="credit"><span>만든 사람 <b>조군</b></span><button data-go="feedback">💬 건의·개선 보내기</button><a href="https://instagram.com/soowan_jg" target="_blank" rel="noopener">@soowan_jg</a></div>
+          <button class="big go" data-act="quick">🎣 바로 낚시하기<small>${first ? '처음이면 30초 안내가 나와요' : `${last.name} · ${s.settings.relax ? '시간 제한 없음' : '3분'}`}</small></button>
         </div>
+        <nav class="tabbar" aria-label="메뉴">
+          <button data-go="spots"><i>📍</i>장소</button>
+          <button data-go="dex"><i>📖</i>도감</button>
+          <button data-go="shop"><i>🎒</i>장비</button>
+          <button data-go="more"><i>☰</i>더보기</button>
+          <button data-go="settings"><i>⚙</i>설정</button>
+        </nav>
       </div></div>`;
+  }
+  r_more() {
+    const s = this.s; const dexN = Object.keys(s.dex).length; const lv = s.counters.rodLv || 1; const cost = rodCost(lv);
+    const m = todayMission(); const done = !!s.counters['daily_' + dayKey()];
+    return `<div class="wrap">${this.head('더보기')}
+      <div class="daily ${done ? 'done' : ''}"><span>🎯 오늘의 미션</span><b>${m.label}</b><em>${done ? '달성 완료!' : `보상 ${won(DAILY_REWARD)}`}</em></div>
+      <div class="seg relaxseg" style="max-width:420px;margin:0 auto 10px"><button class="${s.settings.relax ? '' : 'on'}" data-act="relax0">⏱ 3분 도전</button><button class="${s.settings.relax ? 'on' : ''}" data-act="relax1">🌊 느긋하게</button></div>
+      <div class="tmenu" style="margin:0 auto 10px"><button class="big boss" data-go="boss">🐉 보스 도전<small>백상아리 · 흰수염고래 · 크라켄</small></button></div>
+      <div class="tgrid" style="max-width:420px;margin:0 auto">
+        <button class="tile" data-act="rodup" ${lv >= 10 || s.money < cost ? 'disabled' : ''}>🎣 낚싯대 Lv.${lv}<small>${lv >= 10 ? '최고 레벨!' : `강화 ${won(cost)}`}</small></button>
+        <button class="tile" data-go="tank">🐠 내 수족관<small>${Math.min(14, s.catches.filter(c => c.kept).length)}마리 헤엄 중</small></button>
+        <button class="tile" data-go="rank">🏁 이번 주 랭킹<small>${tourSpecies().name} 대어전</small></button>
+        <button class="tile" data-go="rigs">📘 채비 교실<small>실제 채비 17가지</small></button>
+        <button class="tile" data-go="records">🏆 기록<small>최고 ${s.counters.bestScore || 0}점</small></button>
+        <button class="tile" data-act="howto">❓ 조작법<small>처음이라면</small></button>
+        <button class="tile" data-act="replayTut">🎓 안내 다시 보기<small>30초 가이드</small></button>
+        <button class="tile" data-go="credits">📜 크레딧<small>모델 원작자</small></button>
+        <button class="tile" data-go="feedback">💬 건의<small>개선 보내기</small></button>
+      </div>
+      <div class="pbar" style="max-width:420px;margin:12px auto 0"><span>보유 <b>${won(s.money)}</b></span><span>도감 <b>${dexN}/${SPECIES.length}</b></span><span>잡은 고기 <b>${s.stats.fish}</b></span></div>
+      <div class="credit" style="justify-content:center"><span>만든 사람 <b>조군</b></span><a href="https://instagram.com/soowan_jg" target="_blank" rel="noopener">@soowan_jg</a></div></div>`;
+  }
+  r_credits() {
+    const rows = CREDITS.length ? CREDITS.map(c => `<div class="card"><b>${c.name}</b><br><small class="muted">${c.author} · ${c.license}</small></div>`).join('') : '<p class="muted">표기가 필요한 모델이 들어오면 여기에 원작자가 적혀요.</p>';
+    return `<div class="wrap">${this.head('크레딧', 'more')}<p class="muted">3D 모델을 만들어 주신 분들께 감사드려요.</p>${rows}</div>`;
   }
   tankOn = false;
   r_tank() {
@@ -745,6 +761,7 @@ export class Menus {
         return;
       }
       case 'howto': return this.howto();
+      case 'replayTut': s.counters.simpleTut = 0; s.tutorial = false; persist(s, true); this.hide(); this.g.quickStart((s as any).lastSpot || 'pier_tip'); return;
       case 'install': return this.install();
       case 'reset': return this.confirm('정말 초기화할까요?', '보유 금액, 장비, 도감, 기록이 모두 지워지고 되돌릴 수 없어요.', [['no', '취소', () => { }], ['yes', '초기화', () => { this.g.resetAll(); this.show('title'); }]]);
     }

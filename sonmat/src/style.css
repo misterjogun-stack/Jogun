@@ -484,3 +484,12 @@ body.driving #bottom,body.driving #move,body.driving #sonarBox,body.driving .tut
 #thrKnob{position:absolute;left:5px;right:5px;height:28px;border-radius:14px;background:#e8eef5;box-shadow:0 3px 8px rgba(0,0,0,.4)}
 #thrKnob.fw{background:#3fe0a0}#thrKnob.rv{background:#ff7b5a}
 #anchorBtn{align-self:flex-end;margin-bottom:40px;padding:10px 14px;border-radius:16px;border:0;background:rgba(10,30,45,.85);color:#fff;font-weight:800;font-size:14px;box-shadow:0 4px 10px rgba(0,0,0,.35)}
+
+/* 첫 화면: 큰 버튼 하나 + 하단 탭 */
+.title.simple .tmenu{max-width:420px;margin:0 auto 14px}
+.tabbar{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;max-width:480px;margin:0 auto;padding:6px;border-radius:20px;background:rgba(6,16,28,.82);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12)}
+.tabbar button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;border-radius:14px;font-size:12px;font-weight:800;color:#d9e6f2;background:transparent}
+.tabbar button i{font-style:normal;font-size:20px;line-height:1}
+.tabbar button:active{background:rgba(255,255,255,.12)}
+.tstep{display:flex;align-items:center;gap:4px;justify-content:center;margin-bottom:3px}.tstep i{width:16px;height:4px;border-radius:3px;background:rgba(255,255,255,.3)}.tstep i.on{background:#3fe0d0}.tstep em{font-style:normal;font-size:11px;font-weight:800;margin-left:4px;color:#9ef3ea}
+.waitchip{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 210px);z-index:6;padding:7px 14px;border-radius:999px;background:rgba(6,16,28,.72);border:1px solid rgba(255,255,255,.18);font-size:13px;font-weight:800;color:#e8f4ff;white-space:nowrap;pointer-events:none;backdrop-filter:blur(6px)}.waitchip.hot{border-color:#3fe0d0;color:#9ef3ea}

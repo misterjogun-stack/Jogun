@@ -406,7 +406,15 @@ export class Hud {
     if (h.dataset.m !== mode) { h.dataset.m = mode; h.className = 'th-' + mode; }
     h.hidden = false;
   }
+  waitChip(sim: FishingSim) {
+    if (!this.simple) return;
+    if (!this.chipEl) { this.chipEl = document.createElement('div'); this.chipEl.className = 'waitchip'; this.el.appendChild(this.chipEl); }
+    const on = sim.phase === 'fishing' && !sim.approach; const t = sim.jigT > 0 ? '✨ 고패질 효과! 입질이 빨라져요' : '🎣 로드 패드를 위아래로 쓸어 보세요 · 입질 ↑';
+    this.chipEl.style.display = on ? '' : 'none'; if (on && this.chipEl.textContent !== t) { this.chipEl.textContent = t; this.chipEl.classList.toggle('hot', sim.jigT > 0); }
+  }
+  chipEl: HTMLElement | null = null;
   tutorial(sim: FishingSim) {
+    this.waitChip(sim);
     this.hand(sim);
     if (this.tutStep < 0) { if (this.tutEl) this.tutEl.style.display = 'none'; return; }
     const steps: Record<string, string> = {
@@ -418,13 +426,14 @@ export class Hud {
       surface: '④ 수면에 떴어요! <b>뜰채</b>로 뜨거나 작은 고기는 <b>들어뽕</b>!',
     };
     if (this.simple) {
+      const T = (n: number, name: string, body: string) => `<span class="tstep"><i class="${n >= 1 ? 'on' : ''}"></i><i class="${n >= 2 ? 'on' : ''}"></i><i class="${n >= 3 ? 'on' : ''}"></i><i class="${n >= 4 ? 'on' : ''}"></i><em>${n}/4 ${name}</em></span>${body}`;
       Object.assign(steps, {
-        ready: sim.isCastRig() ? '⬆ 버튼을 <b>위로 쓸어</b> 던지기' : '버튼을 <b>탭</b>해서 내리기',
-        dropping: '🪝 바늘이 내려가는 중…',
-        fishing: sim.approach ? '👀 온다! <b>!!</b> 뜨면 탭' : sim.isFloat() ? '🎈 찌를 지켜보세요' : '🎣 입질을 기다려요',
-        biting: '<b>지금 탭!</b>',
-        fight: '🔄 <b>릴 돌리기</b> · 빨개지면 멈춤',
-        surface: '거의 다 왔어요!',
+        ready: T(1, '던지기', sim.isCastRig() ? '⬆ 버튼을 <b>위로 쓸어</b> 던져요' : '버튼을 <b>탭</b>해서 내려요'),
+        dropping: T(1, '던지기', '🪝 바늘이 내려가는 중…'),
+        fishing: T(2, '기다리기', sim.approach ? '👀 온다! <b>!!</b> 뜨면 탭' : sim.isFloat() ? '🎈 찌를 지켜보세요' : '🎣 입질을 기다려요 · 로드를 살살 들썩여 보세요'),
+        biting: T(3, '챔질', '<b>지금 탭!</b> 놓치면 도망가요'),
+        fight: T(4, '릴링', '🔄 <b>릴 돌리기</b> · 게이지를 <b>초록</b>으로 · 물고기가 가는 <b>반대쪽</b>으로 당기기'),
+        surface: T(4, '릴링', '거의 다 왔어요! 뜰채로 떠요'),
       });
     }
     // 다섯 마리 넘게 잡아 본 사람에겐 안내 말풍선을 꼭 필요한 순간(입질)만
