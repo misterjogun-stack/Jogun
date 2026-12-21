@@ -404,18 +404,17 @@ export class Tackle {
     // 전완: 손목 → 팔꿈치
     this.root.updateMatrixWorld(true);
     const arm = (m: THREE.Object3D, hand: THREE.Group, elbow: THREE.Vector3, bi: number) => {
-      /* 손목이 꺾이지 않게: 손을 손목(+Z) 축이 팔꿈치 방향에 가깝도록 손목 둘레로 75%만 돌려 준다(쥔 위치는 그대로, 각도만 완화) */
+      /* 손은 쥔 자세 그대로 두고, 팔뚝이 손목 축(손 방향)을 따라 이어지게 한다 → 손목이 꺾이지 않고, 챔질로 대가 크게 움직여도 손이 대에서 떨어지지 않는다 */
       const wp = new THREE.Vector3(); (hand.userData.wrist as THREE.Object3D).getWorldPosition(wp); this.root.worldToLocal(wp);
-      const hq = new THREE.Quaternion(); hand.getWorldQuaternion(hq); const rq = new THREE.Quaternion(); this.root.getWorldQuaternion(rq); const rqi = rq.clone().invert();
-      const hz0 = new THREE.Vector3(0, 0, 1).applyQuaternion(hq).applyQuaternion(rqi).normalize();
-      const dn0 = elbow.clone().sub(wp).normalize();
-      this.bend[bi] = Math.acos(Math.min(1, Math.max(-1, hz0.dot(dn0)))) * 57.3;
-      const arc = new THREE.Quaternion().setFromUnitVectors(hz0, dn0); const part = new THREE.Quaternion().slerp(arc, .75);
-      const wq = rq.clone().multiply(part).multiply(rqi).multiply(hq); /* 루트 로컬에서 회전을 적용한 월드 회전 */
-      const pq = new THREE.Quaternion(); (hand.parent as THREE.Object3D).getWorldQuaternion(pq); hand.quaternion.copy(pq.invert().multiply(wq));
-      this.root.updateMatrixWorld(true);
-      const w = new THREE.Vector3(); (hand.userData.wrist as THREE.Object3D).getWorldPosition(w); this.root.worldToLocal(w);
-      const d = elbow.clone().sub(w); const l = d.length(); m.position.copy(w); m.scale.set(1, l / .92, 1); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      const hq = new THREE.Quaternion(); hand.getWorldQuaternion(hq); const rq = new THREE.Quaternion(); this.root.getWorldQuaternion(rq);
+      const hz = new THREE.Vector3(0, 0, 1).applyQuaternion(hq).applyQuaternion(rq.invert()).normalize();
+      const dn = elbow.clone().sub(wp); const l = dn.length(); dn.normalize();
+      const dot = hz.dot(dn); this.bend[bi] = Math.acos(Math.min(1, Math.max(-1, dot))) * 57.3;
+      const ax = dot < 0 ? hz.clone().negate() : hz; /* 어느 쪽이든 팔꿈치 쪽을 향하는 방향 */
+      /* 팔뚝은 팔꿈치 쪽(dn)을 향하되, 손 축(ax)에서 35° 넘게 꺾이지 않게 제한 */
+      const ang = Math.acos(Math.min(1, Math.max(-1, ax.dot(dn)))); const MAXB = .61;
+      const df = ang <= MAXB ? dn.clone() : ax.clone().lerp(dn, Math.sin(MAXB) / Math.max(1e-3, Math.sin(ang)) * 0 + MAXB / ang).normalize();
+      m.position.copy(wp); m.scale.set(1, l / .92, 1); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), df);
     };
     arm(this.armL, this.handL, new THREE.Vector3(-.16, -.78, -.02), 0); arm(this.armR, this.handR, new THREE.Vector3(.3, -.74, .02), 1);
   }

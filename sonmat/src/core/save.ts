@@ -4,7 +4,7 @@ export interface CatchRec {
 }
 export interface DexEntry { count: number; bestLen: number; bestW: number; bestDate: string; bestLoc: string; first: string; }
 export interface Settings {
-  quality: 'auto' | 'low' | 'mid' | 'high'; mode: 'easy' | 'pro'; view: 'fp' | 'tp' | 'wide'; shake: number; volume: number; sfxVol?: number; ambVol?: number; muted?: boolean; golden?: boolean; vibrate: boolean; timeSpeed: number; assist: boolean; lefty: boolean; reelSpeed: number; sinkSpeed: number; stopAt: 'bottom' | 'mid'; relax: boolean; fightCam: boolean;
+  boatSkin?: string; charSkin?: string; quality: 'auto' | 'low' | 'mid' | 'high'; mode: 'easy' | 'pro'; view: 'fp' | 'tp' | 'wide'; shake: number; volume: number; sfxVol?: number; ambVol?: number; muted?: boolean; golden?: boolean; vibrate: boolean; timeSpeed: number; assist: boolean; lefty: boolean; reelSpeed: number; sinkSpeed: number; stopAt: 'bottom' | 'mid'; relax: boolean; fightCam: boolean;
 }
 export interface Equip {
   rod: string; reel: string; line: string; leader: string; rig: string; bait: string; hook: string; sinker: number; net: string; cooler: string; light: string;

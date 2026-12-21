@@ -1,3 +1,4 @@
+import { CHARS, SKINS } from '../gfx/world3d';
 // 3D 모델이 실제 종이 아니라 근연·외형 대체인 어종 — 도감에서 실제 종처럼 보이지 않게 표기
 const MODEL_STANDIN: Record<string, string> = { ureok: '볼락', ojing: '훔볼트오징어', hanchi: '훔볼트오징어', nongeo: '대서양연어', samchi: '고등어', busiri: '잿방어', yeolgi: '볼락', gopsang: '별상어', heunbsang: '흉상어속 다른 종', dolphin: '큰돌고래', hongeo: '노랑가오리류', bluewhale: '긴수염고래', kkachisang: '흑기흉상어', cheongeo: '대서양청어', sseobaengi: '노르웨이볼락', ssugimi: '스톤피시', myeongtae: '대서양대구', okdom: '레드스내퍼', noraemi: '임연수어 — 같은 쥐노래미과' };
 // 메뉴 화면 — 타이틀 · 포인트 · 채비 · 상점 · 도감 · 기록 · 미션 · 설정 · 결과
@@ -327,6 +328,7 @@ export class Menus {
         <div class="muted">${inTrip ? '지금 조건 기준' : (!this.depart || this.depart === 'now') ? `🕒 지금 시각 ${clockLabel()} 출항 · 바다 하늘도 이 시각 기준` : `🕒 ${(DEPART_LABEL as any)[this.depart] || this.depart} 출항 (이 포인트는 이 시간대만 열려요) · 하늘도 그 시각`}</div>
         ${inTrip ? '' : '<button class="linkbtn" data-go="spots" style="margin:2px 0 0">📍 장소 바꾸기</button>'}
       </div>
+      ${inTrip ? '' : `<div class="muted" style="margin:12px 2px 6px;font-weight:800">🧑 내 캐릭터</div><div class="skins">${Object.entries(CHARS).map(([k, c]) => `<button class="chip ${((this.s.settings as any).charSkin || 'man') === k ? 'on' : ''}" data-skin="char:${k}">${c.name}</button>`).join('')}</div>${pier ? '' : `<div class="muted" style="margin:10px 2px 6px;font-weight:800">🚤 내 배</div><div class="skins">${[['default', '기본 어선'], ...Object.entries(SKINS).map(([k, c]) => [k, c.name])].map(([k, nm]) => `<button class="chip ${((this.s.settings as any).boatSkin || 'default') === k ? 'on' : ''}" data-skin="boat:${k}">${nm}</button>`).join('')}</div>`}`}
       <div class="muted" style="margin:12px 2px 6px;font-weight:800">어떤 낚시를 할까요? <span style="font-weight:600">(이것만 고르면 돼요)</span></div>
       <div class="mgrid">${mInfo.map(m => `<button class="mcard ${this.method === m.key ? 'on' : ''}" data-meth="${m.key}" ${m.ready ? '' : 'disabled'}>
         <span class="mi">${methodIcon(m.key)}</span><b>${m.label}</b><small>${m.ready ? (m.fish.length ? m.fish.slice(0, 3).map(f => f.s.name).join('·') : '지금은 입질 적음') : '상점에서 채비 구입'}</small></button>`).join('')}</div>
@@ -705,6 +707,7 @@ export class Menus {
     if (d.dep) { this.depart = d.dep; this.quickFlow = false; return this.show('map'); }
     if (d.loc) { this.selLoc = d.loc; this.target = ''; return this.show('gear'); }
     if (d.unlock) { const l = LOC[d.unlock]; if (s.money >= l.unlock) { s.money -= l.unlock; s.unlocked.push(l.id); persist(s, true); sfx.coin(); } return this.show('map'); }
+    if (d.skin) { const [k, v] = String(d.skin).split(':'); (s.settings as any)[k === 'boat' ? 'boatSkin' : 'charSkin'] = v; persist(s); (this.g as any).applySkins?.(); return this.show('gear'); }
     if (d.tg) { this.target = d.tg; return this.show('gear'); }
     if (d.meth) { this.method = d.meth; this.target = ''; return this.show('gear'); }
     if (d.slot) { this.slot = d.slot; return this.show('gear'); }

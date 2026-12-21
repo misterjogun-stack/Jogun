@@ -226,6 +226,8 @@ class Game implements GameAPI {
     this.startTrip(locId, d, dep === pref ? 'now' : dep, dep === 'afternoon' && h >= 15 && this.save.settings.golden !== false); /* v78: 하늘은 실제 시간대를 따름 — 노을 연출은 오후 3시 이후 출항일 때만 */
   }
   /* v79: 타이틀 배경 = 버튼에 적힌 '마지막 포인트'의 실제 풍경(방파제면 방파제, 배면 항구) */
+  /* v81: 저장된 내 캐릭터·내 배를 월드에 적용 */
+  applySkins() { const st: any = this.save.settings; if (this.world.charId !== (st.charSkin || 'man')) this.world.setChar(st.charSkin || 'man'); if (this.world.skinId !== (st.boatSkin || 'default')) this.world.setBoatSkin(st.boatSkin || 'default'); }
   titleScene() {
     const id = (this.save as any).lastSpot || 'pier_tip'; const loc = LOC[id] || LOC.pier_tip; const pier = loc.platform === 'pier';
     this.world.setLocation(loc, 3); this.world.setPlatform(pier ? 'pier' : 'boat'); this.world.scenery!.group.position.z = 0; this.world.setCam('title');
@@ -253,7 +255,7 @@ class Game implements GameAPI {
     (this.trip as any).golden = golden; this.world.sunYaw = 0; this.world.goldenMode = golden;
     const pier = loc.platform === 'pier';
     this.world.setLocation(loc, Math.floor(date.getTime() / 864e5) + locId.length);
-    this.world.setPlatform(pier ? 'pier' : 'boat');
+    this.world.setPlatform(pier ? 'pier' : 'boat'); this.applySkins();
     this.world.scenery!.group.position.z = pier ? 0 : -260;
     this.world.decor.build(loc.id, loc.scene, pier, loc.depth[1]).catch(() => { }); /* 필요한 모델만 이 시점에 받음 */
     document.getElementById('dragRow')!.style.display = this.save.settings.mode === 'easy' ? 'none' : '';

@@ -9,6 +9,7 @@ import { Weather } from '../core/conditions';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { Decor } from './decor';
+import { putX } from './extras';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -53,6 +54,18 @@ function celestial(date: Date, hour: number, offsetDeg = 0, decOverride?: number
   return { el, az };
 }
 
+
+export const CHARS: Record<string, { name: string; vest: string; cap: string; jk: string; scale: number; eye: number; hair?: number; hairCol?: string }> = {
+  man: { name: '남자', vest: '#ff6a2b', cap: '#1b2a3a', jk: '#34485c', scale: 1, eye: 0 },
+  woman: { name: '여자', vest: '#ffd23f', cap: '#7a2f4a', jk: '#5a3d6e', scale: .95, eye: -.08, hair: .3, hairCol: '#2a1a14' },
+  kid: { name: '어린이', vest: '#35c4ff', cap: '#ff5c8a', jk: '#3a8f4e', scale: .8, eye: -.3 },
+  elder: { name: '어르신', vest: '#ff8a2b', cap: '#e8e4d8', jk: '#6b6f74', scale: .97, eye: -.05 },
+};
+/* 배 모양: model=GLB, size=길이(m), ry=방향, dx/dy/dz=배치, sx/sz=서는 자리, deck=예비 갑판 높이 */
+export const SKINS: Record<string, { name: string; model: string; size: number; ry: number; dx: number; dy: number; dz: number; sx: number; sz: number; deck: number }> = {
+  schooner: { name: '돛단어선', model: 'boat_schooner', size: 12, ry: 0, dx: 0, dy: -.4, dz: 0, sx: -.8, sz: 1.5, deck: 1 },
+  dinghy: { name: '고무보트', model: 'boat_dinghy', size: 5, ry: 0, dx: 0, dy: -.3, dz: 0, sx: -.5, sz: .8, deck: .3 },
+};
 export class World {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera: THREE.PerspectiveCamera;
   skyU = skyUniforms(); sky: THREE.Mesh; ocean!: THREE.Mesh; oceanU: any; wf = new WaveField();
@@ -150,13 +163,37 @@ export class World {
     this.boat.group.visible = !pier;
     const parent = pier ? this.pierRoot : this.boat.group;
     if (this.body.parent !== parent) parent.add(this.body);
-    if (pier) this.body.position.set(-1.05, 3.0 + 1.62, 0); else this.body.position.set(-1.22, 2.62, 1.55);
+    if (pier) this.body.position.set(-1.05, 3.0 + 1.62, 0); else this.body.position.set(this.skinStand.x, this.skinStand.y, this.skinStand.z);
     this.pierLamp.visible = pier;
     this.body.rotation.set(0, Math.PI / 2, 0);
   }
   buildOcean() {
     if (this.ocean) { this.scene.remove(this.ocean); this.ocean.geometry.dispose(); (this.ocean.material as THREE.Material).dispose(); }
     const o = makeOcean(this.skyU, this.quality); this.ocean = o.mesh; this.oceanU = o.U; this.scene.add(this.ocean);
+  }
+
+  /* v81: 내 캐릭터·내 배 고르기 */
+  eyeDy = 0; charId = 'man'; skinId = 'default'; skinG: THREE.Group | null = null; skinSeq = 0; skinHidden: THREE.Object3D[] = []; skinStand = new THREE.Vector3(-1.22, 2.62, 1.55); skinDbg = '';
+  setChar(id: string) {
+    const C = CHARS[id] || CHARS.man; this.charId = CHARS[id] ? id : 'man'; this.eyeDy = C.eye;
+    const old = this.playerModel; const vis = old ? old.visible : false; if (old) { this.body.remove(old); old.traverse((o: any) => { o.geometry?.dispose?.(); }); }
+    const a = makeAngler(C.vest, C.cap, C.jk); a.rodPivot.visible = false; this.playerArm = a.arm; this.playerModel = a.g; a.g.position.set(0, -1.62, .12); a.g.visible = vis; a.g.scale.setScalar(C.scale);
+    if (C.hair) { const h = new THREE.Mesh(new THREE.CapsuleGeometry(.075, C.hair, 4, 10), new THREE.MeshStandardMaterial({ color: C.hairCol, roughness: .9 })); h.position.set(0, 1.62 - C.hair * .3, .085); h.scale.set(1.1, 1, .7); a.g.add(h); }
+    this.body.add(a.g);
+  }
+  async setBoatSkin(id: string) {
+    const seq = ++this.skinSeq; this.skinId = id;
+    if (this.skinG) { this.boat.group.remove(this.skinG); this.skinG = null; }
+    for (const c of this.skinHidden) c.visible = true; this.skinHidden = [];
+    const S = SKINS[id];
+    if (!S) { this.skinStand.set(-1.22, 2.62, 1.55); if (this.platform === 'boat') this.setPlatform('boat'); return; }
+    const p = await putX(S.model, S.size, 'max', { shadow: true }); if (!p || seq !== this.skinSeq) return;
+    p.g.rotation.y = S.ry; p.g.position.set(S.dx, S.dy, S.dz); const root = new THREE.Group(); root.add(p.g); root.updateMatrixWorld(true);
+    const rc = new THREE.Raycaster(); rc.set(new THREE.Vector3(S.sx, 30, S.sz), new THREE.Vector3(0, -1, 0)); const hit = rc.intersectObject(root, true)[0];
+    const deck = hit ? hit.point.y : S.deck; this.skinDbg = `${id} hit=${hit ? hit.point.y.toFixed(2) : 'none'}`;
+    for (const c of this.boat.group.children) if (c !== this.body && c.visible) { c.visible = false; this.skinHidden.push(c); }
+    this.boat.group.add(root); this.skinG = root; this.shadowize(root);
+    this.skinStand.set(S.sx, deck + 1.62, S.sz); if (this.platform === 'boat') this.setPlatform('boat');
   }
   decor!: Decor;
   setLocation(loc: Location, seed: number) {
@@ -299,7 +336,7 @@ export class World {
       this.head.rotation.z += -this.roll * stab * .8;
       // 1인칭에서도 버티는 느낌: 큰 고기면 상체를 뒤로 젖히며(시선 살짝 위, 몸 뒤로) 고기 당김에 흔들린다
       { const L = this.fightLean; this.head.rotateX(L * .14); this.head.rotation.z += this.rodSide * L * .06 - this.fishSide * L * .05;
-        this.head.position.set(Math.sin(t * .9) * .006 + Math.sin(t * 6.5) * L * .012, Math.sin(t * 1.3) * .006 - L * .1, L * .22); }
+        this.head.position.set(Math.sin(t * .9) * .006 + Math.sin(t * 6.5) * L * .012, Math.sin(t * 1.3) * .006 - L * .1 + this.eyeDy, L * .22); }
       { this.stepAct(dt); const A = this.act; this.head.rotateX(A.lean * .16 - A.slump * .22 - A.scoop * .18); this.head.rotateY(A.twist * .3); this.head.rotation.z += A.twist * .04; this.head.position.y += A.hop * .22 - A.dip * .2 - A.slump * .1 - A.scoop * .12; this.head.position.z += -A.lean * .1 + A.scoop * .12 + A.twist * 0; this.head.position.x += A.twist * .06; }
       this.tackle.yaw = THREE.MathUtils.clamp(this.yawS * .55, -.5, .5); this.tackle.side = THREE.MathUtils.clamp(this.rodSide + this.fishSide * .35, -1, 1);
     } else if (this.camMode === 'drive') {

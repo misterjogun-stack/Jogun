@@ -549,3 +549,5 @@ body.fight2 #tBar{top:auto!important;bottom:calc(var(--sb,0px) + 170px)!importan
 /* v78: 가로 화면 하단 탭바 아이콘 잘림 수정 — 버튼 높이를 바 안에 맞추고 세로 가운데 정렬 */
 @media (orientation:landscape){ body.simple #tabBar{height:46px;align-items:center} #tabBar button{height:40px;justify-content:center;gap:0} #tabBar svg{width:24px;height:24px;flex:none} }
 .kdesc.rb{opacity:.85;font-size:11px;margin-top:2px}
+
+.skins{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.skins .chip{flex:none;min-height:40px;padding:0 14px}.chip.on{border-color:var(--org);background:rgba(255,106,43,.18)}
