@@ -366,12 +366,12 @@ export class Hud {
   simpleButtons(sim: FishingSim) {
     const b = this.bMain; let label = '', cls = 'big', dis = false; const cast = sim.isCastRig();
     switch (sim.phase) {
-      case 'ready': label = this.swimming ? '🏊 헤엄치는 중 · 🪜로 올라가기' : sim.reupT > 0 ? '채비 준비 중…' : cast ? '⬆ 위로 쓸어서 던지기' : '⬇ 탭해서 채비 내리기'; dis = sim.reupT > 0 || this.swimming; break;
+      case 'ready': label = this.swimming ? '헤엄치는 중 · 사다리로 올라가기' : sim.reupT > 0 ? '채비 준비 중…' : cast ? '위로 쓸어서 던지기' : '탭해서 채비 내리기'; dis = sim.reupT > 0 || this.swimming; break;
       case 'charging': case 'flying': label = '휘익~'; cls += ' wait'; break;
-      case 'dropping': label = `✋ 탭하면 멈춤 · ${sim.rigDepth.toFixed(0)}m`; cls += ' hot'; break;
-      case 'fishing': label = sim.approach ? '👀 물고기가 다가와요…' : !cast && !sim.onBottom ? `🎣 대기 중 ${sim.rigDepth.toFixed(0)}m · 탭하면 더 내려요` : '🎣 입질 기다리는 중'; cls += ' wait'; break;
+      case 'dropping': label = `탭하면 멈춤 · ${sim.rigDepth.toFixed(0)}m`; cls += ' hot'; break;
+      case 'fishing': label = sim.approach ? '물고기가 다가와요…' : !cast && !sim.onBottom ? `대기 중 ${sim.rigDepth.toFixed(0)}m · 탭하면 더 내려요` : '입질 기다리는 중'; cls += ' wait'; break;
       case 'biting': label = '지금! 탭!'; cls += ' hot'; break;
-      case 'fight': if (sim.boss && sim.boss.moveT > 0) { label = sim.boss.move === 'ink' ? '🖤 잠깐 기다려요…' : '✋ 손 떼요!'; cls += ' hot'; break; }
+      case 'fight': if (sim.boss && sim.boss.moveT > 0) { label = sim.boss.move === 'ink' ? '잠깐 기다려요…' : '손 떼요!'; cls += ' hot'; break; }
         label = this.reelHeld && this.reelSpeed > 0 ? (this.reelSpeed > 1.2 ? '릴 감기 ⟳⟳' : '릴 감기 ⟳') : '릴 감기 · 꾹/돌리기'; cls += ' hold reelbtn'; break;
       case 'surface': label = '건져 올린다!'; cls += ' hot reelbtn'; break;
       case 'snag': label = '밑걸림! 탭해서 털기'; cls += ' alt'; break;

@@ -167,6 +167,9 @@ export class World {
   // 오후에 해 높이가 약 11°가 되는 시각 (빠른 낚시 3분 동안 노을로 넘어간다)
   goldenHour(date: Date) { for (let h = 13; h < 20; h += .05) if (celestial(date, h).el / D2R < 11) return h; return 16.5; }
   goldenMode = false; goldK = 0;
+  /* v78 몸 동작 레이어: main이 목표값(actT)을 넣으면 부드럽게 따라가 1·3인칭 몸/머리/팔에 같이 적용 */
+  actT = { lean: 0, twist: 0, dip: 0, hop: 0, cheer: 0, slump: 0, scoop: 0 }; act = { lean: 0, twist: 0, dip: 0, hop: 0, cheer: 0, slump: 0, scoop: 0 };
+  stepAct(dt: number) { const a: any = this.act, T: any = this.actT; for (const k in a) a[k] += (T[k] - a[k]) * Math.min(1, dt * (k === 'hop' ? 16 : k === 'lean' || k === 'twist' ? 10 : 7)); }
   sunYaw = 0; // v76: 빠른 낚시는 해가 화면 왼쪽 앞에 오도록 하늘 전체를 돌린다
   alignSun(date: Date, hour: number, viewDir: THREE.Vector3, leftRad = .5) {
     this.sunYaw = 0; const s = celestial(date, hour); const d = this.geoDir(s.az, s.el); d.y = 0; d.normalize();
@@ -295,6 +298,7 @@ export class World {
       // 1인칭에서도 버티는 느낌: 큰 고기면 상체를 뒤로 젖히며(시선 살짝 위, 몸 뒤로) 고기 당김에 흔들린다
       { const L = this.fightLean; this.head.rotateX(L * .14); this.head.rotation.z += this.rodSide * L * .06 - this.fishSide * L * .05;
         this.head.position.set(Math.sin(t * .9) * .006 + Math.sin(t * 6.5) * L * .012, Math.sin(t * 1.3) * .006 - L * .1, L * .22); }
+      { this.stepAct(dt); const A = this.act; this.head.rotateX(A.lean * .16 - A.slump * .22 - A.scoop * .18); this.head.rotateY(A.twist * .3); this.head.rotation.z += A.twist * .04; this.head.position.y += A.hop * .22 - A.dip * .2 - A.slump * .1 - A.scoop * .12; this.head.position.z += -A.lean * .1 + A.scoop * .12 + A.twist * 0; this.head.position.x += A.twist * .06; }
       this.tackle.yaw = THREE.MathUtils.clamp(this.yawS * .55, -.5, .5); this.tackle.side = THREE.MathUtils.clamp(this.rodSide + this.fishSide * .35, -1, 1);
     } else if (this.camMode === 'drive') {
       // 배 운전: 하늘에서 비스듬히 내려다보는 시점 (배는 항상 화면 위쪽(-z)을 향함, 바다·섬이 움직인다)
@@ -309,6 +313,7 @@ export class World {
       this.playerModel.rotation.y = this.yawS * .6 - this.rodSide * .35;
       // 버티는 자세: 대가 휠수록 몸을 뒤로 젖히고 무릎을 굽혀 낮춘다 (+ 고기 당김에 살짝 흔들림)
       { const L = this.fightLean; this.playerModel.rotation.x = -L * .32 + Math.sin(this.t * 7) * L * .02; if (this.playerArm) { this.playerArm.rotation.x = L * .35 + this.tackle.bendAmt * .08; this.playerArm.rotation.z = -this.tackle.side * .35 + Math.sin(this.t * 9) * .03 * L; } this.playerModel.rotation.z = this.rodSide * L * .12; this.playerModel.position.y = -1.62 - L * .16; this.playerModel.position.z = .12 + L * .12; }
+      { this.stepAct(dt); const A = this.act; this.playerModel.rotation.x += -A.lean * .4 + A.slump * .3 + A.scoop * .5; this.playerModel.rotation.y += A.twist * .5; this.playerModel.position.y += A.hop * .35 - A.dip * .2 - A.slump * .06; this.playerModel.position.z += -A.lean * .08 + A.scoop * .18; if (this.playerArm) this.playerArm.rotation.x += -A.cheer * 1.5 - A.lean * .25 + A.scoop * .6; this.head.rotateX(A.lean * .12 - A.slump * .2); }
       this.head.updateWorldMatrix(true, false);
       const hp = new THREE.Vector3(); this.head.getWorldPosition(hp);
       const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.head.getWorldQuaternion(new THREE.Quaternion())); const flat = new THREE.Vector3(fwd.x, 0, fwd.z).normalize();

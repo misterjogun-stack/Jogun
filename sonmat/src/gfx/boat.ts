@@ -201,7 +201,7 @@ export interface Boat {
 export function makeBoat(): Boat {
   const group = new THREE.Group();
   const hg = hullGeometry();
-  const hull = new THREE.Mesh(hg, S('#ffffff', .38, .05, { vertexColors: true, side: THREE.FrontSide }));
+  const hull = new THREE.Mesh(hg, S('#c9ced2', .45, .05, { vertexColors: true, side: THREE.FrontSide }));
   const lining = new THREE.Mesh(hg, S('#dfe3e4', .7, 0, { side: THREE.BackSide }));
   hull.name = 'hullOuter'; lining.name = 'hullInner';
   group.add(hull, lining);
@@ -214,7 +214,7 @@ export function makeBoat(): Boat {
   const deckG = new THREE.ShapeGeometry(shape); deckG.rotateX(-Math.PI / 2);
   const uv = deckG.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3.8, uv.getY(i) / 15);
   const dm = deckMaps(); dm.map.repeat.set(1.2, 4.5); dm.rough.repeat.set(1, 3);
-  const deckMat = S('#ffffff', .9, 0, { map: dm.map, roughnessMap: dm.rough }); deckMat.userData.dyn = true;
+  const deckMat = S('#b8bdc2', .92, 0, { map: dm.map, roughnessMap: dm.rough }); deckMat.userData.dyn = true;
   const deck = new THREE.Mesh(deckG, deckMat); deck.position.y = 1.0; deck.name = 'deck'; group.add(deck);
   // 뱃전 캡 + 난간
   const capPts = (side: number, dy: number) => STATIONS.filter(s => s[0] > -8.6).map(([z, b, sh]) => new THREE.Vector3(b * 1.03 * side, sh + dy, z));
@@ -229,12 +229,12 @@ export function makeBoat(): Boat {
   group.add(new THREE.Mesh(mergeGeometries(parts), stain));
   // 조타실
   const cab = new THREE.Group(); group.add(cab);
-  const cabBody = new THREE.Mesh(new THREE.BoxGeometry(2.7, 2.2, 3.9), S('#f4f5f3', .5)); cabBody.position.set(0, 2.1, -4.5); cab.add(cabBody);
+  const cabBody = new THREE.Mesh(new THREE.BoxGeometry(2.7, 2.2, 3.9), S('#d3d6d6', .55)); cabBody.position.set(0, 2.1, -4.5); cab.add(cabBody);
   const glass = S('#1a2630', .1, .4, { emissive: '#000000' });
   const cabinGlow = glass;
   for (const [w, h, d, x, y, z] of [[2.72, .7, 3.2, 0, 2.7, -4.6], [2.4, .7, .05, 0, 2.7, -6.47]] as number[][]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glass); m.position.set(x, y, z); cab.add(m); }
   const door = new THREE.Mesh(new THREE.BoxGeometry(.8, 1.7, .06), S('#d9dcde', .5)); door.position.set(.5, 1.9, -2.53); cab.add(door);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(3.0, .14, 4.3), S('#e9ebe8', .6)); roof.position.set(0, 3.27, -4.5); cab.add(roof);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(3.0, .14, 4.3), S('#c6c9c8', .65)); roof.position.set(0, 3.27, -4.5); cab.add(roof);
   const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.74, .16, 3.94), S('#1d4f9c', .5)); stripe.position.set(0, 1.55, -4.5); cab.add(stripe);
   // 선명 판
   const nc = document.createElement('canvas'); nc.width = 256; nc.height = 64; const ng = nc.getContext('2d')!;

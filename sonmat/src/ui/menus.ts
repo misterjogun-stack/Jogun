@@ -749,7 +749,7 @@ export class Menus {
       case 'dm30': this.dateOff += 30; return this.show('map');
       case 'dm0': this.dateOff = 0; return this.show('map');
       case 'auto': this.autoGear(); return this.show('gear');
-      case 'depart': { const l = LOC[this.selLoc]; this.hide(); (this.g as any).targetId = this.target; const dp = this.depart && this.depart !== 'now' && !l.departures.includes(this.depart as any) ? l.departures[0] : (this.depart || 'now'); this.g.startTrip(l.id, this.date(), dp, this.quickFlow && dp !== 'night' && this.s.settings.golden !== false && this.s.settings.mode === 'easy'); this.quickFlow = false; return; }
+      case 'depart': { const l = LOC[this.selLoc]; this.hide(); (this.g as any).targetId = this.target; const dp = this.depart && this.depart !== 'now' && !l.departures.includes(this.depart as any) ? l.departures[0] : (this.depart || 'now'); this.g.startTrip(l.id, this.date(), dp, this.quickFlow && (dp === 'afternoon' || dp === 'now') && new Date().getHours() >= 15 && new Date().getHours() < 17 && this.s.settings.golden !== false && this.s.settings.mode === 'easy'); /* v78: 노을 연출은 오후 3~5시에만 — 아침 하늘이 노을로 보이던 문제 */ this.quickFlow = false; return; }
       case 'applyGear': (this.g as any).targetId = this.target; this.hide(); this.g.gearChanged(); this.g.resume(); return;
       case 'resume': this.hide(); this.g.resume(); return;
       case 'gearTrip': this.selLoc = this.g.tripEnv()!.loc.id; return this.show('gear');

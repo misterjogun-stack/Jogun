@@ -135,13 +135,15 @@ export class FishingSim {
     if (this.isFloat() && !this.floatSet) this.floatDepth = this.autoFloatDepth();
     this.phase = 'flying'; this.castT = 0; this.emit('cast', undefined, undefined, { dist: this.castDist });
   }
+  lateUntil = 0;
   hookset() {
     this.emit('hookanim');
     if (this.phase === 'biting' && this.bite) return this.resolveHookset();
     if (this.phase === 'fight' || this.phase === 'surface') return;
     if (this.phase === 'fishing' || this.phase === 'dropping') {
-      if (this.approach) { this.approach = null; this.biteCooldown = 3; this.msg('너무 일찍 챔질해서 고기가 도망갔어요!', 'warn'); }
-      this.emit('hookset', '헛챔질', 'miss');
+      if (this.approach) { this.approach = null; this.biteCooldown = 1.5; this.msg('너무 빨랐어요! 찌가 쑥 들어갈 때까지 기다려요', 'warn'); this.emit('hookset', '너무 빨랐어요', 'miss', { early: true }); }
+      else if (this.t < this.lateUntil) { this.emit('hookset', '늦었어요 — 입질이 지나갔어요', 'miss', { late: true }); }
+      else this.emit('hookset', '헛챔질', 'miss');
       if (this.gear.bait.cat === 'natural' && Math.random() < .25) { this.baitOk = false; }
       this.lastAction = this.t;
     }
@@ -274,11 +276,11 @@ export class FishingSim {
     const sens = this.gear.rod.sens * (this.gear.sinker > this.recSinker() * 2.2 ? .8 : 1);
     const reeling = this.reel > 0;
     if (b.open && this.easy && !(b as any).ez) { (b as any).ez = true; b.windowT *= 1.35; }
-    if (b.open && !(b as any).nw) { (b as any).nw = true; b.windowT *= .7; } // 챔질 허용 시간 30% 축소
+    if (b.open && !(b as any).nw) { (b as any).nw = true; b.windowT = Math.max(b.windowT * 1.7, 1.4); } /* v78: 챔질 창 70% 넓힘 (최소 1.4초) */
     if (b.open) {
       b.windowT -= dt;
       if (b.windowT <= 0) {
-        b.open = false;
+        b.open = false; this.lateUntil = this.t + 1.3; /* 창이 닫힌 직후 누르면 '늦었어요' 피드백 */
         // 자동 걸림: 입력 없이 놓친 타이밍은 헛챔질. 스스로 박히는 채비(타이라바·사비키 등)만 예외
         const self = style === 'tairaba' ? (reeling ? .85 : .25) : style === 'sabiki' ? .7 : style === 'strike' ? .5 : s.id === 'ureok' ? .35 : style === 'ribbon' ? (reeling ? .35 : .15) : .08;
         if (self >= .5 && Math.random() < self) { this.hookFish(b, .62 + Math.random() * .15); return; }
@@ -340,7 +342,7 @@ export class FishingSim {
     const b = this.bite!; const s = b.sp; let p: number;
     if (b.open) {
       p = s.bite === 'weight' ? .86 : s.bite === 'squid' ? .78 : .9;
-      p *= .85 + this.gear.rod.sens * .15;
+      p = Math.max(p * (.85 + this.gear.rod.sens * .15), .93);
     } else {
       p = s.bite === 'flounder' ? .18 : s.bite === 'cautious' ? .15 : s.bite === 'tairaba' ? .2 : s.bite === 'ribbon' ? .3 : s.bite === 'sabiki' ? .55 : .4;
     }
@@ -348,7 +350,7 @@ export class FishingSim {
     if (this.easy) p = b.open ? .95 : Math.min(.15, p); else if (!b.open) p *= .5; // 입질 신호 전·후에 누르면 거의 실패
     if (Math.random() < p) { this.hookFish(b, b.open ? .78 + Math.random() * .2 : .5 + Math.random() * .2); this.emit('hookset', '챔질 성공!', 'good'); }
     else {
-      this.emit('hookset', b.open ? '아깝다! 헛챔질' : '너무 일렀어요 — 헛챔질', 'miss');
+      this.emit('hookset', b.open ? '아깝다! 헛챔질' : '너무 빨랐어요 — 신호를 보고 당겨요', 'miss');
       if (this.gear.bait.cat === 'natural' && Math.random() < .4) { this.baitOk = false; this.emit('baitgone'); }
       this.endBite();
     }
@@ -529,16 +531,16 @@ export class FishingSim {
         if (ti >= 0) { const add = Math.max(rates[ti][1] * 7, .07); rates[ti][1] += add; total += add; }
         else { const ta = activeSpecies({ ...this.env, lightBoost: this.lampOn ? this.lampBoost : 1 }).find(q => q.s.id === this.targetId); if (ta) { const r = .05 + ta.a * .08; rates.push([ta.s, r]); total += r; } }
       }
-      if (Math.abs(this.liftVel) > .9) this.jigT = 3; else this.jigT = Math.max(0, this.jigT - dt); // 대 고패질하면 3초간 입질 ↑
+      if (Math.abs(this.liftVel) > .9) { if (this.jigT <= 0) this.emit('jig'); this.jigT = 3; } else this.jigT = Math.max(0, this.jigT - dt); // 대 고패질하면 3초간 입질 ↑
       this.waitT += dt; // 기다린 시간이 길수록 입질 확률을 점점 올려 지루하지 않게 (8초마다 +100%, 최대 ×2.5)
-      total *= this.boost * (1 + (this.rodLv - 1) * .04) * (1 + Math.min(1.5, this.waitT / 8)) * (this.jigT > 0 ? 1.4 : 1);
+      total *= this.boost * (1 + (this.rodLv - 1) * .04) * (1 + Math.min(2.5, this.waitT / 4)) * (this.jigT > 0 ? 2.2 : 1);
       // 간단 모드: 채비·미끼가 그 포인트와 안 맞아도 최소한 10초 안팎엔 한 번은 물어준다 (그 포인트·시간대 고기 중에서)
-      if (this.easy && total < .18) {
+      if (this.easy && total < .32) {
         const act = activeSpecies({ ...this.env, lightBoost: this.lampOn ? this.lampBoost : 1 }).slice(0, 6); const sa = act.reduce((a, q) => a + q.a, 0);
-        if (sa > 0) { rates.length = 0; for (const q of act) rates.push([q.s, q.a / sa * .18 * (q.s.id === this.targetId ? 8 : 1)]); total = rates.reduce((a, q) => a + q[1], 0); }
+        if (sa > 0) { rates.length = 0; for (const q of act) rates.push([q.s, q.a / sa * .32 * (q.s.id === this.targetId ? 8 : 1)]); total = rates.reduce((a, q) => a + q[1], 0); }
       }
       if (total > 0 && Math.random() < 1 - Math.exp(-total * dt)) {
-        let x = Math.random() * total; for (const [s, r] of rates) { x -= r; if (x <= 0) { this.waitT = 0; this.approach = { sp: s, t: 0, dur: 2 + Math.random() * 1.5 }; this.emit('approach', undefined, undefined, { sp: s.id }); break; } }
+        let x = Math.random() * total; for (const [s, r] of rates) { x -= r; if (x <= 0) { this.waitT = 0; this.approach = { sp: s, t: 0, dur: 1.8 + Math.random() * 1.2 }; this.emit('approach', undefined, undefined, { sp: s.id }); break; } }
       }
     }
   }

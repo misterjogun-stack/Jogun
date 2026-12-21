@@ -223,7 +223,7 @@ class Game implements GameAPI {
     // 지금 시각이 그 포인트의 출항 시간이 아니면(예: 밤 전용 갈치 포인트) 그 포인트 시간으로 출항
     const h = new Date().getHours(); const pref = h >= 17 || h < 4 ? 'night' : h < 7 ? 'dawn' : h < 12 ? 'morning' : 'afternoon';
     { const l = LOC[locId]; const main = Object.entries(l.species || {}).sort((a: any, b: any) => b[1] - a[1])[0]; this.targetId = main && SP[main[0]] && (l.name + l.cat).includes(SP[main[0]].name) ? main[0] : ''; }
-    this.startTrip(locId, d, dep === pref ? 'now' : dep, dep !== 'night' && this.save.settings.golden !== false);
+    this.startTrip(locId, d, dep === pref ? 'now' : dep, dep === 'afternoon' && h >= 15 && this.save.settings.golden !== false); /* v78: 하늘은 실제 시간대를 따름 — 노을 연출은 오후 3시 이후 출항일 때만 */
   }
   resetAll() { this.save = reset(); this.unlockAll(); persist(this.save, true); this.menus.g = this; this.applySettings(); }
 
@@ -320,7 +320,7 @@ class Game implements GameAPI {
     this.world.setCam('title'); this.world.moving = 0;
   }
   peteObj: THREE.Object3D | null = null; peteT = 0;
-  thS = 1; jc: { t: number; dur: number; D: number; side: number; in?: boolean } | null = null; jcRt: THREE.Vector3 | null = null;
+  thS = 1; sadT = 0; cheerT = 0; jc: { t: number; dur: number; D: number; side: number; in?: boolean } | null = null; jcRt: THREE.Vector3 | null = null;
   jcZoom = 0;
   // v77 입질 그림자: 메인 바다 화면에서 찌(줄 들어간 곳) 쪽으로 다가오는 검은 고기 그림자 + 파문. 크기만 짐작, 어종은 챔질 뒤 공개
   shadow: THREE.Mesh | null = null; shSt: { x: number; z: number; a: number; len: number; on: number; rT: number } | null = null;
@@ -367,7 +367,8 @@ class Game implements GameAPI {
       case 'bitestart': break;
       case 'approach': if (this.trip?.simple) { sfx.tick(.35); vibrate(vib, 12); } { const id = e.data?.sp; if (id && hasModelFile(id) && !hasReal(id)) ensureReal(id); } break; /* v77: 다가올 때 미리 실사 모델을 불러 둬서, 걸린 뒤 그림 모델(길쭉한 임시 모양)이 보이지 않게 */
       case 'hookanim': this.kick = .55; sfx.hookset(); vibrate(vib, 60); break;
-      case 'hookset': if (e.kind === 'miss') { hud.cue('헛챔질', 'bad'); hud.toast(e.text!, 'warn', 2000); } break;
+      case 'hookset': if (e.kind === 'miss') { hud.cue(e.data?.early ? '너무 빨랐어요!' : e.data?.late ? '늦었어요!' : '헛챔질', 'bad'); hud.toast(e.text!, 'warn', 2400); } break;
+      case 'jig': hud.toast('고패질! 입질 확률 ↑', 'info', 1200); break;
       case 'hooked': {
         sfx.thump(1.3); vibrate(vib, [60, 40, 90]); hud.cue('히트!', 'good', 1100);
         const w = e.data.w; this.moment(w > 4 ? .75 : .45, w > 4 ? 1 : .7); if (w > 1.2 || Math.random() < .3) sfx.voice('v_hit', .5); hud.toast(w > 4 ? '엄청 무겁다! 대물 예감!' : w > 1.2 ? '묵직한 손맛! 드랙을 확인하세요' : '걸었다! 천천히 감아 올리세요', 'good');
@@ -387,7 +388,7 @@ class Game implements GameAPI {
         hud.cue(f.sp.name, 'good', 1200); hud.toast(`${josa(f.sp.name, '이/가')} 수면에 떴습니다! ${f.w > 2.5 ? '뜰채나 갸프로 안전하게!' : '들어뽕 해도 될 크기예요.'}`, 'good');
         if (this.hud.tutStep >= 0) this.hud.tutStep = 2; break;
       }
-      case 'break': {
+      case 'break': { this.sadT = 2.2;
         if (this.trip?.boss && !this.trip.bossDone) { this.trip.bossDone = true; document.getElementById('bossBar')!.hidden = true; const id = this.trip.boss; setTimeout(() => this.bossResult(false, id, 0, 0, false), 1800); }
         sfx.snap(); sfx.fail(); vibrate(vib, 220); if (this.trip?.simple) { hud.cue('아깝다!', 'warn', 1200); hud.toast('괜찮아요! 다시 던져 봐요 🎣', 'info', 2600); } else { hud.cue('팅!', 'bad', 1100); hud.toast(e.text!, 'bad', 3600); }
         if (e.data?.sp) { this.save.stats.lost++; this.trip!.stats.lost++; }
@@ -414,7 +415,7 @@ class Game implements GameAPI {
         else { this.clearFish(); setTimeout(() => this.bossResult(true, id, sec, reward, first), 2000); }
         break;
       }
-      case 'escape': {
+      case 'escape': { this.sadT = 2.2;
         if (this.trip?.boss && !this.trip.bossDone) { this.trip.bossDone = true; document.getElementById('bossBar')!.hidden = true; const id = this.trip.boss; setTimeout(() => this.bossResult(false, id, 0, 0, false), 1800); }
         if (this.trip?.simple) { hud.cue('아깝다!', 'warn', 1200); hud.toast('괜찮아요! 다음엔 꼭 잡아요 🎣', 'info', 2600); } else { hud.cue('빠졌다…', 'bad', 1100); hud.toast(e.text!, 'bad', 3200); } this.save.stats.lost++; this.trip!.stats.lost++; sfx.fail();
         if (e.data?.rigLost) this.rigCost();
@@ -442,7 +443,7 @@ class Game implements GameAPI {
         if (s.gear.sinker < rec * .55 && !s.isCastRig()) hud.toast(`지금 봉돌(${s.gear.sinker}호)은 가벼워요. 메뉴 → 채비 변경에서 바꿔 보세요.`, 'warn', 4200);
         break;
       }
-      case 'landed': sfx.success(); vibrate(vib, [40, 50, 90]); this.slowT = Math.max(this.slowT, .5); this.startLanding(e.data.fish, e.data.method); break;
+      case 'landed': this.cheerT = 2.4; sfx.success(); vibrate(vib, [40, 50, 90]); this.slowT = Math.max(this.slowT, .5); this.startLanding(e.data.fish, e.data.method); break;
     }
   }
   rigCost() {
@@ -659,14 +660,14 @@ class Game implements GameAPI {
     if (L.stage === 0 && L.t < LIFT) {
       board.visible = false;
       const cp = W.camera.getWorldPosition(new THREE.Vector3()); const fw = W.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
-      const L0 = Math.min(L.list[0]?.len || 30, 220) / 100; const vf = THREE.MathUtils.degToRad(W.camera.fov / 2); const Dh = Math.max(.8, L0 / (2 * Math.tan(vf) * .36));
+      const L0 = Math.min(L.list[0]?.len || 30, 220) / 100; const vf = THREE.MathUtils.degToRad(W.camera.fov / 2); const Dh = Math.max(1.1, L0 / (2 * Math.tan(vf) * .26)); /* v78: 화면의 26%만 차지하게 — 거대하게 보이지 않도록 */
       W.lookPitch += (-.12 - W.lookPitch) * Math.min(1, dt * 4); W.lookYaw += (0 - W.lookYaw) * Math.min(1, dt * 4);
       const k = Math.min(1, L.t / 1.0); const e = 1 - Math.pow(1 - k, 3);
       L.models.forEach((m, i) => {
         const hang = cp.clone().addScaledVector(fw, Dh).add(new THREE.Vector3(0, -.05 - L0 * .15, 0)).add(new THREE.Vector3(-fw.z, 0, fw.x).multiplyScalar((i - (L.models.length - 1) / 2) * L0 * .5));
         const p = L.from[i].clone().lerp(hang, e); p.y += Math.sin(e * Math.PI) * .6; m.group.position.copy(p);
         // 머리를 위로(입에 바늘), 옆모습이 보이게 매달기 + 대롱대롱 흔들림
-        const X = new THREE.Vector3(0, 1, 0), Z = fw.clone().negate(), Y = new THREE.Vector3().crossVectors(Z, X);
+        const rgt = new THREE.Vector3(-fw.z, 0, fw.x).negate(); const tilt = 1.0; /* v78: 수직이 아니라 약 60도 기울여 비스듬히 매달아 자연스럽게 */ const X = new THREE.Vector3(0, 1, 0).multiplyScalar(Math.cos(tilt)).addScaledVector(rgt, Math.sin(tilt)).normalize(), Z = fw.clone().negate(), Y = new THREE.Vector3().crossVectors(Z, X);
         const b = L.list[i].sp.body; if (['flat', 'octopus', 'squid', 'cuttle', 'crab'].includes(b)) m.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(Y.clone().negate(), X, Z));
         else m.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
         m.group.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), Math.sin(L.t * 2.3 + i) * .35); m.group.rotateOnWorldAxis(fw, Math.sin(L.t * 3.1 + i) * .08);
@@ -1023,6 +1024,19 @@ class Game implements GameAPI {
     if (s.phase === 'charging') pitch = .95 + s.castPower * .22;
     if (s.phase === 'flying') pitch = .15;
     if (this.jc) { pitch = Math.max(pitch, .45); this.world.rodSide *= .8; this.world.fishSide *= .8; } // 점프 순간: 대를 세워 들고(레퍼런스처럼 위로 휜 대) 고기는 그 아래로 보이게
+    /* v78 몸 동작: 단계별로 허리·몸통·팔 목표값을 정한다 (world.act가 부드럽게 따라감)
+       대기=로드 들고 찌를 봄 / 챔질=허리 뒤로 젖히며 로드 팍 / 캐스팅=뒤로 감았다 앞으로 휘두름 / 파이팅=장력만큼 버팀 / 뜰채=몸 숙여 뜨기 / 성공=환호 / 실패=아쉬움 */
+    { const A = this.world.actT as any; let lean = 0, twist = 0, dip = 0, hop = 0, cheer = 0, slump = 0, scoop = 0; const ph = s.phase;
+      this.sadT = Math.max(0, this.sadT - dt); this.cheerT = Math.max(0, this.cheerT - dt);
+      if (ph === 'charging') { lean = .25 + s.castPower * .75; twist = -(.35 + s.castPower * .6); dip = .1; pitch = Math.max(pitch, 1.0 + s.castPower * .25); }
+      else if (ph === 'flying') { lean = -.45; twist = .95; dip = .2; pitch = .12; }
+      else if (ph === 'fight') { const tn = Math.max(0, Math.min(1, T.bendAmt)); lean = .15 + tn * .55; dip = tn * .5; twist = this.world.rodSide * .25; }
+      else if (ph === 'surface') { scoop = this.land ? 0 : .8 + Math.sin(this.world.t * 3) * .08; lean = .2; }
+      else if (ph === 'fishing' || ph === 'dropping') { dip = .05; slump = 0; }
+      if (this.kick > .04) { lean = Math.max(lean, Math.min(1, this.kick * 1.8)); dip = Math.max(dip, .1); }
+      if (this.cheerT > 0) { cheer = 1; hop = Math.max(0, Math.sin(this.cheerT * 9)) * .5; lean = .2; pitch = Math.max(pitch, .95 + Math.sin(this.cheerT * 7) * .12); }
+      if (this.sadT > 0) { slump = 1; dip = .35; lean = 0; twist = 0; pitch = Math.min(pitch, .05); hop = 0; cheer = 0; }
+      A.lean = lean; A.twist = twist; A.dip = dip; A.hop = hop; A.cheer = cheer; A.slump = slump; A.scoop = scoop; }
     T.pitch += (pitch - T.pitch) * Math.min(1, dt * (s.phase === 'flying' ? 20 : 10));
     const lead = s.fish[0];
     // v76 점프 연출: 고기가 뛰면 카메라 앞 가까이에서 크게 보여 준다 (시뮬 위치는 그대로, 보이는 위치만 당김)

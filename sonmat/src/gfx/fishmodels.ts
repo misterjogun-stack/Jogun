@@ -9,12 +9,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 const REAL_SRC: Record<string, string> = { nongeo: './models/nongeo_salmon.glb' };
 const REAL: Record<string, THREE.Object3D> = {};
 export let REAL_ROT = Math.PI / 2; // 모델의 머리를 +X로
-const ROT: Record<string, number> = {}; const LOADING: Record<string, Promise<boolean>> = {};
+const ROT: Record<string, number> = {}; const SY: Record<string, number> = {}; const TINT: Record<string, string> = {}; /* v78: manifest의 sy(몸 높이·두께 배율)·tint(색 곱) — 같은 스캔을 다른 어종으로 다듬을 때 */ const LOADING: Record<string, Promise<boolean>> = {};
 const gltfLoader = new GLTFLoader(); gltfLoader.setMeshoptDecoder(MeshoptDecoder as any); // 압축(meshopt) 모델 해석
 // 시작할 때는 목록(manifest.json)만 읽는다. 모델 파일은 그 어종이 입질하거나 도감에서 필요할 때 한 마리씩 불러온다
 // manifest.json 형식: {"gwangeo": {"file": "gwangeo.glb", "rot": 90}} — 파일만 추가하면 자동으로 쓰임
 export async function preloadRealFish(): Promise<string[]> {
-  try { const mf = await (await fetch('./models/manifest.json', { cache: 'no-cache' })).json(); for (const [id, v] of Object.entries<any>(mf)) { REAL_SRC[id] = './models/' + v.file; if (typeof v.rot === 'number') ROT[id] = v.rot * Math.PI / 180; } } catch { /* 목록 없으면 기본(농어)만 */ }
+  try { const mf = await (await fetch('./models/manifest.json', { cache: 'no-cache' })).json(); for (const [id, v] of Object.entries<any>(mf)) { REAL_SRC[id] = './models/' + v.file; if (typeof v.rot === 'number') ROT[id] = v.rot * Math.PI / 180; if (typeof v.sy === 'number') SY[id] = v.sy; if (typeof v.tint === 'string') TINT[id] = v.tint; } } catch { /* 목록 없으면 기본(농어)만 */ }
   return [];
 }
 export const hasModelFile = (id: string) => !!REAL_SRC[id];
@@ -31,7 +31,8 @@ function loadOne(id: string): Promise<boolean> {
       const pivot = new THREE.Group(); pivot.add(root); root.rotation.y = ROT[id] ?? REAL_ROT;
       root.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(root); const sz = box.getSize(new THREE.Vector3()); const c = box.getCenter(new THREE.Vector3());
-      const L = Math.max(sz.x, .001); root.position.sub(c); pivot.scale.setScalar(1 / L);
+      const L = Math.max(sz.x, .001); root.position.sub(c); pivot.scale.setScalar(1 / L); if (SY[id]) pivot.scale.set(1 / L, SY[id] / L, SY[id] / L);
+      if (TINT[id]) root.traverse((o: any) => { if (o.isMesh && o.material) { const m2 = o.material.clone(); m2.userData.shared = true; if (m2.color) m2.color.multiply(new THREE.Color(TINT[id])); o.material = m2; } });
       const w = new THREE.Group(); w.add(pivot); REAL[id] = w;
       if (id === 'nongeo') buildRealBase(w);
       return true;

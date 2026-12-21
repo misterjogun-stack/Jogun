@@ -546,3 +546,5 @@ body.simple.fighting .dirchip{bottom:calc(var(--sb,0px) + 214px)!important;top:a
 @media (orientation:portrait){ body.simple #pills{top:calc(var(--st,0px) + 64px);flex-direction:column;align-items:flex-end;max-width:calc(100vw - 214px)} body.simple #joy{bottom:calc(var(--sb,0px) + 200px)!important} }
 /* v77: 일반 모드도 장력 게이지를 릴 패드 근처(하단)로 */
 body.fight2 #tBar{top:auto!important;bottom:calc(var(--sb,0px) + 170px)!important}
+/* v78: 가로 화면 하단 탭바 아이콘 잘림 수정 — 버튼 높이를 바 안에 맞추고 세로 가운데 정렬 */
+@media (orientation:landscape){ body.simple #tabBar{height:46px;align-items:center} #tabBar button{height:40px;justify-content:center;gap:0} #tabBar svg{width:24px;height:24px;flex:none} }
