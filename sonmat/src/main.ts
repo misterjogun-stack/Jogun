@@ -1103,7 +1103,7 @@ class Game implements GameAPI {
     if (run && !this.land) {
       { const q = this.world.camera.getWorldQuaternion(new THREE.Quaternion()); const r = new THREE.Vector3(1, 0, 0).applyQuaternion(q); r.y = 0; if (r.lengthSq() > .01) (s as any).viewRight = r.normalize(); } /* 안내 좌우 = 지금 보는 화면 기준 */
       s.update(dt, T.tipWorld); this.hud.vet = this.save.stats.fish >= 5;
-      { const fighting = s.phase === 'fight' || s.phase === 'surface'; if (!fighting) s.rodSide = 0;
+      { const fighting = s.phase === 'fight' || s.phase === 'surface'; /* rodSide: 조이스틱 좌우를 그대로 반영(대기 중에도 대가 옆으로 눕는다) */
         this.world.rodSide += (s.rodSide - this.world.rodSide) * Math.min(1, dt * 8);
         this.world.fishSide += ((fighting ? s.fishSide : 0) - this.world.fishSide) * Math.min(1, dt * 3);
         // 사이드 프레셔 안내: 고기가 옆으로 차고 나가면 반대쪽으로 대를 눕히라고 알려 준다

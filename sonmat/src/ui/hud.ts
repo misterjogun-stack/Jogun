@@ -109,12 +109,12 @@ export class Hud {
       const now = performance.now(); const dtm = Math.max(1, now - this.rodLastT);
       const dxm = e.clientX - this.rodLastX; const dym = e.clientY - this.rodLastY; const sp = Math.hypot(dxm, dym) / dtm * 1000;
       this.rodVel = this.rodVel * .5 + sp * .5; this.rodLastX = e.clientX; this.rodLastY = e.clientY; this.rodLastT = now;
-      const nt = Math.max(0, Math.min(1, this.rodStart + (this.rodStartY - e.clientY) / 110));
+      // 원형 조이스틱: 가운데 기준으로 가로·세로·사선 어디든 자유롭게. 위=로드 세우기, 아래=숙이기, 좌우=대를 옆으로 눕히기(사이드 프레셔)
+      const tr = $('rodTrack').getBoundingClientRect(); const R = 40; let dx = e.clientX - (tr.left + tr.width / 2), dy = e.clientY - (tr.top + tr.height / 2); const m = Math.hypot(dx, dy); if (m > R) { dx *= R / m; dy *= R / m; }
+      const upv = -dy / R; const nt = Math.max(0, Math.min(1, upv >= 0 ? .35 + upv * .65 : .35 + upv * .35));
       if (nt - s.rodTarget > .12 && ['fishing', 'dropping'].includes(s.phase)) s.action();
-      s.rodTarget = nt;
-      // 손잡이: 가로·세로·사선 어디든 따라 움직임
-      const kx = Math.max(-34, Math.min(34, e.clientX - this.rodStartX)); (this.rodKnob as HTMLElement).style.transform = `translateX(${kx}px)`;
-      if (['fight', 'surface'].includes(s.phase)) s.rodSide = kx / 34;
+      s.rodTarget = nt; s.rodSide = dx / R;
+      (this.rodKnob as HTMLElement).style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`;
       // 어느 방향이든(사선 포함) 빠르게 툭 치면 입질=챔질 / 아니면 고패질. 계속 흔들면 연속 고패질
       if (this.rodVel > 420 && now - this.rodGestT > 320 && ['biting', 'fishing'].includes(s.phase)) { this.rodGestT = now; this.rodGesture(s); this.rodVel = 0; }
     });
@@ -306,7 +306,7 @@ export class Hud {
       this.reelRing.style.borderColor = p > 86 ? '#ff4040' : p > 65 ? '#ffc23a' : this.reelHeld ? '#36d1c4' : '';
       this.reelRing.classList.toggle('shk', sim.phase === 'fight' && (p > 80 || lead?.behavior === 'run'));
     }
-    this.rodKnob.style.bottom = `${8 + sim.rodLift * 72}px`;
+    if (!this.rodHeld) { const lf = sim.rodLift; this.rodKnob.style.transform = `translate(0px,${((lf >= .35 ? -(lf - .35) / .65 : (.35 - lf) / .35) * 40).toFixed(1)}px)`; } // 손 뗀 동안엔 대 각도를 따라 세로로만
     this.uiT -= dt; if (this.uiT > 0) return; this.uiT = 1 / 12;
     { const inf = this.ctl.info(); const lv = 'Lv.' + inf.lv; const pl = document.querySelector('#pLv b')!; if (pl.textContent !== lv) pl.textContent = lv;
       const pc = document.querySelector('#pCatch b')!; const t = inf.best || '첫 고기 노리는 중'; if (pc.textContent !== t) pc.textContent = t; }
@@ -436,7 +436,7 @@ export class Hud {
   waitChip(sim: FishingSim) {
     if (!this.simple) return;
     if (!this.chipEl) { this.chipEl = document.createElement('div'); this.chipEl.className = 'waitchip'; this.el.appendChild(this.chipEl); }
-    const on = sim.phase === 'fishing' && !sim.approach; const t = sim.jigT > 0 ? '✨ 고패질 효과! 입질이 빨라져요' : '🎣 로드 패드를 위아래로 쓸어 보세요 · 입질 ↑';
+    const on = sim.phase === 'fishing' && !sim.approach; const t = sim.jigT > 0 ? '✨ 고패질 효과! 입질이 빨라져요' : '🎣 조이스틱을 아무 방향으로 움직여 보세요 · 입질 ↑';
     this.chipEl.style.display = on ? '' : 'none'; if (on && this.chipEl.textContent !== t) { this.chipEl.textContent = t; this.chipEl.classList.toggle('hot', sim.jigT > 0); }
   }
   chipEl: HTMLElement | null = null; dirEl: HTMLElement | null = null;

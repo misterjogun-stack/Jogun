@@ -536,7 +536,7 @@ body.simple.fighting #tFill{background:transparent!important;opacity:1!important
 body.simple.fighting #tDrag{display:none!important}
 body.simple.fighting #tLbl{position:absolute!important;inset:auto 0 calc(100% + 4px) 0!important;line-height:1.2!important;font-size:13px!important;font-weight:800;color:#fff;justify-content:center;text-shadow:0 1px 4px #000}
 /* 세로 화면: 큰 '릴 감기' 버튼이 릴 손잡이 (문지르면 감김) — 원형 패드·로드 패드는 숨김 */
-@media (orientation:portrait){ body.simple.reeling #reelPad,body.simple.reeling #rodPad{display:none!important} body.simple #toast{top:calc(var(--st,0px) + 210px)} }
+@media (orientation:portrait){ body.simple.reeling #reelPad{display:none!important} body.simple #toast{top:calc(var(--st,0px) + 210px)} }
 @media (orientation:landscape){ body.simple #tabBar{height:48px;max-width:420px} #tabBar svg{width:22px;height:22px} #tabBar small{display:none} body.simple.fighting #bMain{bottom:calc(var(--sb,0px) + 62px)!important;min-height:52px!important;font-size:22px!important} body.simple.fighting #tBar{bottom:calc(var(--sb,0px) + 126px)!important} body.simple #bottom{bottom:calc(var(--sb,0px) + 58px)!important} }
 body.simple #pills{max-width:calc(100vw - 226px)}
 #pLv{flex:none}#pCatch{flex:1 1 auto}
@@ -559,3 +559,13 @@ body.fight2 #tBar{top:auto!important;bottom:calc(var(--sb,0px) + 170px)!importan
 /* v83: 출항 시트 — 가로 화면에서는 캐릭터·배 선택을 나란히 두어 출항 버튼에 가리지 않게 */
 .skinrow{display:block}
 @media (orientation:landscape) and (max-height:520px){ .skinrow{display:grid;grid-template-columns:1fr 1fr;gap:0 14px} .skinrow .skins{flex-wrap:wrap} }
+
+/* 로드 조이스틱: 둥근 원형, 손잡이는 가운데 기준으로 전방향 */
+#rodTrack,body.simple #rodPad #rodTrack{width:120px!important;height:120px!important;border-radius:50%!important}
+#rodTrack::before,body.simple #rodPad #rodTrack::before{content:'';position:absolute;left:50%;top:14px;bottom:14px;width:4px;margin-left:-2px;border-radius:2px;background:rgba(255,255,255,.18)}
+#rodTrack::after,body.simple #rodPad #rodTrack::after{content:'';position:absolute;top:50%;left:14px;right:14px;height:4px;margin-top:-2px;border-radius:2px;background:rgba(255,255,255,.18)}
+#rodKnob,body.simple #rodPad #rodKnob{left:50%!important;top:50%!important;bottom:auto!important;margin:-24px 0 0 -24px}
+@media (orientation:portrait){
+  body.simple.reeling #rodPad,body.simple.fighting #rodPad{display:flex;position:absolute;right:calc(var(--sr,0px) + 12px);bottom:calc(var(--sb,0px) + 196px)!important;transform:none!important;z-index:7}
+  body.simple #rodPad span{display:none}
+}
