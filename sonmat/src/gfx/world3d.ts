@@ -301,7 +301,7 @@ export class World {
   setCam(mode: 'title' | 'fp' | 'tp' | 'wide' | 'drive') {
     if (mode !== 'title' && mode !== 'drive' && mode !== this.view && this.camMode === 'title') mode = this.view;
     this.camMode = mode; this.playerModel.visible = mode === 'tp' || mode === 'wide' || mode === 'drive'; this.camPos.set(0, 0, 0);
-    this.tackle.root.visible = mode !== 'drive'; this.tackle.tpTilt = (mode === 'tp' || mode === 'wide') ? .8 : 0;
+    this.tackle.root.visible = mode !== 'drive'; this.tackle.tpTilt = (mode === 'tp' || mode === 'wide') ? .8 : 0; { const own = mode === 'tp' || mode === 'wide'; for (const o of [this.tackle.armL, this.tackle.armR, this.tackle.handL, this.tackle.handR]) o.visible = !own; if (!own) this.tackle.root.position.set(0, 0, 0); }
     if (mode === 'fp') { this.head.add(this.camera); this.camera.position.set(0, 0, 0); this.camera.rotation.set(0, 0, 0); }
     else { this.scene.add(this.camera); }
   }
@@ -353,6 +353,10 @@ export class World {
       // 버티는 자세: 대가 휠수록 몸을 뒤로 젖히고 무릎을 굽혀 낮춘다 (+ 고기 당김에 살짝 흔들림)
       { const L = this.fightLean; this.playerModel.rotation.x = -L * .32 + Math.sin(this.t * 7) * L * .02; if (this.playerArm) { this.playerArm.rotation.x = L * .35 + this.tackle.bendAmt * .08; this.playerArm.rotation.z = -this.tackle.side * .35 + Math.sin(this.t * 9) * .03 * L; } this.playerModel.rotation.z = this.rodSide * L * .12; this.playerModel.position.y = -1.62 - L * .16; this.playerModel.position.z = .12 + L * .12; }
       { this.stepAct(dt); const A = this.act; this.playerModel.rotation.x += -A.lean * .4 + A.slump * .3 + A.scoop * .5; this.playerModel.rotation.y += A.twist * .5; this.playerModel.position.y += A.hop * .35 - A.dip * .2 - A.slump * .06; this.playerModel.position.z += -A.lean * .08 + A.scoop * .18; if (this.playerArm) this.playerArm.rotation.x += -A.cheer * 1.5 - A.lean * .25 + A.scoop * .6; this.head.rotateX(A.lean * .12 - A.slump * .2); }
+      // 3인칭: 대 손잡이를 캐릭터의 오른손 위치로 옮긴다(1인칭 장갑·팔은 숨김) — 대가 허공에 뜨지 않고 손에 쥐어진다
+      if (this.playerArm) { const T = this.tackle; T.root.position.set(0, 0, 0); this.body.updateWorldMatrix(true, true);
+        const tgt = new THREE.Vector3(.07, -.12, -.3); this.playerArm.localToWorld(tgt); const cur = new THREE.Vector3(); T.handR.getWorldPosition(cur);
+        T.root.position.copy(this.body.worldToLocal(tgt)).sub(this.body.worldToLocal(cur)); }
       this.head.updateWorldMatrix(true, false);
       const hp = new THREE.Vector3(); this.head.getWorldPosition(hp);
       const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.head.getWorldQuaternion(new THREE.Quaternion())); const flat = new THREE.Vector3(fwd.x, 0, fwd.z).normalize();
