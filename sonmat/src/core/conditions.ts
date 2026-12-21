@@ -79,7 +79,10 @@ export function weatherFor(date: Date, loc: Location): Weather {
   let snow = 0, rain2 = rain, fog2 = fog, cloud2 = cloud;
   if (kind === 'rain' && winter && airTemp <= 1.5) { kind = 'snow'; snow = .5 + (rain - .5) * .9; rain2 = 0; fog2 = .3; cloud2 = .9; }
   const label = { clear: '맑음', cloudy: '구름 조금', overcast: '흐림', rain: '비', fog: '해무(안개)', snow: '눈' }[kind];
-  return { kind, label, wind, windDir: dirIdx * 45, windLabel: DIRS[dirIdx], wave, cloud: cloud2, fog: fog2, rain: rain2, snow, airTemp, warn: wind >= 12 };
+  const out = { kind, label, wind, windDir: dirIdx * 45, windLabel: DIRS[dirIdx], wave, cloud: cloud2, fog: fog2, rain: rain2, snow, airTemp, warn: wind >= 12 } as Weather;
+  /* 확인용: 주소 끝에 ?snow 를 붙이면 눈 날씨로 강제 (계절·기온과 상관없이) */
+  try { if (typeof location !== 'undefined' && /[?&]snow\b/.test(location.search)) { out.kind = 'snow'; out.label = '눈'; out.snow = .8; out.rain = 0; out.cloud = .9; out.fog = .3; out.airTemp = Math.min(out.airTemp, 0); } } catch { /* 무시 */ }
+  return out;
 }
 
 export function surfaceTemp(date: Date, loc: Location): number {

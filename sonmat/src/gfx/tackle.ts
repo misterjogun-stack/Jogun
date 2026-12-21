@@ -69,7 +69,7 @@ export class Tackle {
   reelFix: { crankP: THREE.Group; hub: THREE.Vector3; knob: THREE.Vector3; spool: THREE.Vector3 } | null = null;
   // v77: 대 모델에 붙은 릴이 실물보다 2배 이상 커서 → 대 발 위치 기준으로 줄이고, 손잡이는 따로 돌 수 있게 분리
   fixGlbReel() {
-    const r = this.glbRod!; this.poseGlbRod(); r.g.updateMatrixWorld(true); this.rodRoot.updateMatrixWorld(true);
+    const r = this.glbRod!; this.noThick = true; this.poseGlbRod(); this.noThick = false; if (this.rodThick) this.rodThick.scale.set(1, 1, 1); r.g.updateMatrixWorld(true); this.rodRoot.updateMatrixWorld(true);
     const find = (re: RegExp) => { let n: THREE.Object3D | null = null; r.g.traverse(o => { if (!n && re.test(o.name) && !(o as any).isMesh) n = o; }); return n as THREE.Object3D | null; };
     const body = [find(/^Object001$/), find(/^Rod02$/), find(/^Object002$/)].filter(Boolean) as THREE.Object3D[]; const handle = find(/^rod03$/);
     const grp = new THREE.Group(); grp.position.set(0, SEAT_Y - .02, -.05); this.rodRoot.add(grp); grp.updateMatrixWorld(true); grp.userData.dynamic = true;
@@ -91,7 +91,7 @@ export class Tackle {
   rodMat: THREE.MeshPhysicalMaterial = new THREE.MeshPhysicalMaterial({ color: '#20262e', roughness: .32, metalness: .25, clearcoat: 1, clearcoatRoughness: .12 }); tipMat = S('#ff6a2b', .4, 0, { emissive: '#000' });
   vib = 0; pitch = .55; yaw = 0; tpTilt = 0;
   armL: THREE.Object3D; armR: THREE.Object3D;
-  gripG = new THREE.Group(); glbRod: GlbRod | null = null; glbReel: THREE.Group | null = null;
+  gripG = new THREE.Group(); rodThick: THREE.Group | null = null; noThick = false; glbRod: GlbRod | null = null; glbReel: THREE.Group | null = null;
 
   constructor() {
     this.root.add(this.rodRoot);
@@ -288,7 +288,7 @@ export class Tackle {
         if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; o.userData.dynamic = true; if (o.material && 'metalness' in o.material) o.material.metalness = Math.min(o.material.metalness, .5); }
         if (o.name === 'rod03_rod06_0' || o.name === 'Object_7') o.visible = false; // 원본에 붙은 릴·줄은 쓰지 않는다(릴은 아래 스피닝릴 모델/기존 릴, 줄은 게임 원줄)
       });
-      const g = new THREE.Group(); g.add(root); g.quaternion.copy(R_Q); this.rodRoot.add(g);
+      const g = new THREE.Group(); g.add(root); g.quaternion.copy(R_Q); const gw = new THREE.Group(); gw.add(g); this.rodRoot.add(gw); this.rodThick = gw; /* v85: 굵기만 따로 줄이는 겉 그룹 */
       this.glbRod = { g, bones, restQ, restDir, restY, tmp: new THREE.Quaternion() };
       /* v83: 원본 모델의 줄(Object_7)은 가이드 링을 하나씩 통과해 대 끝까지 간다 → 숨겨 두고, 그 경로를 대가 휘는 대로 따라 게임 줄을 그린다 */
       let thr: THREE.SkinnedMesh | null = null; root.traverse((o: any) => { if (o.name === 'Object_7' && o.isSkinnedMesh) thr = o; });
@@ -315,7 +315,7 @@ export class Tackle {
   // 휜 곡선(pts)에 맞춰 낚싯대 뼈대를 굽힌다
   poseGlbRod() {
     const r = this.glbRod; if (!r) return; const L = this.rodLen, k = (L + .478) / R_LEN, yA = -.478 + k * .089;
-    r.g.scale.setScalar(k); r.g.position.copy(R_A).applyQuaternion(R_Q).multiplyScalar(-k); r.g.position.y += yA; // 기준점이 대 중심선(x=0, 아래로 y=yA)에 오도록
+    r.g.scale.setScalar(k); if (this.rodThick) { const kt = Math.max(.3, .307 + (k - .307) * .2); const tr = this.noThick ? 1 : kt / k; this.rodThick.scale.set(tr, 1, tr); } /* 긴 대도 굵기는 1.9m 대 수준 (길이만 늘어난다) */ r.g.position.copy(R_A).applyQuaternion(R_Q).multiplyScalar(-k); r.g.position.y += yA; // 기준점이 대 중심선(x=0, 아래로 y=yA)에 오도록
     const nb = r.bones.length; let parentQ = new THREE.Quaternion(); r.bones[0].parent!.getWorldQuaternion(parentQ); parentQ.identity();
     const Y = new THREE.Vector3(0, 1, 0), tg = new THREE.Vector3(), qb = new THREE.Quaternion(), nq = new THREE.Quaternion();
     const frac = (y: number) => Math.max(0, Math.min(1, (y - .15) / (L - .15)));
@@ -394,6 +394,7 @@ export class Tackle {
     this.rodRoot.localToWorld(this.tipWorld.copy(this.pts[this.N]));
     // 릴 핸들 회전
     this.crank += reelSpeed * dt * 9;
+    if (Math.abs(reelSpeed) < .02) { const rest = Math.round(this.crank / (Math.PI * 2)) * Math.PI * 2; this.crank += (rest - this.crank) * Math.min(1, dt * 4); } /* v85: 감기를 멈추면 손잡이(와 왼손)가 원래 자리(아래)로 돌아온다 */
     this.handle.rotation.x = this.crank;
     if (this.spool) { if (this.reelKind === 'spin') this.spool.rotation.y = this.crank * 0.2; else this.spool.rotation.x = this.crank * 1.6; }
     // 손 위치
