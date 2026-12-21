@@ -52,7 +52,7 @@ export class FishingSim {
   events: SimEvent[] = [];
   // 지형·채비
   spotIdx = 0; spotDepth = 20; bottom = 20; drift = 0; driftSpeed = .35; seedB = Math.random() * 100;
-  lineOut = 0; rigDepth = 0; rigH = 0; onBottom = false; slackLen = 0; lineAngle = 0; spoolFree = false;
+  reupRate = 0; lineOut = 0; rigDepth = 0; rigH = 0; onBottom = false; slackLen = 0; lineAngle = 0; spoolFree = false;
   baitOk = true; lastAction = -99; lastJerk = -99; lastReel = -99; reelHist: number[] = []; t = 0;
   schoolDepth: Record<string, number> = {};
   // 입력
@@ -162,7 +162,7 @@ export class FishingSim {
     this.emit('break', '줄을 끊었습니다. 새 채비를 묶는 중…', 'bad', { rigLost: true });
     this.resetRig(true);
   }
-  reup() { this.approach = null; if (['fishing', 'dropping', 'biting'].includes(this.phase)) { this.phase = 'reup'; this.bite = null; this.spoolFree = false; } }
+  reup() { this.approach = null; if (['fishing', 'dropping', 'biting'].includes(this.phase)) { this.phase = 'reup'; this.bite = null; this.spoolFree = false; this.reupRate = Math.max(this.lineOut, this.rigH + this.rigDepth) / 5; } }
   resetRig(lost = false) {
     this.approach = null;
     this.phase = 'ready'; this.lineOut = 0; this.rigDepth = 0; this.rigH = 0; this.fish = []; this.bite = null; this.onBottom = false;
@@ -454,7 +454,7 @@ export class FishingSim {
     const dragF = cur * (.25 + g.line.ho * .12) * (.4 + this.lineOut * .015);
     this.lineAngle = Math.min(1.05, Math.atan2(dragF, Math.max(.02, sinkKg * 2.2 + .02)));
     if (this.phase === 'reup') {
-      const v = Math.max(g.reel.speed * 1.6, 1.2) * this.reelMul;
+      const v = Math.max(g.reel.speed * 1.6 * this.reelMul, 1.2, this.reupRate); /* 회수는 거리와 관계없이 약 5초 */
       this.lineOut = Math.max(0, this.lineOut - v * dt); this.rigDepth = Math.max(0, this.rigDepth - v * dt * .95); this.rigH = Math.max(0, this.rigH - v * dt);
       this.tension = .3; this.reupT = 0;
       if (this.lineOut <= .5 || this.rigDepth <= .2 && this.rigH < 1) {

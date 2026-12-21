@@ -60,7 +60,7 @@ export class Tackle {
   segs: THREE.Mesh[] = []; guides: THREE.Object3D[] = []; pts: THREE.Vector3[] = []; lcd: { c: HTMLCanvasElement; t: THREE.CanvasTexture; v: string } | null = null;
   N = 16; rodLen = 1.9;
   reel = new THREE.Group(); handle = new THREE.Group(); spool!: THREE.Mesh;
-  handL!: THREE.Group; handR!: THREE.Group;
+  handL!: THREE.Group; handR!: THREE.Group; bend = [0, 0]; /* 손목 꺾임 각도(도) 디버그 */
   line: Line2; lineGeo: LineGeometry; lineMat: LineMaterial; NL = 40; rodLine!: Line2; rodLineGeo!: LineGeometry;
   reelFix: { crankP: THREE.Group; hub: THREE.Vector3; knob: THREE.Vector3; spool: THREE.Vector3 } | null = null;
   // v77: 대 모델에 붙은 릴이 실물보다 2배 이상 커서 → 대 발 위치 기준으로 줄이고, 손잡이는 따로 돌 수 있게 분리
@@ -403,11 +403,21 @@ export class Tackle {
     }
     // 전완: 손목 → 팔꿈치
     this.root.updateMatrixWorld(true);
-    const arm = (m: THREE.Object3D, hand: THREE.Group, elbow: THREE.Vector3) => {
+    const arm = (m: THREE.Object3D, hand: THREE.Group, elbow: THREE.Vector3, bi: number) => {
+      /* 손목이 꺾이지 않게: 손을 손목(+Z) 축이 팔꿈치 방향에 가깝도록 손목 둘레로 75%만 돌려 준다(쥔 위치는 그대로, 각도만 완화) */
+      const wp = new THREE.Vector3(); (hand.userData.wrist as THREE.Object3D).getWorldPosition(wp); this.root.worldToLocal(wp);
+      const hq = new THREE.Quaternion(); hand.getWorldQuaternion(hq); const rq = new THREE.Quaternion(); this.root.getWorldQuaternion(rq); const rqi = rq.clone().invert();
+      const hz0 = new THREE.Vector3(0, 0, 1).applyQuaternion(hq).applyQuaternion(rqi).normalize();
+      const dn0 = elbow.clone().sub(wp).normalize();
+      this.bend[bi] = Math.acos(Math.min(1, Math.max(-1, hz0.dot(dn0)))) * 57.3;
+      const arc = new THREE.Quaternion().setFromUnitVectors(hz0, dn0); const part = new THREE.Quaternion().slerp(arc, .75);
+      const wq = rq.clone().multiply(part).multiply(rqi).multiply(hq); /* 루트 로컬에서 회전을 적용한 월드 회전 */
+      const pq = new THREE.Quaternion(); (hand.parent as THREE.Object3D).getWorldQuaternion(pq); hand.quaternion.copy(pq.invert().multiply(wq));
+      this.root.updateMatrixWorld(true);
       const w = new THREE.Vector3(); (hand.userData.wrist as THREE.Object3D).getWorldPosition(w); this.root.worldToLocal(w);
       const d = elbow.clone().sub(w); const l = d.length(); m.position.copy(w); m.scale.set(1, l / .92, 1); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
     };
-    arm(this.armL, this.handL, new THREE.Vector3(-.16, -.78, -.02)); arm(this.armR, this.handR, new THREE.Vector3(.3, -.74, .02));
+    arm(this.armL, this.handL, new THREE.Vector3(-.16, -.78, -.02), 0); arm(this.armR, this.handR, new THREE.Vector3(.3, -.74, .02), 1);
   }
 
   // 원줄: 끝 → 수면 진입 → 채비/고기

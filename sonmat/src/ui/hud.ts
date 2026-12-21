@@ -325,7 +325,9 @@ export class Hud {
     this.dVal.textContent = `드랙 ${sim.drag.toFixed(1)}kg`;
     const cnt = this.ctl.isCounter();
     const lo = sim.lineOut; const band = Math.floor(lo / 10) + 1;
-    this.mLine.textContent = cnt ? `원줄 ${lo.toFixed(1)}m` : `원줄 약 ${Math.round(lo)}m`;
+    const fz = sim.fish[0]; const hd = (sim.phase === 'fight' || sim.phase === 'surface') && fz ? Math.hypot(fz.pos.x - sim.tipPos.x, fz.pos.z - sim.tipPos.z) : sim.rigH; /* 수평 거리 */
+    const dtxt = hd >= 1 ? ` · 거리 ${Math.round(hd)}m` : '';
+    this.mLine.textContent = (cnt ? `원줄 ${lo.toFixed(1)}m` : `원줄 약 ${Math.round(lo)}m`) + dtxt;
     this.mDepth.textContent = sim.phase === 'fight' || sim.phase === 'surface' ? `고기 수심 ${(-sim.fish[0]?.pos.y || 0).toFixed(1)}m` : `채비 ${sim.rigDepth.toFixed(1)}m`;
     this.mBottom.textContent = `바닥 ${sim.bottom.toFixed(1)}m`;
     const [kg, cap] = this.ctl.coolerInfo();
@@ -355,7 +357,7 @@ export class Hud {
       case 'snag': label = '털기 (툭툭)'; subs = [['cut', '줄 끊기']]; break;
       case 'tangle': label = '엉킨 줄 푸는 중…'; dis = true; break;
       case 'moving': label = '포인트 이동 중…'; dis = true; break;
-      case 'reup': label = `회수 중… ${sim.lineOut.toFixed(0)}m`; dis = true; break;
+      case 'reup': label = `회수 중… 남은 줄 ${sim.lineOut.toFixed(0)}m`; dis = true; break;
       case 'landing': case 'landed': label = '랜딩!'; dis = true; break;
     }
     if (b.textContent !== label) b.textContent = label;
@@ -377,7 +379,7 @@ export class Hud {
       case 'snag': label = '밑걸림! 탭해서 털기'; cls += ' alt'; break;
       case 'tangle': label = '엉킨 줄 푸는 중…'; dis = true; break;
       case 'moving': label = '포인트로 이동 중…'; dis = true; break;
-      case 'reup': label = `채비 거두는 중… ${sim.lineOut.toFixed(0)}m`; cls += ' wait'; break;
+      case 'reup': label = `채비 거두는 중… 남은 줄 ${sim.lineOut.toFixed(0)}m`; cls += ' wait'; break;
       default: label = '잡았다!'; dis = true; cls += ' gone';
     }
     if (b.textContent !== label) b.textContent = label;
