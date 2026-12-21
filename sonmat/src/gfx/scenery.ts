@@ -278,7 +278,7 @@ export function makeScenery(kind: string, seed: number): Scenery {
     }
     for (let i = 0; i < 40; i++) { const a = Math.PI * .6 + rnd() * .8; const d = 420 + rnd() * 260; const h = 6 + rnd() * 18; const c = ['#e8e2d8', '#d7d0c4', '#b8c4cc', '#e6d2b8', '#c9d6c8'][Math.floor(rnd() * 5)];
       const b = box(10 + rnd() * 14, h, 10 + rnd() * 12, c, Math.cos(a) * d, h / 2 - 1, Math.sin(a) * d + 250); b.rotation.y = rnd(); add(b); }
-    if (inner) { for (let i = 0; i < 9; i++) { const b = makeFarBoat(i % 2 ? '#f0f0ee' : '#e8e0c8', 0); b.position.set(-16 - (i % 3) * 9, 0, -30 + Math.floor(i / 3) * 22 + rnd() * 4); b.rotation.y = Math.PI / 2 + (rnd() - .5) * .2; b.scale.setScalar(.85); add(b); boats.push(b); } }
+    if (inner) { for (let i = 0; i < 9; i++) { const b = makeFarBoat(i % 2 ? '#f0f0ee' : '#e8e0c8', 0); b.position.set(-16 - (i % 3) * 9, 0, [-52, -34, 34][Math.floor(i / 3)] + rnd() * 4); /* 내 정면(좌우 22m)은 비워 둔다 */ b.rotation.y = Math.PI / 2 + (rnd() - .5) * .2; b.scale.setScalar(.85); add(b); boats.push(b); } }
     else { for (let i = 0; i < 5; i++) { const b = makeFarBoat('#f2f2f0', 6, '#fff2d0'); const a = Math.PI * .7 + rnd() * .6, d = 250 + rnd() * 900; b.position.set(Math.cos(a) * d, 0, Math.sin(a) * d); b.rotation.y = rnd() * 6; add(b); boats.push(b); } }
   } else if (kind === 'rock') {
     // ── 갯바위: 플레이어는 x=-1.05, 바위 윗면 높이 ≈3m, 바다 쪽 끝 x≈-1.9 ──
