@@ -268,7 +268,7 @@ export class World {
     if (Math.abs(this.wf.h - w.wave) > .01 || this.wf.dir !== w.windDir) this.wf.set(w.wave, w.windDir);
     this.rain.U.uOp.value = w.rain; this.oceanU.uRain.value = w.rain; this.snow.U.uOp.value = w.snow || 0; this.snow.U.uPx.value = Math.max(1, (this.renderer?.getPixelRatio?.() || 1));
     // 젖은 갑판: 비 오면 더 매끈하고 어둡게(물막)
-    const dm = this.boat.deckMat; dm.roughness = .9 - w.rain * .55; dm.color.setScalar(1 - w.rain * .22);
+    const dm = this.boat.deckMat; dm.roughness = .9 - w.rain * .55; dm.color.setScalar(1 - w.rain * .22); /* 눈: 갑판이 하얗게 덮인다 */ if ((w.snow || 0) > 0) { dm.color.setRGB(1, 1, 1).lerp(new THREE.Color(2.2, 2.3, 2.5), Math.min(1, (w.snow || 0) * .9)); dm.roughness = .95; }
     // 해무 색·농도
     const mistA = Math.max(0, w.fog - .15) * .3 + (w.kind === 'rain' || w.kind === 'snow' ? .08 : 0);
     for (const m of this.mist) { const mm = m.material as THREE.SpriteMaterial; mm.color.copy(pal.hor).lerp(new THREE.Color(1, 1, 1), .25 * this.day); m.userData.a = mistA; }
@@ -301,7 +301,7 @@ export class World {
   setCam(mode: 'title' | 'fp' | 'tp' | 'wide' | 'drive') {
     if (mode !== 'title' && mode !== 'drive' && mode !== this.view && this.camMode === 'title') mode = this.view;
     this.camMode = mode; this.playerModel.visible = mode === 'tp' || mode === 'wide' || mode === 'drive'; this.camPos.set(0, 0, 0);
-    this.tackle.root.visible = mode !== 'drive';
+    this.tackle.root.visible = mode !== 'drive'; this.tackle.tpTilt = (mode === 'tp' || mode === 'wide') ? .8 : 0;
     if (mode === 'fp') { this.head.add(this.camera); this.camera.position.set(0, 0, 0); this.camera.rotation.set(0, 0, 0); }
     else { this.scene.add(this.camera); }
   }

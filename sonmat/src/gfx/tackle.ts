@@ -89,7 +89,7 @@ export class Tackle {
   thr: THREE.SkinnedMesh | null = null; thrGrp: number[][] = []; thrP: THREE.Vector3[] = []; tipWorld = new THREE.Vector3(); bendLocal = new THREE.Vector3(); bendAmt = 0; side = 0;
   crank = 0; reelKind = 'bait';
   rodMat: THREE.MeshPhysicalMaterial = new THREE.MeshPhysicalMaterial({ color: '#20262e', roughness: .32, metalness: .25, clearcoat: 1, clearcoatRoughness: .12 }); tipMat = S('#ff6a2b', .4, 0, { emissive: '#000' });
-  vib = 0; pitch = .55; yaw = 0;
+  vib = 0; pitch = .55; yaw = 0; tpTilt = 0;
   armL: THREE.Object3D; armR: THREE.Object3D;
   gripG = new THREE.Group(); glbRod: GlbRod | null = null; glbReel: THREE.Group | null = null;
 
@@ -343,8 +343,8 @@ export class Tackle {
   update(dt: number, t: number, load: number, pullDirWorld: THREE.Vector3 | null, softness: number, reelSpeed: number) {
     // 로드 자세
     const portrait = typeof window !== 'undefined' && window.innerWidth < window.innerHeight;
-    this.rodRoot.position.set(.13, this.glbRod ? (portrait ? -.38 : -.3) : -.42, this.glbRod ? -.5 : -.36); // v77: 대 모델의 릴·손이 화면 아래쪽 가운데에 보이게
-    this.rodRoot.rotation.set(-(Math.PI / 2 - this.pitch), this.yaw, -.08);
+    this.rodRoot.position.set(.13, this.glbRod ? (portrait ? -.22 : -.3) : -.42, this.glbRod ? -.5 : -.36); // v77: 대 모델의 릴·손이 화면 아래쪽 가운데에 보이게
+    this.rodRoot.rotation.set(-(Math.PI / 2 - this.pitch) + this.tpTilt, this.yaw, -.08); /* 3인칭: 대 뒷부분이 몸 뒤로 삐져나오지 않게 앞으로 눕힌다 */
     // 로드 좌우 눕히기: 대가 거의 서 있어서 Y축 회전은 제자리에서 돌기만 하므로, 앞쪽 축(Z) 기준으로 옆으로 기울인다
     if (Math.abs(this.side) > .001) { this.rodRoot.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -this.side * .7)); this.rodRoot.position.x += this.side * .14; }
     if (this.glbRod) { this.rodRoot.position.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(this.rodRoot.quaternion), -SEAT_SHIFT); this.rodRoot.rotateY(+((window as any).__ROLL ?? ROD_ROLL)); } // 대를 제 축으로 굴려 릴이 오른손 왼쪽 아래로 보이게
@@ -405,7 +405,7 @@ export class Tackle {
     if (this.glbRod) {
       this.reel.visible = false; // 대 모델에 릴이 붙어 있으므로 따로 붙이던 릴(떠 보이던 스풀)은 숨긴다
       if (this.handR.parent !== this.rodRoot) this.rodRoot.add(this.handR); if (this.handL.parent !== this.rodRoot) this.rodRoot.add(this.handL);
-      this.handR.position.set(0, SEAT_Y + .02, .04); this.handR.quaternion.copy(HQ_R); /* 오른손: 손가락이 대를 옆에서 감싸 쥔다(엄지는 대 끝 쪽) */
+      this.handR.position.set(0, (typeof window !== "undefined" && window.innerWidth < window.innerHeight) ? .36 : SEAT_Y + .02, .04); this.handR.quaternion.copy(HQ_R); /* 오른손: 손가락이 대를 옆에서 감싸 쥔다(엄지는 대 끝 쪽) */
       const F = this.reelFix!; F.crankP.rotation.x = -this.crank; // 대 모델의 실제 릴 손잡이가 감는 속도대로 돈다
       const knob = F.knob.clone().sub(F.hub).applyAxisAngle(new THREE.Vector3(1, 0, 0), -this.crank).add(F.hub);
       this.handL.scale.setScalar(.85); this.handR.scale.setScalar(.9);

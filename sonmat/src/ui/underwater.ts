@@ -168,8 +168,10 @@ export class Underwater {
     /* 바닥 장식: 포인트마다 같은 자리에 같은 것이 놓인다(바위 바닥엔 성게·불가사리·켈프, 모래엔 조개·불가사리, 따뜻한 바다엔 산호) */
     { const idn = env.loc.id; let hs = 0; for (let i = 0; i < idn.length; i++) hs = (hs * 31 + idn.charCodeAt(i)) >>> 0; const rnd = () => { hs = (hs * 1664525 + 1013904223) >>> 0; return hs / 4294967296; };
       const warm = env.loc.sea === 'south' || env.loc.sea === 'jeju' || env.loc.sea === 'far';
-      const kinds = rocky ? ['urchin', 'starfish', 'kelp', 'urchin', 'kelp'] : warm ? ['scallop', 'coral2', 'clam', 'starfish', 'coral1'] : ['scallop', 'clam', 'starfish', 'scallop'];
-      const n = Math.min(kinds.length, 4 + (rnd() * 2 | 0)); c.globalAlpha = .92;
+      const kinds: string[] = rocky ? ['urchin', 'starfish', 'kelp', 'urchin', 'kelp'] : warm ? ['scallop', 'coral2', 'clam', 'starfish', 'coral1'] : ['scallop', 'clam', 'starfish', 'scallop'];
+      const deepSea = sim.bottom >= 40, reefy = env.loc.id === 'reef'; /* 암초는 산호·켈프를 빽빽하게, 깊은 바다는 듬성하게 */
+      if (reefy) kinds.splice(0, kinds.length, 'coral1', 'kelp', 'coral2', 'urchin', 'coral1', 'starfish', 'coral2'); else if (deepSea) kinds.splice(0, kinds.length, 'scallop', 'starfish', 'clam');
+      const n = reefy ? kinds.length : deepSea ? 3 : Math.min(kinds.length, 4 + (rnd() * 2 | 0)); c.globalAlpha = .92;
       for (let i = 0; i < n; i++) { const k = kinds[i % kinds.length], im = this.spr[k]; const sx = 10 + (i + rnd() * .8) * ((W - 20) / n);
         if (im && im.complete && im.naturalWidth) { const w = k === 'kelp' ? 9 : k === 'coral2' ? 15 : 13 + rnd() * 4; const h = w * im.naturalHeight / im.naturalWidth; const sink = k === 'coral2' || k === 'urchin' ? h * .28 : h * .12;
           c.drawImage(im, sx - w / 2, by + 2 + Math.sin(sx * .11 + 1.3) * 2.5 - h + sink, w, h); } }
