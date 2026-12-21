@@ -51,7 +51,7 @@ export class FishingSim {
   phase: Phase = 'ready'; env!: Env; gear!: Gear; loc!: Location;
   events: SimEvent[] = [];
   // 지형·채비
-  spotDepth = 20; bottom = 20; drift = 0; driftSpeed = .35; seedB = Math.random() * 100;
+  spotIdx = 0; spotDepth = 20; bottom = 20; drift = 0; driftSpeed = .35; seedB = Math.random() * 100;
   lineOut = 0; rigDepth = 0; rigH = 0; onBottom = false; slackLen = 0; lineAngle = 0; spoolFree = false;
   baitOk = true; lastAction = -99; lastJerk = -99; lastReel = -99; reelHist: number[] = []; t = 0;
   schoolDepth: Record<string, number> = {};
@@ -82,7 +82,12 @@ export class FishingSim {
     const [a, b] = this.loc.depth;
     // 배를 직접 몰아 멈춘 위치: 위치마다 정해진 바다 지형(같은 곳에 다시 오면 같은 수심)
     if (px !== undefined && pz !== undefined) { const n = .5 + .3 * Math.sin(px * .045 + 1.3) * Math.cos(pz * .038 - .7) + .2 * Math.sin((px + pz) * .021); this.spotDepth = a + (b - a) * Math.max(.05, Math.min(1, n)); this.spotRocky = Math.sin(px * .07) * Math.cos(pz * .06) > .1; }
-    else { this.spotDepth = a + (b - a) * (.25 + Math.random() * .6); this.spotRocky = Math.random() < this.loc.rocky; } if (this.spotDepth > 18) this.spotDepth = 18 + (this.spotDepth - 18) * .4; // 너무 깊지 않게 압축
+    else { /* v79: 장소마다 수심 고정. 방파제는 한 값, 배는 '몇 번째 포인트'마다 정해진 값(같은 장소·같은 순서면 항상 같은 수심) */
+      if (first) this.spotIdx = 0; else this.spotIdx++;
+      let hh = 0; for (const ch of this.loc.id) hh = (hh * 31 + ch.charCodeAt(0)) % 9973;
+      const fr = (k: number) => { const v = Math.sin(hh * 12.9898 + (this.spotIdx + k) * 78.233) * 43758.5453; return v - Math.floor(v); };
+      const n = this.loc.platform === 'pier' ? .55 : .3 + fr(0) * .55;
+      this.spotDepth = a + (b - a) * n; this.spotRocky = this.loc.platform === 'pier' ? this.loc.rocky > .5 : fr(7) < this.loc.rocky; } if (this.spotDepth > 18) this.spotDepth = 18 + (this.spotDepth - 18) * .4; // 너무 깊지 않게 압축
     this.seedB = Math.random() * 100; this.drift = 0; this.updateBottom(0);
     // 어군 수심층
     this.schoolDepth = {};
@@ -99,6 +104,7 @@ export class FishingSim {
   isNight() { const h = ((this.env.hour % 24) + 24) % 24; return h < 6 || h > 18.6; }
   updateBottom(dt: number) {
     this.drift += this.driftSpeed * dt;
+    if (this.loc.platform === 'pier') { this.bottom = this.spotDepth; return; } /* 방파제는 바닥이 움직이지 않는다 */
     const x = this.drift * .06 + this.seedB; const r = this.loc.rocky;
     this.bottom = this.spotDepth + Math.sin(x) * (1 + r * 3) + Math.sin(x * 2.7 + 1) * (r * 1.8) + Math.sin(x * 7.3) * r * .7;
   }
@@ -601,7 +607,7 @@ export class FishingSim {
       const v = lead.vel;
       // 사이드 프레셔: 화면 기준 고기가 옆으로 차고 나가는 방향(fishSide)과 반대로 대를 눕히면(rodSide) 고기 머리가 돌아가고 힘이 빨리 빠진다
       const dh = new THREE.Vector3(P.x, 0, P.z); if (dh.lengthSq() < .01) dh.set(0, 0, -1); dh.normalize();
-      const right = new THREE.Vector3(-dh.z, 0, dh.x); const vl = v.length();
+      const right = (this as any).viewRight ? ((this as any).viewRight as THREE.Vector3).clone() : new THREE.Vector3(-dh.z, 0, dh.x); const vl = v.length();
       this.fishSide += ((vl > .15 ? v.dot(right) / vl : 0) - this.fishSide) * Math.min(1, h * 4);
       const sp2 = this.rodSide * this.fishSide; this.sideGood = Math.abs(this.rodSide) > .35 && Math.abs(this.fishSide) > .3 ? (sp2 < 0 ? 1 : -1) : 0;
       if (this.sideGood > 0) v.addScaledVector(right, Math.sign(this.rodSide) * h * 2.4 * Math.min(1.5, T / Math.max(.3, lead.fMax)));

@@ -8,6 +8,7 @@ import { Location } from '../data/world';
 import { Weather } from '../core/conditions';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { Decor } from './decor';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -98,7 +99,7 @@ export class World {
       g.position.set(-1.3, 3.0, -1.6); g.visible = false; this.pierRoot.add(g); this.pierLamp = g; }
     this.scene.add(this.tackle.line, this.tackle.rig, this.tackle.net, this.tackle.float, this.tackle.floatLeader);
     this.body.add(this.tackle.board); this.tackle.board.position.set(.12, -1.56, -.24);
-    this.scene.add(this.pierRoot);
+    this.scene.add(this.pierRoot); this.decor = new Decor(this.scene, this.pierRoot);
     this.wf.set(.6, 0);
     // 해무: 배 주변을 흘러가는 큰 안개 덩어리
     for (let i = 0; i < 16; i++) { const m = glowSprite('#dfe6ea', 1, 0); const a = Math.random() * 6.28, r = 18 + Math.random() * 140;
@@ -157,8 +158,9 @@ export class World {
     if (this.ocean) { this.scene.remove(this.ocean); this.ocean.geometry.dispose(); (this.ocean.material as THREE.Material).dispose(); }
     const o = makeOcean(this.skyU, this.quality); this.ocean = o.mesh; this.oceanU = o.U; this.scene.add(this.ocean);
   }
+  decor!: Decor;
   setLocation(loc: Location, seed: number) {
-    this.loc = loc; this.facing = (FACING[loc.sea] ?? 200);
+    this.decor?.clear(); this.loc = loc; this.facing = (FACING[loc.sea] ?? 200);
     if (this.scenery) { this.scene.remove(this.scenery.group); this.scenery.group.traverse((o: any) => { o.geometry?.dispose?.(); }); }
     this.scenery = makeScenery(loc.scene, seed); this.scene.add(this.scenery.group);
     this.waterCol.set(loc.water); this.deepCol.set(loc.deep);
@@ -330,7 +332,7 @@ export class World {
     }
     // 집어등 · 경관
     if (this.platform === 'boat') this.boat.update(t, this.night, this.weather?.wind || 3);
-    this.scenery?.update(t, this.night, (x, z) => this.wf.height(x, z));
+    this.scenery?.update(t, this.night, (x, z) => this.wf.height(x, z)); this.decor?.update(dt, (x, z) => this.wf.height(x, z));
     this.gulls.update(t, this.day * (this.weather?.kind === 'rain' ? 0 : 1));
     this.rain.U.uT.value = t; const cp = new THREE.Vector3(); this.camera.getWorldPosition(cp); this.rain.mesh.position.set(cp.x, cp.y - 6, cp.z);
     this.rain.mesh.visible = (this.weather?.rain || 0) > 0;

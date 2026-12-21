@@ -1,6 +1,74 @@
 {
  "ccby": [
   {
+   "id": "rod",
+   "name": "낚싯대",
+   "author": "Ergin ERYILDIR",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/3d-models/fishing-rod-rigged-and-animated-78991bf44cf54acb8660bef317d72c7a"
+  },
+  {
+   "id": "reel",
+   "name": "스피닝릴",
+   "author": "SiBeRiEIIIkA",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/3d-models/spinning-reel-1761a2fbf3314970a7b12bc09d4d3098"
+  },
+  {
+   "id": "lifevestman",
+   "name": "구명조끼사람(Pete)",
+   "author": "drifter33",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/3d-models/pete-14cb64770751479094e2ca07fb5e4793"
+  },
+  {
+   "id": "girl",
+   "name": "여자캐릭터",
+   "author": "micaelsampaio",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/3d-models/sunset-walking-low-poly-girl-rigged-341f934134d041c581b590cedff26d88"
+  },
+  {
+   "id": "cheongsaechi",
+   "name": "청새치",
+   "author": "vinish.dev",
+   "license": "CC BY 4.0",
+   "url": "https://vinish.dev/free-3d-models/sea-fish"
+  },
+  {
+   "name": "백상아리 / 개복치 / 홍어 / 황새치 / 오징어잡이 배",
+   "author": "",
+   "license": "CC BY 4.0"
+  },
+  {
+   "id": "gomchi",
+   "name": "곰치",
+   "author": "vaporclaws",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/3d-models/moray-eel-fishy-1300d47937d44bb79d0781cc21ea653d"
+  },
+  {
+   "id": "gaebokchi",
+   "name": "개복치",
+   "author": "fikriazzikri",
+   "license": "CC BY 4.0",
+   "url": "https://sketchfab.com/3d-models/mola-mola-fish-84126294f8224df79d4fc962edd2ed32"
+  },
+  {
+   "id": "ccby_floats",
+   "name": "찌 세트(둥근찌·막대찌·봉돌)",
+   "author": "vinish.dev",
+   "license": "CC BY 4.0",
+   "url": "https://vinish.dev/free-3d-models/fishing"
+  },
+  {
+   "id": "ccby_lures",
+   "name": "루어 세트(5종)",
+   "author": "vinish.dev",
+   "license": "CC BY 4.0",
+   "url": "https://vinish.dev/free-3d-models/fishing"
+  },
+  {
    "id": "baeksang",
    "name": "백상아리",
    "author": "LasquetiSpice",
@@ -78,7 +146,7 @@
    "url": "https://sketchfab.com/masterjack20"
   }
  ],
- "cc0": 61,
+ "cc0": 133,
  "unknown": [
   "gapo",
   "gosangeo"

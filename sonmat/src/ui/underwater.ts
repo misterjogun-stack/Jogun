@@ -228,7 +228,7 @@ export class Underwater {
   fish(c: CanvasRenderingContext2D, a: Agent, sim: FishingSim) {
     const s = a.sp; const L = a.size; const x = a.x, y = this.y(a.d, sim); const dir = a.dir; const sw = Math.sin(a.t * (a.role === 'hook' ? 16 : 6)) * .25;
     const hooked = sim.phase === 'fight' || sim.phase === 'surface';
-    const shadow = !hooked; // 챔질 성공 전에는 어종을 알 수 없게 실루엣만
+    const shadow = sim.phase !== 'landing' && sim.phase !== 'landed'; // v79: 잡아서 정체 카드가 나올 때까지 어종은 실루엣만(색·이름 비공개)
     c.save(); c.globalAlpha = a.fade * (shadow ? (a.role === 'amb' ? .5 : sim.phase === 'biting' ? .85 : .7) : 1); c.translate(x, y); c.scale(dir, 1);
     const [back0, side0, belly0, fin0] = s.col; const SH = '#061a30';
     const back = shadow ? SH : back0, side = shadow ? SH : side0, belly = shadow ? SH : belly0, fin = shadow ? SH : fin0;
@@ -246,7 +246,7 @@ export class Underwater {
         c.fillStyle = '#111'; c.beginPath(); c.arc(rx * .64, -ry * .2, Math.max(.8, L * .035), 0, Math.PI * 2); c.fill(); }
     }
     c.restore();
-    if (a.role !== 'amb' && hooked) { c.fillStyle = 'rgba(255,255,255,.9)'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.fillText(s.name, x, y + L * .3 + 10); c.textAlign = 'left'; }
+    if (a.role !== 'amb' && hooked) { c.fillStyle = 'rgba(255,255,255,.9)'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.fillText('???', x, y + L * .3 + 10); c.textAlign = 'left'; }
   }
 }
 export const ALL_SPECIES = SPECIES;

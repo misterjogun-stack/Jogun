@@ -1,6 +1,7 @@
 // 바다 손맛 — 메인 게임 루프
 import './style.css';
 import * as THREE from 'three';
+import { putX } from './gfx/extras';
 import { bestChum } from './sim/fishing';
 import { World } from './gfx/world3d';
 import { FishingSim, resolveGear, Gear } from './sim/fishing';
@@ -73,13 +74,12 @@ class Game implements GameAPI {
     this.applySettings();
     preloadRealFish(); // 목록만 읽음 — 모델은 필요할 때 어종별로 불러옴
     // 타이틀 장면
-    this.world.setLocation(LOC.harbor, 3); this.world.setCam('title');
-    const d = new Date(); this.world.setTime(d, 17.6, { ...weatherFor(d, LOC.harbor), kind: 'clear', cloud: .25, fog: .05, rain: 0, wave: .5 } as any, lunarAge(d));
+    this.titleScene();
     this.menus.show('title');
     window.addEventListener('resize', () => this.world.resize());
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (this.inTrip && !this.paused) this.openPause(); sfx.ctx?.suspend(); } else sfx.ctx?.resume(); });
     for (const ev of ['pointerdown', 'touchend', 'click']) window.addEventListener(ev, () => sfx.init(), { once: true });
-    (window as any).__game = this; (window as any).__species = SP; (window as any).__THREE = THREE; (window as any).__sfx = sfx; (window as any).__mkFish = makeFishModel; (window as any).__ensureReal = ensureReal;
+    (window as any).__game = this; (window as any).__species = SP; (window as any).__THREE = THREE; (window as any).__putX = putX; (window as any).__sfx = sfx; (window as any).__mkFish = makeFishModel; (window as any).__ensureReal = ensureReal;
     const boot = document.getElementById('boot')!; (document.getElementById('bootBar') as HTMLElement).style.width = '100%';
     setTimeout(() => { boot.style.opacity = '0'; setTimeout(() => boot.remove(), 650); }, 250);
     requestAnimationFrame(() => this.loop());
@@ -225,6 +225,13 @@ class Game implements GameAPI {
     { const l = LOC[locId]; const main = Object.entries(l.species || {}).sort((a: any, b: any) => b[1] - a[1])[0]; this.targetId = main && SP[main[0]] && (l.name + l.cat).includes(SP[main[0]].name) ? main[0] : ''; }
     this.startTrip(locId, d, dep === pref ? 'now' : dep, dep === 'afternoon' && h >= 15 && this.save.settings.golden !== false); /* v78: 하늘은 실제 시간대를 따름 — 노을 연출은 오후 3시 이후 출항일 때만 */
   }
+  /* v79: 타이틀 배경 = 버튼에 적힌 '마지막 포인트'의 실제 풍경(방파제면 방파제, 배면 항구) */
+  titleScene() {
+    const id = (this.save as any).lastSpot || 'pier_tip'; const loc = LOC[id] || LOC.pier_tip; const pier = loc.platform === 'pier';
+    this.world.setLocation(loc, 3); this.world.setPlatform(pier ? 'pier' : 'boat'); this.world.scenery!.group.position.z = 0; this.world.setCam('title');
+    const d = new Date(); const h = d.getHours() + d.getMinutes() / 60;
+    this.world.setTime(d, h, { ...weatherFor(d, loc), kind: 'clear', cloud: .25, fog: .05, rain: 0, wave: .5 } as any, lunarAge(d));
+  }
   resetAll() { this.save = reset(); this.unlockAll(); persist(this.save, true); this.menus.g = this; this.applySettings(); }
 
   // ── 출조 ──
@@ -248,6 +255,7 @@ class Game implements GameAPI {
     this.world.setLocation(loc, Math.floor(date.getTime() / 864e5) + locId.length);
     this.world.setPlatform(pier ? 'pier' : 'boat');
     this.world.scenery!.group.position.z = pier ? 0 : -260;
+    this.world.decor.build(loc.id, loc.scene, pier, loc.depth[1]).catch(() => { }); /* 필요한 모델만 이 시점에 받음 */
     document.getElementById('dragRow')!.style.display = this.save.settings.mode === 'easy' ? 'none' : '';
     this.world.setCam('fp'); this.world.lookYaw = 0; this.world.lookPitch = -.12;
     const sim = new FishingSim(); sim.assist = this.save.settings.assist; sim.targetId = this.targetId; this.applySimSettings(sim);
@@ -317,7 +325,7 @@ class Game implements GameAPI {
       this.menus.show('result', { run: R, stats: st, best, dailyDone: !!this.save.counters['daily_' + dayKey()], dailyRun: todayMission().get(R) >= todayMission().goal });
     } else this.menus.show('summary', { stats: st });
     this.trip = null; document.getElementById('edge')!.className = ''; document.getElementById('reveal')!.className = '';
-    this.world.setCam('title'); this.world.moving = 0;
+    this.titleScene(); this.world.moving = 0;
   }
   peteObj: THREE.Object3D | null = null; peteT = 0;
   thS = 1; sadT = 0; cheerT = 0; jc: { t: number; dur: number; D: number; side: number; in?: boolean } | null = null; jcRt: THREE.Vector3 | null = null;
@@ -385,12 +393,12 @@ class Game implements GameAPI {
       case 'spin': if (Math.random() < .5) hud.toast('몸을 비틀며 버틴다!', 'warn', 1400); break;
       case 'surface': {
         const f = s.fish[0]; sfx.splash(1); this.spawnSplash(f.pos, 18, 2);
-        hud.cue(f.sp.name, 'good', 1200); hud.toast(`${josa(f.sp.name, '이/가')} 수면에 떴습니다! ${f.w > 2.5 ? '뜰채나 갸프로 안전하게!' : '들어뽕 해도 될 크기예요.'}`, 'good');
+        hud.cue(this.trip?.simple ? '떴다!' : f.sp.name, 'good', 1200); hud.toast(`${this.trip?.simple ? '물고기가' : josa(f.sp.name, '이/가')} 수면에 떴습니다! ${f.w > 2.5 ? '뜰채나 갸프로 안전하게!' : '들어뽕 해도 될 크기예요.'}`, 'good');
         if (this.hud.tutStep >= 0) this.hud.tutStep = 2; break;
       }
       case 'break': { this.sadT = 2.2;
         if (this.trip?.boss && !this.trip.bossDone) { this.trip.bossDone = true; document.getElementById('bossBar')!.hidden = true; const id = this.trip.boss; setTimeout(() => this.bossResult(false, id, 0, 0, false), 1800); }
-        sfx.snap(); sfx.fail(); vibrate(vib, 220); if (this.trip?.simple) { hud.cue('아깝다!', 'warn', 1200); hud.toast('괜찮아요! 다시 던져 봐요 🎣', 'info', 2600); } else { hud.cue('팅!', 'bad', 1100); hud.toast(e.text!, 'bad', 3600); }
+        sfx.snap(); sfx.fail(); vibrate(vib, 220); if (this.trip?.simple) { hud.cue('아깝다!', 'warn', 1200); hud.toast(`${e.text ? '❗ 이유: ' + e.text + '<br>' : ''}괜찮아요! 다시 던져 봐요 🎣`, 'warn', 4200); } else { hud.cue('팅!', 'bad', 1100); hud.toast(e.text!, 'bad', 3600); }
         if (e.data?.sp) { this.save.stats.lost++; this.trip!.stats.lost++; }
         if (e.data?.rigLost) this.rigCost(); this.clearFish(); break;
       }
@@ -417,7 +425,7 @@ class Game implements GameAPI {
       }
       case 'escape': { this.sadT = 2.2;
         if (this.trip?.boss && !this.trip.bossDone) { this.trip.bossDone = true; document.getElementById('bossBar')!.hidden = true; const id = this.trip.boss; setTimeout(() => this.bossResult(false, id, 0, 0, false), 1800); }
-        if (this.trip?.simple) { hud.cue('아깝다!', 'warn', 1200); hud.toast('괜찮아요! 다음엔 꼭 잡아요 🎣', 'info', 2600); } else { hud.cue('빠졌다…', 'bad', 1100); hud.toast(e.text!, 'bad', 3200); } this.save.stats.lost++; this.trip!.stats.lost++; sfx.fail();
+        if (this.trip?.simple) { hud.cue('아깝다!', 'warn', 1200); hud.toast(`${e.text ? '❗ 이유: ' + e.text + '<br>' : ''}괜찮아요! 다음엔 꼭 잡아요 🎣`, 'warn', 4200); } else { hud.cue('빠졌다…', 'bad', 1100); hud.toast(e.text!, 'bad', 3200); } this.save.stats.lost++; this.trip!.stats.lost++; sfx.fail();
         if (e.data?.rigLost) this.rigCost();
         for (const m of this.fishM) { m.setPose('swim'); } setTimeout(() => this.clearFish(), 900); break;
       }
@@ -811,7 +819,7 @@ class Game implements GameAPI {
     this.checkDaily();
     const sp = f.sp; const img = `<img src="${this.thumb(sp, false)}" alt="">`;
     // 먼저 줄자 위의 고기를 보여주고, 잠시 뒤 결과 카드 (카드는 위쪽에 작게)
-    setTimeout(() => this.hud.reveal({ name: sp.name + (items.length > 1 ? ` ×${items.length}` : ''), img, len: f.len, rank, isNew: f.isNew, combo: tr.combo, points: pts, legal: f.legal, reward: f.reward, basis: `점수 = ${f.len}cm × ${['일반 ×1','대물 ×2','전설 ×5'][rank]}${tr.combo>1?` × 콤보 ${tr.combo}`:''}${f.isNew?' + 도감 신규 50':''}`, card: { big: () => renderThumb(this.world.renderer, sp, 720, false), place: this.trip!.loc.name, date: fmtDate(new Date()), name: sp.name } } as any, keep => {
+    setTimeout(() => this.hud.reveal({ name: sp.name + (items.length > 1 ? ` ×${items.length}` : ''), img, len: f.len, rank, isNew: f.isNew, combo: tr.combo, points: pts, legal: f.legal, reward: f.reward, rbasis: `₩${f.reward.toLocaleString('ko-KR')} = 시세 ₩${Math.round(f.sp.value).toLocaleString('ko-KR')}/kg × ${f.w.toFixed(2)}kg${f.trophy ? ' × 대물 1.5' : ''} (100원 단위 반올림) + 기본 ₩500`, limit: legalLimit(f.sp) ?? 0, basis: `점수 = ${f.len}cm × ${['일반 ×1','대물 ×2','전설 ×5'][rank]}${tr.combo>1?` × 콤보 ${tr.combo}`:''}${f.isNew?' + 도감 신규 50':''}`, card: { big: () => renderThumb(this.world.renderer, sp, 720, false), place: this.trip!.loc.name, date: fmtDate(new Date()), name: sp.name } } as any, keep => {
       if (!keep || !f.legal) { R.released = (R.released || 0) + items.length; R.score += 10; this.save.counters.released = (this.save.counters.released || 0) + items.length; this.hud.toast('💙 놓아줬어요! 바다로 돌아갔어요 (+10점)', 'good', 2400); }
       this.resolveCatch(items, keep && f.legal);
     }), 1500);
@@ -966,11 +974,11 @@ class Game implements GameAPI {
 
 
   // ── 메인 루프 ──
-  slowT = 0;
+  slowT = 0; rdt = 0;
   moment(sec: number, punch = 1) { this.slowT = Math.max(this.slowT, sec); this.world.punch = Math.max(this.world.punch, punch); }
   loop() {
     requestAnimationFrame(() => this.loop());
-    const now = performance.now(); let dt = (now - this.lastT) / 1000; this.lastT = now; dt = Math.min(dt, .05);
+    const now = performance.now(); let dt = (now - this.lastT) / 1000; this.lastT = now; this.rdt = Math.min(dt, .5); /* v79: 제한시간은 실제 시간 기준(프레임·슬로모션 영향 X) */ dt = Math.min(dt, .05);
     { const bt = this.sim?.bite; if (bt) this.wantReal(bt.sp); } // 입질 오는 어종 모델을 미리 불러옴
     // 걸리는 순간·잡는 순간: 잠깐 느리게 + 화면 당김
     { const W = this.world; if (this.slowT > 0) { this.slowT -= dt; dt *= .38; }
@@ -1091,6 +1099,7 @@ class Game implements GameAPI {
     const fightVis = s.phase === 'fight' || s.phase === 'surface' ? 1.8 + (this.jc ? .8 : 0) : 1; // v76: 파이팅 중 낚싯대가 레퍼런스처럼 크게 휘게(보이는 휨만)
     T.update(dt, W.t, Math.min(2.6, load * fightVis + (fightVis > 1 ? .25 : 0)), pd, s.gear.rod.soft, s.reel * s.gear.reel.speed);
     if (run && !this.land) {
+      { const q = this.world.camera.getWorldQuaternion(new THREE.Quaternion()); const r = new THREE.Vector3(1, 0, 0).applyQuaternion(q); r.y = 0; if (r.lengthSq() > .01) (s as any).viewRight = r.normalize(); } /* 안내 좌우 = 지금 보는 화면 기준 */
       s.update(dt, T.tipWorld); this.hud.vet = this.save.stats.fish >= 5;
       { const fighting = s.phase === 'fight' || s.phase === 'surface'; if (!fighting) s.rodSide = 0;
         this.world.rodSide += (s.rodSide - this.world.rodSide) * Math.min(1, dt * 8);
@@ -1176,12 +1185,12 @@ class Game implements GameAPI {
     }
     if (tr.simple) {
       const busy = ['fight', 'surface', 'landed', 'biting'].includes(s.phase) || !!this.land || !!document.querySelector('#reveal.on');
-      if (run && s.phase !== 'moving' && !tr.ending && !this.land && !tr.relax) tr.left = Math.max(0, tr.left - dt);
+      if (run && s.phase !== 'moving' && !tr.ending && !this.land && !tr.relax) tr.left = Math.max(0, tr.left - this.rdt);
       const m = Math.floor(tr.left / 60), sec = Math.floor(tr.left % 60);
       this.hud.line(`${tr.relax ? '<span>🌊 느긋하게</span>' : `<span style="color:${tr.left < 30 ? '#ff6b5b' : '#fff'}">⏱ ${m}:${String(sec).padStart(2, '0')}</span>`} · 🐟 ${tr.run.count} · ${tr.combo > 1 && performance.now() / 1000 - tr.lastCatch < 75 ? `🔥x${tr.combo} · ` : ''}⭐ ${tr.run.score}`);
       if (tr.boss) {
         if (!tr.bossDone) {
-          if (run && !this.land) tr.left = Math.max(0, tr.left - dt);
+          if (run && !this.land) tr.left = Math.max(0, tr.left - this.rdt);
           const f = s.fish[0]; const B = s.boss;
           (document.getElementById('bbFill') as HTMLElement).style.width = (f && B ? Math.max(0, f.stamina) * 100 : 100).toFixed(1) + '%';
           (document.getElementById('bbStrain') as HTMLElement).style.width = (B ? Math.min(1, B.strain / 2.2) * 100 : 0).toFixed(1) + '%';

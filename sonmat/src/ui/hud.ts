@@ -316,7 +316,7 @@ export class Hud {
     this.tFill.style.width = pct + '%';
     this.tDrag.style.left = Math.min(99, sim.drag / lineStr * 100) + '%';
     if (this.simple) this.tFill.style.background = pct > 86 ? '#ff4d5e' : pct > 65 ? '#ffd166' : pct < 22 && sim.phase === 'fight' ? '#7fa8c9' : '#2fd3a0'; // 초록=좋음 노랑=주의 빨강=위험
-    this.tLbl.textContent = this.simple ? (sim.phase === 'fight' ? (pct > 86 ? '⚠ 손 떼세요! 줄이 끊어져요' : pct > 65 ? '조심! 돌리기를 멈추고 풀어 주세요' : this.fightCue === 'run' ? '🐟 치고 나가는 중 · 버티기' : this.fightCue === 'rest' ? '지금! 패드를 돌려 감기' : pct < 22 ? '줄이 느슨해요 · 더 돌리세요' : '✔ 초록 구간 유지 중') : '줄 긴장도') : `장력 ${T.toFixed(1)}kg · 한계 ${lineStr.toFixed(1)}kg`;
+    this.tLbl.textContent = this.simple ? (sim.phase === 'fight' ? this.fightInstr(sim, pct) : '줄 긴장도') : `장력 ${T.toFixed(1)}kg · 한계 ${lineStr.toFixed(1)}kg`;
     this.tBar.classList.toggle('danger', pct > 86);
     // 공방 안내: 고기가 치고 나갈 땐 멈춰서 버티고, 힘이 빠지면 돌려서 감는다
     { const lead: any = sim.fish[0]; const fighting = sim.phase === 'fight' && !!lead; document.body.classList.toggle('fight2', fighting && !this.simple);
@@ -372,7 +372,7 @@ export class Hud {
       case 'fishing': label = sim.approach ? '물고기가 다가와요…' : !cast && !sim.onBottom ? `대기 중 ${sim.rigDepth.toFixed(0)}m · 탭하면 더 내려요` : '입질 기다리는 중'; cls += ' wait'; break;
       case 'biting': label = '지금! 탭!'; cls += ' hot'; break;
       case 'fight': if (sim.boss && sim.boss.moveT > 0) { label = sim.boss.move === 'ink' ? '잠깐 기다려요…' : '손 떼요!'; cls += ' hot'; break; }
-        label = this.reelHeld && this.reelSpeed > 0 ? (this.reelSpeed > 1.2 ? '릴 감기 ⟳⟳' : '릴 감기 ⟳') : '릴 감기 · 꾹/돌리기'; cls += ' hold reelbtn'; break;
+        label = this.fightCue === 'run' ? '버티는 중 · 손 떼기' : this.reelHeld && this.reelSpeed > 0 ? (this.reelSpeed > 1.2 ? '릴 감기 ⟳⟳' : '릴 감기 ⟳') : '릴 감기 · 꾹/돌리기'; cls += ' hold reelbtn'; break;
       case 'surface': label = '건져 올린다!'; cls += ' hot reelbtn'; break;
       case 'snag': label = '밑걸림! 탭해서 털기'; cls += ' alt'; break;
       case 'tangle': label = '엉킨 줄 푸는 중…'; dis = true; break;
@@ -395,7 +395,7 @@ export class Hud {
       <div class="nm hide">${o.name}</div>${o.len ? `<div class="ln hide">${o.len}<small>cm</small></div>` : ''}
       <div class="tags hide">${o.isNew ? `<span class="new">${(o as any).newLbl || '📖 도감 신규!'}</span>` : ''}${o.combo > 1 ? `<span class="cb">🔥 콤보 x${o.combo}</span>` : ''}<span class="pt">+${o.points}점</span></div>
       ${(o as any).basis ? `<div class="basis">${(o as any).basis}</div>` : ''}
-      <div class="ch">${(o as any).only ? `<button data-k="0" class="rel wide">${(o as any).only}</button>` : o.legal ? '<button data-k="0" class="rel">💙 놓아주기</button><button data-k="1" class="keep">🧊 가져가기</button><p class="kdesc">🧊 가져가기 = 돈 ₩' + ((o as any).reward || 0).toLocaleString('ko-KR') + ' + 경험치 · 💙 놓아주기 = 경험치 ×1.3 + 10점</p>' : '<button data-k="0" class="rel wide">💙 아직 어려요, 놓아주기</button>'}</div></div>`;
+      <div class="ch">${(o as any).only ? `<button data-k="0" class="rel wide">${(o as any).only}</button>` : o.legal ? '<button data-k="0" class="rel">💙 놓아주기</button><button data-k="1" class="keep">🧊 가져가기</button><p class="kdesc">🧊 가져가기 = 돈 ₩' + ((o as any).reward || 0).toLocaleString('ko-KR') + ' + 경험치 · 💙 놓아주기 = 경험치 ×1.3 + 10점</p>' + ((o as any).rbasis ? '<p class="kdesc rb">' + (o as any).rbasis + '</p>' : '') : '<button data-k="0" class="rel wide">💙 아직 어려요, 놓아주기</button><p class="kdesc rb">금지체장 ' + ((o as any).limit || '') + 'cm 이하라 가져갈 수 없어요 → 수익 ₩0 (놓아주면 경험치 ×1.3)</p>'}</div></div>`;
     el.querySelector('.ch')?.insertAdjacentHTML('beforeend', '<button data-sh="1" class="shr">📣 자랑하기</button>');
     el.className = 'on';
     let closed = false; const close = (keep: boolean) => { if (closed) return; closed = true; el.className = ''; el.innerHTML = ''; done(keep); };
@@ -438,10 +438,20 @@ export class Hud {
     this.chipEl.style.display = on ? '' : 'none'; if (on && this.chipEl.textContent !== t) { this.chipEl.textContent = t; this.chipEl.classList.toggle('hot', sim.jigT > 0); }
   }
   chipEl: HTMLElement | null = null; dirEl: HTMLElement | null = null;
+  /* v79: 파이팅 중 안내는 이 한 줄만 쓴다(감기/버티기 모순 금지). 방향은 화면 기준(오른쪽=카메라 오른쪽) */
+  fightInstr(sim: FishingSim, pct: number): string {
+    if (pct > 86) return '⚠ 손 떼세요! 줄이 끊어져요';
+    if (pct > 65) return '조심! 감기를 멈추고 줄을 풀어 주세요';
+    const f = sim.fishSide;
+    if (this.fightCue === 'run') return '🐟 치고 나가요 · 손 떼고 버티기' + (f > .3 ? ' · 로드는 왼쪽으로' : f < -.3 ? ' · 로드는 오른쪽으로' : '');
+    if (this.fightCue === 'rest') return '지금! 릴 패드를 돌려 감기';
+    if (pct < 22) return '줄이 느슨해요 · 더 감기';
+    return '✔ 초록 구간 유지 · 계속 감기';
+  }
   // 파이팅 중: 물고기가 가는 방향과 당길 방향(반대쪽)을 한 줄로 안내
   dirChip(sim: FishingSim) {
     if (!this.dirEl) { this.dirEl = document.createElement('div'); this.dirEl.className = 'dirchip'; this.el.appendChild(this.dirEl); }
-    const on = this.simple && sim.phase === 'fight' && !!sim.fish[0];
+    const on = false; /* 방향 안내는 게이지 라벨 한 줄로 합침 */
     this.dirEl.style.display = on ? '' : 'none'; if (!on) return;
     const f = sim.fishSide; let t: string, good = false;
     if (sim.sideGood > 0) { t = '👍 좋아요! 그대로 감기'; good = true; }
@@ -474,7 +484,7 @@ export class Hud {
       });
     }
     // 다섯 마리 넘게 잡아 본 사람에겐 안내 말풍선을 꼭 필요한 순간(입질)만
-    const t = this.simple && this.vet && sim.phase !== 'biting' ? '' : steps[sim.phase];
+    const t = this.simple && (sim.phase === 'fight' || (this.vet && sim.phase !== 'biting')) ? '' : steps[sim.phase];
     if (!this.tutEl) { this.tutEl = document.createElement('div'); this.tutEl.className = 'tut'; this.el.appendChild(this.tutEl); }
     if (t) { this.tutEl.style.display = ''; if (this.tutEl.innerHTML !== t) this.tutEl.innerHTML = t; } else this.tutEl.style.display = 'none';
   }

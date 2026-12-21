@@ -324,7 +324,7 @@ export class Menus {
     const tgs = curM.fish.slice(0, 9).map(f => `<button class="tgt ${this.target === f.s.id ? 'on' : ''}" data-tg="${f.s.id}"><img src="${this.g.thumb(f.s, false)}" alt=""><b>${f.s.name}</b></button>`).join('') || '<span class="muted">이 방법으로 노릴 고기가 없어요.</span>';
     return `<div class="wrap">${this.head(inTrip ? '낚시 방법 바꾸기' : '낚시 준비', inTrip ? 'pause' : 'title')}
       <div class="card"><div class="cat" style="color:var(--sea);font-weight:800;font-size:12px">${l.cat}</div><h3>${l.name}</h3>
-        <div class="muted">${inTrip ? '지금 조건 기준' : `🕒 지금 시각 ${clockLabel()} 출항 · 하늘도 지금 시간 그대로`}</div>
+        <div class="muted">${inTrip ? '지금 조건 기준' : (!this.depart || this.depart === 'now') ? `🕒 지금 시각 ${clockLabel()} 출항 · 바다 하늘도 이 시각 기준` : `🕒 ${(DEPART_LABEL as any)[this.depart] || this.depart} 출항 (이 포인트는 이 시간대만 열려요) · 하늘도 그 시각`}</div>
         ${inTrip ? '' : '<button class="linkbtn" data-go="spots" style="margin:2px 0 0">📍 장소 바꾸기</button>'}
       </div>
       <div class="muted" style="margin:12px 2px 6px;font-weight:800">어떤 낚시를 할까요? <span style="font-weight:600">(이것만 고르면 돼요)</span></div>

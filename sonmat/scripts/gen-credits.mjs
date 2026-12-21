@@ -7,7 +7,12 @@ const KO = { gomchi: '곰치', hwangsaechi: '황새치', hongeo: '홍어(가오�
 import { existsSync } from 'node:fs';
 const lj = new URL('../assets/licenses.json', import.meta.url); const confirmed = new Set(existsSync(lj) ? JSON.parse(readFileSync(lj, 'utf8')).models.filter(m => m.id && m.sales_build && /CC0/i.test(m.license)).map(m => m.id) : []);
 const rows = [];
-let cc0 = 0, unknown = [];
+const LJ = existsSync(lj) ? JSON.parse(readFileSync(lj, 'utf8')).models : [];
+for (const m of LJ) if (m.attribution && /CC[- ]BY/i.test(m.license)) rows.push({ id: m.id, name: m.name, author: m.author || '', license: m.license, url: m.source });
+const xdir = new URL('../public/models/x/', import.meta.url); const xids = existsSync(xdir) ? readdirSync(xdir).filter(f => f.endsWith('.glb')).map(f => f.replace('.glb', '')) : [];
+const xBy = new Set(rows.map(r => r.id));
+let xc = 0; const xmiss = []; for (const id of xids) { if (xBy.has(id)) continue; if (confirmed.has(id)) xc++; else xmiss.push(id); }
+let cc0 = xc, unknown = xmiss;
 for (const f of readdirSync(dir).filter(f => f.endsWith('.glb')).sort()) {
   const d = readFileSync(new URL(f, dir)); const l = d.readUInt32LE(12);
   const a = JSON.parse(d.subarray(20, 20 + l).toString('utf8')).asset || {}; const e = a.extras || {};
