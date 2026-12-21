@@ -544,3 +544,5 @@ body.simple #pills{max-width:calc(100vw - 226px)}
 body.simple.fighting .dirchip{bottom:calc(var(--sb,0px) + 214px)!important;top:auto!important;left:50%!important;transform:translateX(-50%)!important}
 @media (orientation:landscape){ body.simple.fighting .dirchip{bottom:calc(var(--sb,0px) + 172px)!important} }
 @media (orientation:portrait){ body.simple #pills{top:calc(var(--st,0px) + 64px);flex-direction:column;align-items:flex-end;max-width:calc(100vw - 214px)} body.simple #joy{bottom:calc(var(--sb,0px) + 200px)!important} }
+/* v77: 일반 모드도 장력 게이지를 릴 패드 근처(하단)로 */
+body.fight2 #tBar{top:auto!important;bottom:calc(var(--sb,0px) + 170px)!important}

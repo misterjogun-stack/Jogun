@@ -4,6 +4,7 @@ export const CREDITS: { name: string; author: string; license: string; url?: str
   ...(gen.ccby as { name: string; author: string; license: string; url?: string }[]),
   { name: '물고기 대부분', author: 'ffish.asia / floraZia.com', license: 'CC0 (표기 의무 없음, 감사 표기)', url: 'https://sketchfab.com/ffishAsia-and-floraZia' },
   { name: '청어·쏨뱅이·참복', author: 'CodePawl (world-fish-glb)', license: 'CC0 (표기 의무 없음, 감사 표기)', url: 'https://huggingface.co/datasets/codepawl/world-fish-glb' },
+  { name: '벵에돔·대구·전갱이·숭어·보리멸·임연수어(실물 스캔)', author: 'ffish.asia / floraZia.com', license: 'CC0 (표기 의무 없음, 감사 표기)' },
   { name: '밍크고래', author: 'Innerscene Corp', license: 'CC0 (표기 의무 없음, 감사 표기)' },
   { name: '상어·다랑어·오징어·고래 일부, 배·소품', author: 'Mint (mint.gg)', license: 'CC0 (표기 의무 없음, 감사 표기)', url: 'https://mint.gg/free-3d-models' },
   ...((gen.unknown as string[]).length ? [{ name: '라이선스 원문 확인 중: ' + (gen.unknown as string[]).map(id => ({ gapo: '갑오징어', gosangeo: '고래상어' } as any)[id] || id).join('·'), author: '출처 페이지 확인 전 — 판매용 빌드 제외 대상', license: '확인 중' }] : []),

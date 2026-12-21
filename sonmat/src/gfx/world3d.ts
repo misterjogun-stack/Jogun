@@ -215,7 +215,7 @@ export class World {
     this.hemi.intensity = .12 + this.day * 1.15 + moonLight * this.night * .15 + this.night * 1.0; // 밤에도 방파제·등대 실루엣이 보이게 기본 밝기
     (this.scene.fog as THREE.FogExp2).color.copy(pal.hor).lerp(new THREE.Color('#22345a'), this.night * .6); (this.scene.fog as THREE.FogExp2).density = (.00028 + w.fog * .0019 + (w.kind === 'rain' ? .0004 : 0)) * (this.goldenMode ? .35 : 1);
     if (this.underwater) { (this.scene.fog as THREE.FogExp2).color.set(this.night > .5 ? '#04182a' : '#145a78'); (this.scene.fog as THREE.FogExp2).density = .085; } // 물속: 10m 앞이 뿌옇게
-    this.renderer.toneMappingExposure = .9 + this.night * .95 - this.goldK * .12;
+    this.renderer.toneMappingExposure = (.9 + this.night * .95 - this.goldK * .12) * (this.landDim < 1 ? .82 : 1);
     if (this.bloom) { const hi = this.quality >= 2 ? 1 : 0; this.bloom.strength = (.2 + this.night * .14 + hi * this.day * .1 + this.punch * .25) * this.landDim; this.bloom.threshold = this.landDim < 1 ? 1.0 : this.night > .5 ? .9 : 1.15 - hi * .12; }
     if (this.grade) { const g = this.grade.uniforms; g.uTime.value = (performance.now() % 1e5) * .001; g.uSat.value = 1.12 - gray * .12 + this.night * .05 + this.vivid * .14 + this.goldK * .12; g.uCon.value = 1.06 + this.vivid * .04; g.uVig.value = .3 + this.night * .15; const gold = Math.max(0, 1 - Math.abs(elDeg - 6) / 14) * (1 - w.cloud * .5); g.uGain.value.set(1.04 * (1 + gold * .1), 1.0 * (1 + gold * .02), 0.96 * (1 - gold * .1)); }
     // 바다

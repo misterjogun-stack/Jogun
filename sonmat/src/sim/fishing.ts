@@ -538,7 +538,7 @@ export class FishingSim {
         if (sa > 0) { rates.length = 0; for (const q of act) rates.push([q.s, q.a / sa * .18 * (q.s.id === this.targetId ? 8 : 1)]); total = rates.reduce((a, q) => a + q[1], 0); }
       }
       if (total > 0 && Math.random() < 1 - Math.exp(-total * dt)) {
-        let x = Math.random() * total; for (const [s, r] of rates) { x -= r; if (x <= 0) { this.waitT = 0; this.approach = { sp: s, t: 0, dur: 1 + Math.random() * 1.2 }; this.emit('approach', undefined, undefined, { sp: s.id }); break; } }
+        let x = Math.random() * total; for (const [s, r] of rates) { x -= r; if (x <= 0) { this.waitT = 0; this.approach = { sp: s, t: 0, dur: 2 + Math.random() * 1.5 }; this.emit('approach', undefined, undefined, { sp: s.id }); break; } }
       }
     }
   }

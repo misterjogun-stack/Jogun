@@ -231,6 +231,8 @@ export class Hud {
     const keys = new Set<string>();
     window.addEventListener('keydown', e => {
       const s = this.ctl.sim(); if (!s || this.el.classList.contains('off')) return; if (keys.has(e.code)) return; keys.add(e.code);
+      // v77: PC 키보드 챔질 — 입질 중엔 Space·Enter·↑·A·D·F 어느 것이든 챔질
+      if (s.phase === 'biting' && ['Space', 'Enter', 'ArrowUp', 'KeyA', 'KeyD', 'KeyF'].includes(e.code)) { e.preventDefault(); this.ctl.hookset(); return; }
       if (e.code === 'Space') { e.preventDefault(); if (s.phase === 'ready' && s.isCastRig()) s.castStart(); else this.bMain.click(); }
       if (e.code === 'KeyF') this.ctl.hookset();
       if (e.code === 'KeyR' || e.code === 'Enter') { this.reelHeld = true; this.keyReel = true; }
@@ -259,7 +261,7 @@ export class Hud {
     const turns = this.angVel / (Math.PI * 2) * (1 - load * .4); // 초당 바퀴 수
     this.turnAcc += this.angVel * dt;
     if (this.turnAcc > Math.PI) { this.turnAcc -= Math.PI; if (this.angVel > 2) { sfx.tick(.12 + load * .35); vibrate(true, load > .3 ? 14 : 6); } }
-    this.reelSpeed = this.angVel > 1.2 ? Math.min(2.2, .35 + turns * 1.1) : 0; // 돌릴수록 빠르게, 멈추면 정지
+    this.reelSpeed = this.angVel > 1.2 ? Math.min(2.2, Math.max(.85, .35 + turns * 1.1)) : .85 * (1 - load * .35); // v77: 꾹 누르기 = 보통 속도로 감기, 돌리면 더 빠르게(최대 2.2)
     if (this.simple && this.lastPct > 86) this.reelSpeed *= Math.max(0, (96 - this.lastPct) / 10); // 한계 가까우면 릴이 헛돌아 줄을 지켜 준다
     this.angVel *= Math.pow(.15, dt);
     return this.reelSpeed;
@@ -274,11 +276,13 @@ export class Hud {
   cue(text: string, kind = '', ms = 900) { this.cueEl.textContent = text; this.cueEl.className = 'on ' + kind; this.cueT = ms / 1000; }
 
   update(dt: number, sim: FishingSim, env: Env) {
+    // v77: 챔질 창이 닫히면 '챔질!' 배너를 바로 지운다 (잔상 제거)
+    if (this.cueT > 0 && /챔질/.test(this.cueEl.textContent || '') && !(sim.phase === 'biting' && sim.bite?.open)) { this.cueT = 0; this.cueEl.className = ''; }
     const simple = this.ctl.easy(); if (simple !== this.simple) { this.simple = simple; document.body.classList.toggle('simple', simple); this.lastKey = '?'; }
     if (simple) {
       document.body.classList.toggle('reeling', sim.phase !== 'moving' && sim.phase !== 'landed');
       document.body.classList.toggle('fighting', ['fight', 'surface'].includes(sim.phase));
-      const rl = ({ ready: '던진 뒤에 돌려요', charging: '', flying: '', dropping: '내려가는 중…', fishing: '돌리면 채비 거두기', biting: '먼저 탭!', fight: '돌려서 감기!', surface: '거의 다 왔다!', reup: '돌리면 빨리 거두기', snag: '밑걸림', tangle: '' } as any)[sim.phase] ?? '';
+      const rl = ({ ready: '던진 뒤에 돌려요', charging: '', flying: '', dropping: '내려가는 중…', fishing: '돌리면 채비 거두기', biting: '먼저 탭!', fight: '꾹 누르기 · 돌리면 빨리', surface: '거의 다 왔다!', reup: '돌리면 빨리 거두기', snag: '밑걸림', tangle: '' } as any)[sim.phase] ?? '';
       const rs = document.querySelector('#reelPad span') as HTMLElement; if (rs && rs.dataset.t !== rl) { rs.dataset.t = rl; rs.textContent = rl; }
       document.getElementById('reelPad')!.classList.toggle('idle', sim.phase === 'ready' || sim.phase === 'biting');
       document.getElementById('reelPad')!.classList.toggle('calm', !['fight', 'surface'].includes(sim.phase)); // 기다릴 땐 작고 흐리게
@@ -368,7 +372,7 @@ export class Hud {
       case 'fishing': label = sim.approach ? '👀 물고기가 다가와요…' : !cast && !sim.onBottom ? `🎣 대기 중 ${sim.rigDepth.toFixed(0)}m · 탭하면 더 내려요` : '🎣 입질 기다리는 중'; cls += ' wait'; break;
       case 'biting': label = '지금! 탭!'; cls += ' hot'; break;
       case 'fight': if (sim.boss && sim.boss.moveT > 0) { label = sim.boss.move === 'ink' ? '🖤 잠깐 기다려요…' : '✋ 손 떼요!'; cls += ' hot'; break; }
-        label = this.reelHeld && this.reelSpeed > 0 ? (this.reelSpeed > 1.2 ? '릴 감기 ⟳⟳' : '릴 감기 ⟳') : '릴 감기'; cls += ' hold reelbtn'; break;
+        label = this.reelHeld && this.reelSpeed > 0 ? (this.reelSpeed > 1.2 ? '릴 감기 ⟳⟳' : '릴 감기 ⟳') : '릴 감기 · 꾹/돌리기'; cls += ' hold reelbtn'; break;
       case 'surface': label = '건져 올린다!'; cls += ' hot reelbtn'; break;
       case 'snag': label = '밑걸림! 탭해서 털기'; cls += ' alt'; break;
       case 'tangle': label = '엉킨 줄 푸는 중…'; dis = true; break;

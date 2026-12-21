@@ -244,8 +244,8 @@ void main(){
     vec3 L = uLampP[i] - vWorld; float ld = length(L); L /= ld;
     float s = max(dot(R, L), 0.0);
     col += uLampC[i] * (pow(s, 160.0) * 3.0 + pow(s, 22.0) * 0.18) / (1.0 + ld * ld * 0.004);
-    vec3 glow = uLampC[i] * (uShallow * 1.6 + vec3(0.04));
-    col += glow * (0.5 * exp(-ld * 0.16) * (1.0 - fres) + 0.06 * exp(-ld * 0.05));
+    vec3 glow = uLampC[i] * (mix(uShallow, vec3(0.3, 0.34, 0.36), 0.55) * 0.8 + vec3(0.025)); /* v77: 집어등 민트빛 과다 완화 */
+    col += glow * (0.32 * exp(-ld * 0.24) * (1.0 - fres) + 0.025 * exp(-ld * 0.08));
   }
   // 포말
   float fn = texture2D(uNorm, wp * 0.09 + vec2(uTime * 0.01)).x;

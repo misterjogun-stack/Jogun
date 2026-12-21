@@ -320,8 +320,33 @@ class Game implements GameAPI {
     this.world.setCam('title'); this.world.moving = 0;
   }
   peteObj: THREE.Object3D | null = null; peteT = 0;
-  jc: { t: number; dur: number; D: number; side: number; in?: boolean } | null = null; jcRt: THREE.Vector3 | null = null;
+  thS = 1; jc: { t: number; dur: number; D: number; side: number; in?: boolean } | null = null; jcRt: THREE.Vector3 | null = null;
   jcZoom = 0;
+  // v77 입질 그림자: 메인 바다 화면에서 찌(줄 들어간 곳) 쪽으로 다가오는 검은 고기 그림자 + 파문. 크기만 짐작, 어종은 챔질 뒤 공개
+  shadow: THREE.Mesh | null = null; shSt: { x: number; z: number; a: number; len: number; on: number; rT: number } | null = null;
+  biteShadow(dt: number, s: FishingSim, at: THREE.Vector3) {
+    const W = this.world;
+    if (!this.shadow) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d')!; g.filter = 'blur(6px)'; g.fillStyle = '#000';
+      g.beginPath(); g.ellipse(118, 48, 92, 26, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.moveTo(28, 48); g.lineTo(4, 22); g.lineTo(10, 48); g.lineTo(4, 74); g.closePath(); g.fill();
+      const t = new THREE.CanvasTexture(c); const m = new THREE.Mesh(new THREE.PlaneGeometry(1, .375), new THREE.MeshBasicMaterial({ map: t, color: '#04121c', transparent: true, opacity: 0, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2; m.renderOrder = 3; m.frustumCulled = false; W.scene.add(m); this.shadow = m;
+    }
+    const sh = this.shadow; const mat = sh.material as THREE.MeshBasicMaterial;
+    const active = !this.land && (!!s.approach || s.phase === 'biting');
+    if (active && !this.shSt) { const a = Math.random() * Math.PI * 2, d = 3.5 + Math.random() * 2; const len = s.approach ? (s.approach.sp.len[0] + s.approach.sp.len[2]) / 2 : 30; this.shSt = { x: at.x + Math.cos(a) * d, z: at.z + Math.sin(a) * d, a: 0, len, on: 0, rT: 0 }; }
+    const st = this.shSt; if (!st) { mat.opacity = 0; sh.visible = false; return; }
+    st.on += ((active ? 1 : 0) - st.on) * Math.min(1, dt * (active ? 2.5 : 6));
+    if (!active && st.on < .02) { this.shSt = null; sh.visible = false; return; }
+    const tx = at.x - st.x, tz = at.z - st.z; const dd = Math.hypot(tx, tz); const biting = s.phase === 'biting';
+    const spd = biting ? .6 : Math.min(2.2, .6 + dd * .5); const want = Math.atan2(tz, tx) + Math.sin(W.t * (biting ? 9 : 3)) * (biting ? .6 : .25);
+    st.a += Math.atan2(Math.sin(want - st.a), Math.cos(want - st.a)) * Math.min(1, dt * 4);
+    if (dd > (biting ? .05 : .25)) { st.x += Math.cos(st.a) * spd * dt; st.z += Math.sin(st.a) * spd * dt; }
+    if (biting) { st.x += Math.sin(W.t * 17) * .004; }
+    st.rT -= dt; if (st.rT <= 0) { st.rT = biting ? .35 : .9; this.ripple(new THREE.Vector3(st.x, 0, st.z), biting ? .45 : .3); }
+    const L = Math.max(.6, st.len / 100 * 2.2); sh.scale.set(L, L, 1); sh.visible = true; /* 멀리서도 보이게 실제보다 크게, 크기 비율은 유지 */
+    sh.position.set(st.x, W.wf.height(st.x, st.z) + .03, st.z); sh.rotation.set(-Math.PI / 2, 0, -st.a); mat.opacity = st.on * (.55 + W.night * .2);
+  }
   busyFish() { const p = this.sim?.phase; return p === 'biting' || p === 'fight' || p === 'surface' || !!this.sim?.approach; }
   hookset() {
     const s = this.sim; if (!s) return; this.kick = .55; s.hookset();
@@ -340,7 +365,7 @@ class Game implements GameAPI {
       case 'pull': sfx.bite(); if (s.isFloat()) { this.ripple(this.world.tackle.float.position, 1.4); setTimeout(() => this.ripple(this.world.tackle.float.position, 1), 180); } sfx.thump(1); vibrate(vib, 45); this.world.tackle.vib = 1.2; if (assist) hud.cue(s.isFloat() ? '찌가 쑥! 챔질!' : e.data?.squid ? '멈칫! 챔질!' : e.data?.strike ? '쾅! 챔질!' : '끌고 간다! 챔질!', 'warn', this.save.settings.mode === 'easy' ? 1800 : 900); if (s.isFloat()) this.spawnSplash(new THREE.Vector3(s.rigPos.x, 0, s.rigPos.z), 4, .6); break;
       case 'weight': vibrate(vib, 20); if (assist) hud.cue('묵직…', '', 900); break;
       case 'bitestart': break;
-      case 'approach': if (this.trip?.simple) { sfx.tick(.35); vibrate(vib, 12); } break;
+      case 'approach': if (this.trip?.simple) { sfx.tick(.35); vibrate(vib, 12); } { const id = e.data?.sp; if (id && hasModelFile(id) && !hasReal(id)) ensureReal(id); } break; /* v77: 다가올 때 미리 실사 모델을 불러 둬서, 걸린 뒤 그림 모델(길쭉한 임시 모양)이 보이지 않게 */
       case 'hookanim': this.kick = .55; sfx.hookset(); vibrate(vib, 60); break;
       case 'hookset': if (e.kind === 'miss') { hud.cue('헛챔질', 'bad'); hud.toast(e.text!, 'warn', 2000); } break;
       case 'hooked': {
@@ -609,12 +634,12 @@ class Game implements GameAPI {
   updateLanding(dt: number) {
     const L = this.land!; L.t += dt; const W = this.world; const board = W.tackle.board; W.landDim = L.stage < 2 ? .3 : 1;
     if (!this.landLight) { this.landLight = new THREE.PointLight('#fff1dc', 0, 4, 1.4); W.scene.add(this.landLight); }
-    { const ll = this.landLight; ll.position.copy(W.camera.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3(0, .25, 0)); const bdk = Math.min(2.2, Math.max(1, ((L as any).bd || 1.5) / 1.6)); ll.distance = 4 * bdk; const want = L.stage < 2 ? (.45 + W.night * 1.6) * Math.pow(bdk, 1.4) : 0; ll.intensity += (want - ll.intensity) * Math.min(1, dt * 6); }
+    { const ll = this.landLight; ll.position.copy(W.camera.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3(0, .25, 0)); const bdk = Math.min(2.2, Math.max(1, ((L as any).bd || 1.5) / 1.6)); ll.distance = 4 * bdk; const want = L.stage < 2 ? (.18 + W.night * 1.1) * Math.pow(bdk, 1.2) : 0; ll.intensity += (want - ll.intensity) * Math.min(1, dt * 6); } /* v77: 배가 하얗게 날아가지 않게 보조등 약하게 */
     if (L.stage < 2) { // 줄자를 카메라 정면 아래에 수평으로 (몸 방향과 상관없이)
       const LA: any = L; const cp = W.camera.getWorldPosition(new THREE.Vector3()); const f = W.camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
       const up = new THREE.Vector3(0, 1, 0); const right = new THREE.Vector3().crossVectors(f, up).normalize();
       const dir = W.camera.getWorldDirection(new THREE.Vector3()); // 지금 보고 있는 방향 정중앙, 화면 가운데보다 살짝 아래
-      board.position.copy(cp).addScaledVector(dir, LA.bd).addScaledVector(right, -LA.fc).addScaledVector(f, -.08 * LA.bd);
+      board.position.copy(cp).addScaledVector(dir, LA.bd).addScaledVector(right, -LA.fc).addScaledVector(f, (W.camera.aspect < 1 ? -.42 : -.08) * LA.bd); /* 세로 화면: 결과 카드 아래로 보이게 아래쪽에 */
       board.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, new THREE.Vector3().crossVectors(right, up)));
       // 줄자가 바닥 밑으로 파묻히거나 카메라가 줄자 안으로 들어가 화면이 깨지지 않게 높이를 제한
       const bwp = new THREE.Vector3(); W.body.getWorldPosition(bwp); const floorY = bwp.y - 1.52;
@@ -657,16 +682,23 @@ class Game implements GameAPI {
       if (L.t + dt >= LIFT) { board.visible = true; LAny.t0 = LIFT; }
     } else if (L.stage === 0) {
       const tt = L.t - LIFT;
-      W.lookPitch += (-1.36 - W.lookPitch) * Math.min(1, dt * 4); W.lookYaw += (0 - W.lookYaw) * Math.min(1, dt * 4);
+      W.lookPitch += (-1.5 - W.lookPitch) * Math.min(1, dt * 4); W.lookYaw += (0 - W.lookYaw) * Math.min(1, dt * 4);
       const k = Math.min(1, tt / 1.0); const e = k * k * (3 - 2 * k);
       L.models.forEach((m, i) => {
-        const L0 = L.list[i]?.len || 30; const target = bw.clone().addScaledVector(bx, -.63 + Math.min(L0, 220) / (['squid', 'cuttle'].includes(L.list[i]?.sp.body) ? 100 : 200)).add(new THREE.Vector3(0, .05 + i * .06, (i - (L.models.length - 1) / 2) * .12));
+        const L0 = L.list[i]?.len || 30; const target = bw.clone().addScaledVector(bx, -.60 + Math.min(L0, 220) / (['squid', 'cuttle'].includes(L.list[i]?.sp.body) ? 100 : 200)).add(new THREE.Vector3(0, .05 + i * .06, (i - (L.models.length - 1) / 2) * .12));
         const p = L.from[i].clone().lerp(target, e); p.y += Math.sin(e * Math.PI) * .3; m.group.position.copy(p);
         m.setPose('hold'); m.update(dt, W.t);
         if (k >= 1) {
           m.group.quaternion.copy(bq); m.group.rotateY(Math.PI);
           const b = L.list[i].sp.body; if (!['flat', 'octopus', 'squid', 'cuttle', 'crab'].includes(b)) m.group.rotateX(-Math.PI / 2);
           board.attach(m.group); m.U.uUnder.value = 0;
+          { // v77: 계측판 위에서 고기 실제 전장 = 자 눈금이 되도록, 코끝을 0cm에 맞춘다
+            m.setPose('idle'); m.update(0, 0); const inner = m.group.children[0]; if (inner) inner.rotation.set(0, 0, 0); m.group.updateMatrixWorld(true);
+            const inv = new THREE.Matrix4().copy(board.matrixWorld).invert(); let mn = 1e9, mx = -1e9; const v = new THREE.Vector3();
+            m.group.traverse((o: any) => { if (!o.isMesh) return; const P = o.geometry.attributes.position; for (let j = 0; j < P.count; j += 4) { v.fromBufferAttribute(P, j).applyMatrix4(o.matrixWorld).applyMatrix4(inv); mn = Math.min(mn, v.x); mx = Math.max(mx, v.x); } });
+            const want = Math.min(L0, 220) / 100 * (['squid', 'cuttle'].includes(L.list[i]?.sp.body) ? .5 : 1); if (mx - mn > .01) { const f = want / (mx - mn); m.group.scale.multiplyScalar(f); m.group.position.x = -.6 + (m.group.position.x - mn) * f; }
+            (m as any).onBoard = true;
+          }
         }
       });
       if (false && L.method === 'net') { const N = W.tackle.net; N.position.copy(L.models[0]?.group.position || bw).add(new THREE.Vector3(-.2, -.2, 0));
@@ -682,7 +714,7 @@ class Game implements GameAPI {
         this.showResult();
       }
     } else if (L.stage === 1) {
-      L.models.forEach(m => { m.setPose('flop'); m.update(dt, W.t); });
+      L.models.forEach(m => { m.setPose('idle'); m.update(dt, W.t); const inner = m.group.children[0]; if (inner && (m as any).onBoard) { inner.rotation.set(0, 0, 0); inner.position.y = Math.max(0, Math.sin(L.t * 9)) * .012 * Math.max(0, 1 - L.t / 2); } }); /* 눈금이 정확히 읽히게 몸을 비틀지 않고 통통 튀기만 */
       if (Math.random() < dt * (L.t < 1.5 ? 2.2 : .8)) { sfx.flop(); if (L.t < 1.5) vibrate(this.save.settings.vibrate, 18); }
     } else if (L.stage === 2) {
       const k = Math.min(1, (L.t) / .8);
@@ -1007,10 +1039,21 @@ class Game implements GameAPI {
     }
     { const want = jcPos ? 1 : 0; this.jcZoom += (want - this.jcZoom) * Math.min(1, dt * (want ? 9 : 3));
       if (false && jcPos) { const cp = W.camera.getWorldPosition(new THREE.Vector3()); const d = Math.hypot(jcPos.x - cp.x, jcPos.z - cp.z); const pt = Math.atan2(jcPos.y + .2 - cp.y, Math.max(.5, d)); W.lookPitch += (pt - W.lookPitch) * Math.min(1, dt * 6); } }
+    // v77: 가까이 끌려온 고기는 수면에서 몸부림 — 손·릴에 가리지 않게 화면 왼쪽 앞 수면에 보이도록 보이는 위치만 당긴다 (시뮬 위치·장력은 그대로)
+    let thPos: THREE.Vector3 | null = null; let thrash = -1;
+    if (lead && s.phase === 'fight' && lead.jumpT <= 0 && !jcPos && !this.land) {
+      const ff: any = lead; const near = THREE.MathUtils.clamp((22 - s.lineOut) / 12, 0, 1); ff.thT = (ff.thT ?? 1) - dt;
+      const cam = W.camera; const cp = cam.getWorldPosition(new THREE.Vector3()); const fw = cam.getWorldDirection(new THREE.Vector3()).setY(0).normalize(); const rt = new THREE.Vector3(-fw.z, 0, fw.x);
+      const wy0 = W.wf.height(cp.x, cp.z); const rd = new THREE.Vector3(-.55, -.1, .5).unproject(cam).sub(cp).normalize(); const tt = rd.y < -.02 ? (wy0 - cp.y) / rd.y : 10; const vis = cp.clone().addScaledVector(rd, THREE.MathUtils.clamp(tt, 3, 25)); const dist = cp.distanceTo(vis); /* 멀어서 점처럼 안 보이지 않게, 보이는 크기를 화면 기준으로 키움 */ this.thS = THREE.MathUtils.lerp(1, Math.min(7, Math.max(1, dist / 1.7 * Math.max(.7, 40 / Math.max(15, lead.len)))), 0); void fw; void rt; /* v77: 손·릴이 없는 화면 왼쪽 위 빈 수면(NDC -0.42, 0.02)에 보이게 */
+      if (near > .2 && ff.thT <= 0) { ff.thT = 1.2 + Math.random() * 1.8; ff.thOn = .9; const sp = vis.clone(); sp.y = W.wf.height(sp.x, sp.z); this.spawnSplash(sp, 18, 1.2 + lead.len / 120); this.ripple(sp, .9); sfx.splash(.5); }
+      ff.thOn = Math.max(0, (ff.thOn || 0) - dt); thrash = Math.min(1, ff.thOn * 1.6) * near;
+      const k = THREE.MathUtils.smoothstep(near, .15, .7); if (k > 0) { this.thS = 1 + (Math.min(7, Math.max(1, dist / 1.7 * Math.max(.7, 40 / Math.max(15, lead.len)))) - 1) * k; thPos = lead.pos.clone().lerp(vis, Math.min(1, k * 1.6)); const surfY = W.wf.height(thPos.x, thPos.z) + (thrash > 0 ? .06 + Math.abs(Math.sin(W.t * 9)) * .12 : -.02) * this.thS; thPos.y = THREE.MathUtils.lerp(Math.max(lead.pos.y, -2), surfY + .05, Math.max(Math.min(1, k * 1.6), thrash > 0 ? 1 : 0)); }
+      else thrash = -1;
+    }
     const end = new THREE.Vector3();
     const tip = T.tipWorld;
     if (this.land) { const m = this.land.models[0]; end.copy(m ? m.group.position : tip).add(new THREE.Vector3(0, .02, 0)); }
-    else if ((s.phase === 'fight' || s.phase === 'surface') && lead) end.copy(jcPos || lead.pos);
+    else if ((s.phase === 'fight' || s.phase === 'surface') && lead) end.copy(jcPos || thPos || lead.pos);
     else if (['ready', 'charging', 'moving'].includes(s.phase)) end.copy(tip).add(new THREE.Vector3(0, -.55, 0));
     else if (s.phase === 'flying') { const k = Math.min(1, s.rigH / Math.max(1, s.castDist)); end.set(tip.x + s.currentDir.x * s.rigH, tip.y * (1 - k) + Math.sin(k * Math.PI) * (3 + s.castDist * .12), tip.z + s.currentDir.z * s.rigH); }
     else end.copy(s.rigPos);
@@ -1051,21 +1094,23 @@ class Game implements GameAPI {
     T.rig.position.copy(fl ? s.rigPos : end); T.rig.visible = !this.land && !(s.phase === 'fight' || s.phase === 'surface') && (fl ? s.rigPos.y : end.y) > -2.5;
     T.rig.rotation.set(0, 0, Math.sin(W.t * 3) * .2);
     T.root.visible = T.line.visible = !this.land;
+    this.biteShadow(dt, s, fl ? s.rigPos : end);
     // 물고기 모델
     s.fish.forEach((f, i) => {
       const m = this.fishM[i]; if (!m || this.land) return;
-      m.group.position.copy(f.pos); if (m.group.scale.x !== 1 && !jcPos) m.group.scale.setScalar(1);
+      m.group.position.copy(f.pos); if (m.group.scale.x !== 1 && !jcPos && !(i === 0 && thPos)) m.group.scale.setScalar(1);
       if ((s.phase === 'surface' || f.jumpT > 0) && i < 4) { const wh = W.wf.height(f.pos.x, f.pos.z) * .9; m.group.position.y = Math.max(f.pos.y, wh - .02) + (f.jumpT > 0 ? Math.max(0, f.pos.y) : 0); }
       let dir = f.vel.clone(); if (f.behavior === 'tired' || s.phase === 'surface' || dir.length() < .25) dir = tip.clone().sub(f.pos).setY(0).normalize().multiplyScalar(-1).negate();
       if (dir.lengthSq() < 1e-4) dir.set(1, 0, 0); dir.normalize();
       const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), dir);
       m.group.quaternion.slerp(q, Math.min(1, dt * 5));
       if (f.jumpT > 0) m.group.rotateZ(Math.sin(W.t * 18) * .4);
+      if (i === 0 && thPos && thrash >= 0) { m.group.position.copy(thPos); m.group.scale.setScalar(this.thS); { const cr = new THREE.Vector3(1, 0, 0).applyQuaternion(W.camera.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(); if (Math.sin(W.t * .7) < 0) cr.negate(); m.group.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), cr); } if (thrash > 0) { m.group.rotateX(Math.sin(W.t * 21) * .7 * thrash); m.group.rotateZ(Math.sin(W.t * 13) * .35 * thrash); } }
       if (i === 0 && jcPos && this.jcRt) { m.group.position.copy(jcPos); m.group.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), this.jcRt); m.group.rotateZ((.5 - jcK) * 1.5 + Math.sin(W.t * 22) * .18); m.group.rotateX(Math.sin(W.t * 15) * .25); m.U.uUnder.value = 0; m.group.visible = true; m.group.scale.setScalar(2.3); /* 점프 연출 중에만 보이는 크기 강조 */ m.setPose('fight'); m.update(dt, W.t); return; }
-      const depth = Math.max(0, -f.pos.y);
-      m.U.uUnder.value = Math.min(.93, depth / vis * .9); m.U.uWater.value.copy(W.oceanU.uDeep.value).lerp(W.oceanU.uShallow.value, .3);
-      m.group.visible = depth < vis * 1.5 || s.phase === 'surface';
-      m.setPose(s.phase === 'surface' ? 'fight' : f.behavior === 'tired' || f.behavior === 'rest' ? 'swim' : 'fight'); m.update(dt, W.t);
+      const depth = Math.max(0, -m.group.position.y);
+      m.U.uUnder.value = (i === 0 && thPos) ? .12 : Math.min(.93, depth / vis * .9); m.U.uWater.value.copy(W.oceanU.uDeep.value).lerp(W.oceanU.uShallow.value, .3);
+      m.group.visible = depth < vis * 1.5 || s.phase === 'surface' || (i === 0 && thrash > 0);
+      m.setPose(s.phase === 'surface' || (i === 0 && thrash > 0) ? 'fight' : f.behavior === 'tired' || f.behavior === 'rest' ? 'swim' : 'fight'); m.update(dt, W.t);
       if (i === 0 && !tr.revealed && depth < vis * .7) { tr.revealed = true; this.hud.toast(`보인다… <b>${f.sp.name}</b>!`, 'good', 2000); }
     });
     // 간단 모드: 수면에 뜬 고기 쪽으로 시선을 내려 준다

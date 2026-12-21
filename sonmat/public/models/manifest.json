@@ -216,8 +216,8 @@
   "rot": 90
  },
  "imyeonsu": {
-  "file": "imyeonsu.glb",
-  "rot": 90
+  "file": "atka.glb",
+  "rot": 180
  },
  "okdom": {
   "file": "okdom.glb",
@@ -234,5 +234,29 @@
  "sseobaengi": {
   "file": "sseobaengi.glb",
   "rot": 0
+ },
+ "bengeo": {
+  "file": "bengeo.glb",
+  "rot": 180
+ },
+ "daegu": {
+  "file": "daegu.glb",
+  "rot": 180
+ },
+ "jeongaeng": {
+  "file": "jeongaeng.glb",
+  "rot": 180
+ },
+ "sungeo": {
+  "file": "sungeo.glb",
+  "rot": 180
+ },
+ "borimyeolchi": {
+  "file": "borimyeolchi.glb",
+  "rot": 180
+ },
+ "noraemi": {
+  "file": "atka.glb",
+  "rot": 180
  }
 }

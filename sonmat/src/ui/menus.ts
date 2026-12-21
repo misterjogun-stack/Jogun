@@ -1,5 +1,5 @@
 // 3D 모델이 실제 종이 아니라 근연·외형 대체인 어종 — 도감에서 실제 종처럼 보이지 않게 표기
-const MODEL_STANDIN: Record<string, string> = { ureok: '볼락', ojing: '훔볼트오징어', hanchi: '훔볼트오징어', nongeo: '대서양연어', samchi: '고등어', busiri: '잿방어', yeolgi: '볼락', gopsang: '별상어', heunbsang: '흉상어속 다른 종', dolphin: '큰돌고래', hongeo: '노랑가오리류', bluewhale: '긴수염고래', kkachisang: '흑기흉상어', cheongeo: '대서양청어', sseobaengi: '노르웨이볼락', ssugimi: '스톤피시', myeongtae: '대서양대구', imyeonsu: '대서양고등어', okdom: '레드스내퍼' };
+const MODEL_STANDIN: Record<string, string> = { ureok: '볼락', ojing: '훔볼트오징어', hanchi: '훔볼트오징어', nongeo: '대서양연어', samchi: '고등어', busiri: '잿방어', yeolgi: '볼락', gopsang: '별상어', heunbsang: '흉상어속 다른 종', dolphin: '큰돌고래', hongeo: '노랑가오리류', bluewhale: '긴수염고래', kkachisang: '흑기흉상어', cheongeo: '대서양청어', sseobaengi: '노르웨이볼락', ssugimi: '스톤피시', myeongtae: '대서양대구', okdom: '레드스내퍼', noraemi: '임연수어 — 같은 쥐노래미과' };
 // 메뉴 화면 — 타이틀 · 포인트 · 채비 · 상점 · 도감 · 기록 · 미션 · 설정 · 결과
 import { CREDITS } from '../data/credits';
 import { SPECIES, SP, Species, isClosed, legalLimit, BOSSES } from '../data/species';
