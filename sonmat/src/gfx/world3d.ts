@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { makeSky, makeOcean, skyUniforms, syncWaves, WaveField, skyPalette, glowSprite } from './sea';
 import { makeBoat, Boat, makeAngler } from './boat';
-import { makeScenery, Scenery, makeGulls, makeRain } from './scenery';
+import { makeScenery, Scenery, makeGulls, makeRain, makeSnow } from './scenery';
 import { Tackle } from './tackle';
 import { Location } from '../data/world';
 import { Weather } from '../core/conditions';
@@ -69,7 +69,7 @@ export const SKINS: Record<string, { name: string; model: string; size: number; 
 export class World {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera: THREE.PerspectiveCamera;
   skyU = skyUniforms(); sky: THREE.Mesh; ocean!: THREE.Mesh; oceanU: any; wf = new WaveField();
-  boat: Boat; scenery: Scenery | null = null; gulls = makeGulls(4); rain = makeRain();
+  boat: Boat; scenery: Scenery | null = null; gulls = makeGulls(4); rain = makeRain(); snow = makeSnow();
   sun = new THREE.DirectionalLight('#fff', 2); hemi = new THREE.HemisphereLight('#bcd', '#123', .8);
   body = new THREE.Object3D(); head = new THREE.Object3D(); tackle = new Tackle(); rodSide = 0; fightLean = 0; fishSide = 0; zoom = 1; playerArm: THREE.Group | null = null;
   pmrem: THREE.PMREMGenerator; envScene = new THREE.Scene(); envRT: THREE.WebGLRenderTarget | null = null; envTimer = 0;
@@ -95,7 +95,7 @@ export class World {
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.buildOcean();
     this.boat = makeBoat(); this.scene.add(this.boat.group);
-    this.scene.add(this.sun, this.sun.target, this.hemi, this.gulls.group, this.rain.mesh);
+    this.scene.add(this.sun, this.sun.target, this.hemi, this.gulls.group, this.rain.mesh, this.snow.mesh);
     // 1인칭 몸 — 좌현 7번 자리
     this.body.position.set(-1.22, 2.62, 1.55); this.body.rotation.y = Math.PI / 2;
     this.boat.group.add(this.body); this.body.add(this.head); this.body.add(this.tackle.root);
@@ -232,7 +232,7 @@ export class World {
     pal.zen.lerp(new THREE.Color('#0c1a33'), this.night * moonLight * .5); pal.hor.lerp(new THREE.Color('#1c2c48'), this.night * moonLight * .5);
     pal.zen.lerp(new THREE.Color('#1b3763'), this.night * .55); pal.hor.lerp(new THREE.Color('#3a5686'), this.night * .55); // 밤 하늘·수평선을 푸르게 밝혀 산·방파제 윤곽이 보이게
     // 날씨: 흐림·비·해무
-    const gray = w.kind === 'overcast' || w.kind === 'rain' ? .75 : w.kind === 'fog' ? .65 : w.cloud * .35;
+    const gray = w.kind === 'overcast' || w.kind === 'rain' || w.kind === 'snow' ? .75 : w.kind === 'fog' ? .65 : w.cloud * .35;
     const lum = (c: THREE.Color) => c.r * .3 + c.g * .59 + c.b * .11;
     for (const c of [pal.zen, pal.hor]) { const l = lum(c); c.lerp(new THREE.Color(l, l * 1.02, l * 1.06).multiplyScalar(w.kind === 'rain' ? .75 : .95), gray); }
     pal.glow.multiplyScalar(1 - gray * .8);
@@ -255,7 +255,7 @@ export class World {
     else { this.sun.position.copy(moonDir).multiplyScalar(100); this.sun.color.set('#9fb4e0'); this.sun.intensity = moonI; }
     this.hemi.color.copy(pal.zen).lerp(new THREE.Color('#ffffff'), .3); this.hemi.groundColor.copy(this.deepCol).multiplyScalar(.6 + this.day * .4);
     this.hemi.intensity = .12 + this.day * 1.15 + moonLight * this.night * .15 + this.night * 1.0; // 밤에도 방파제·등대 실루엣이 보이게 기본 밝기
-    (this.scene.fog as THREE.FogExp2).color.copy(pal.hor).lerp(new THREE.Color('#22345a'), this.night * .6); (this.scene.fog as THREE.FogExp2).density = (.00028 + w.fog * .0019 + (w.kind === 'rain' ? .0004 : 0)) * (this.goldenMode ? .35 : 1);
+    (this.scene.fog as THREE.FogExp2).color.copy(pal.hor).lerp(new THREE.Color('#22345a'), this.night * .6); (this.scene.fog as THREE.FogExp2).density = (.00028 + w.fog * .0019 + (w.kind === 'rain' || w.kind === 'snow' ? .0004 : 0)) * (this.goldenMode ? .35 : 1);
     if (this.underwater) { (this.scene.fog as THREE.FogExp2).color.set(this.night > .5 ? '#04182a' : '#145a78'); (this.scene.fog as THREE.FogExp2).density = .085; } // 물속: 10m 앞이 뿌옇게
     this.renderer.toneMappingExposure = (.9 + this.night * .95 - this.goldK * .12) * (this.landDim < 1 ? .82 : 1);
     if (this.bloom) { const hi = this.quality >= 2 ? 1 : 0; this.bloom.strength = (.2 + this.night * .14 + hi * this.day * .1 + this.punch * .25) * this.landDim; this.bloom.threshold = this.landDim < 1 ? 1.0 : this.night > .5 ? .9 : 1.15 - hi * .12; }
@@ -263,14 +263,14 @@ export class World {
     // 바다
     const O = this.oceanU;
     O.uDeep.value.copy(this.deepCol).multiplyScalar(.2 + .8 * this.day); O.uShallow.value.copy(this.waterCol);
-    O.uDayLight.value = Math.max(.22, this.day); O.uFogCol.value.copy(pal.hor).lerp(new THREE.Color('#22345a'), this.night * .6); O.uFogD.value = (.00012 + w.fog * .0016 + (w.kind === 'rain' ? .0003 : 0)) * (this.goldenMode ? .4 : 1);
+    O.uDayLight.value = Math.max(.22, this.day); O.uFogCol.value.copy(pal.hor).lerp(new THREE.Color('#22345a'), this.night * .6); O.uFogD.value = (.00012 + w.fog * .0016 + (w.kind === 'rain' || w.kind === 'snow' ? .0003 : 0)) * (this.goldenMode ? .4 : 1);
     O.uDetail.value = .7 + Math.min(1, w.wind / 8) * .6;
     if (Math.abs(this.wf.h - w.wave) > .01 || this.wf.dir !== w.windDir) this.wf.set(w.wave, w.windDir);
-    this.rain.U.uOp.value = w.rain; this.oceanU.uRain.value = w.rain;
+    this.rain.U.uOp.value = w.rain; this.oceanU.uRain.value = w.rain; this.snow.U.uOp.value = w.snow || 0; this.snow.U.uPx.value = Math.max(1, (this.renderer?.getPixelRatio?.() || 1));
     // 젖은 갑판: 비 오면 더 매끈하고 어둡게(물막)
     const dm = this.boat.deckMat; dm.roughness = .9 - w.rain * .55; dm.color.setScalar(1 - w.rain * .22);
     // 해무 색·농도
-    const mistA = Math.max(0, w.fog - .15) * .3 + (w.kind === 'rain' ? .08 : 0);
+    const mistA = Math.max(0, w.fog - .15) * .3 + (w.kind === 'rain' || w.kind === 'snow' ? .08 : 0);
     for (const m of this.mist) { const mm = m.material as THREE.SpriteMaterial; mm.color.copy(pal.hor).lerp(new THREE.Color(1, 1, 1), .25 * this.day); m.userData.a = mistA; }
   }
   setLamps(on: number, uw: boolean) {
@@ -370,9 +370,10 @@ export class World {
     // 집어등 · 경관
     if (this.platform === 'boat') this.boat.update(t, this.night, this.weather?.wind || 3);
     this.scenery?.update(t, this.night, (x, z) => this.wf.height(x, z)); this.decor?.update(dt, (x, z) => this.wf.height(x, z));
-    this.gulls.update(t, this.day * (this.weather?.kind === 'rain' ? 0 : 1));
+    this.gulls.update(t, this.day * (this.weather?.kind === 'rain' || this.weather?.kind === 'snow' ? 0 : 1));
     this.rain.U.uT.value = t; const cp = new THREE.Vector3(); this.camera.getWorldPosition(cp); this.rain.mesh.position.set(cp.x, cp.y - 6, cp.z);
     this.rain.mesh.visible = (this.weather?.rain || 0) > 0;
+    this.snow.U.uT.value = t; this.snow.mesh.position.set(cp.x, cp.y - 6, cp.z); this.snow.mesh.visible = (this.weather?.snow || 0) > 0;
     // 해무 흐름 (바람 방향, 배가 달리면 뒤로 밀려남)
     const wd = ((this.weather?.windDir || 0) - (this.facing - 270)) * D2R; const ws = .6 + (this.weather?.wind || 3) * .25;
     for (const m of this.mist) {

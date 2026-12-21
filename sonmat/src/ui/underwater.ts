@@ -9,12 +9,15 @@ export class Underwater {
   c: HTMLCanvasElement; x: CanvasRenderingContext2D; W = 150; H = 130; hookLbl: { d: number; x: number; y: number } | null = null; zoom = 1; zc = { x: 75, y: 65 }; dpr = 2;
   agents: Agent[] = []; spawnT = 0; t = 0; bubbles: { x: number; y: number; r: number; v: number }[] = [];
   drawT = 0; lastCnt = 0; swing = 0;
+  /* 해저 장식 스프라이트(CC0 3D 모델을 작은 그림으로 구운 것) */
+  spr: Record<string, HTMLImageElement> = {};
   // 밑밥: 수면에서 퍼지며 천천히 가라앉는 크릴 알갱이 + 번지는 구름
   chum: { x: number; y: number; vx: number; vy: number; r: number; a: number; t: number; c: string }[] = []; chumHaze: { x: number; y: number; t: number; c: string }[] = []; chumSeen = 0;
   constructor(c: HTMLCanvasElement) {
     this.c = c; this.x = c.getContext('2d')!;
     this.dpr = Math.min(2, window.devicePixelRatio || 1) * 1.9; // 크게 볼 때도 선명하게
     c.width = this.W * this.dpr; c.height = this.H * this.dpr;
+    for (const n of ['clam', 'coral1', 'coral2', 'kelp', 'scallop', 'starfish', 'urchin']) { const im = new Image(); im.src = `./models/x/spr/${n}.png`; this.spr[n] = im; }
   }
   // 루어 계열(캐스팅·지깅·에기·타이라바…): 줄이 로드 끝(왼쪽)에서 비스듬히 내려오고, 바늘이 사용자 쪽으로 다가온다
   isLureRig(sim: FishingSim) { const r = sim.gear.rig; return r.tech !== 'float' && !(r.tech === 'vertical' && r.cat === 'natural'); }
@@ -162,6 +165,15 @@ export class Underwater {
     for (let x = 0; x <= W; x += 6) c.lineTo(x, by + Math.sin(x * .11 + 1.3) * 2.5 + (rocky ? Math.abs(Math.sin(x * .07)) * -5 : 0));
     c.lineTo(W, H); c.fill();
     if (rocky) { c.fillStyle = '#2a1e18'; for (let i = 0; i < 5; i++) { const rx = (i * 31 + 9) % W; c.beginPath(); c.ellipse(rx, by + 2, 9, 5, 0, Math.PI, 0); c.fill(); } }
+    /* 바닥 장식: 포인트마다 같은 자리에 같은 것이 놓인다(바위 바닥엔 성게·불가사리·켈프, 모래엔 조개·불가사리, 따뜻한 바다엔 산호) */
+    { const idn = env.loc.id; let hs = 0; for (let i = 0; i < idn.length; i++) hs = (hs * 31 + idn.charCodeAt(i)) >>> 0; const rnd = () => { hs = (hs * 1664525 + 1013904223) >>> 0; return hs / 4294967296; };
+      const warm = env.loc.sea === 'south' || env.loc.sea === 'jeju' || env.loc.sea === 'far';
+      const kinds = rocky ? ['urchin', 'starfish', 'kelp', 'urchin', 'kelp'] : warm ? ['scallop', 'coral2', 'clam', 'starfish', 'coral1'] : ['scallop', 'clam', 'starfish', 'scallop'];
+      const n = Math.min(kinds.length, 4 + (rnd() * 2 | 0)); c.globalAlpha = .92;
+      for (let i = 0; i < n; i++) { const k = kinds[i % kinds.length], im = this.spr[k]; const sx = 10 + (i + rnd() * .8) * ((W - 20) / n);
+        if (im && im.complete && im.naturalWidth) { const w = k === 'kelp' ? 9 : k === 'coral2' ? 15 : 13 + rnd() * 4; const h = w * im.naturalHeight / im.naturalWidth; const sink = k === 'coral2' || k === 'urchin' ? h * .28 : h * .12;
+          c.drawImage(im, sx - w / 2, by + 2 + Math.sin(sx * .11 + 1.3) * 2.5 - h + sink, w, h); } }
+      c.globalAlpha = 1; }
     c.strokeStyle = 'rgba(70,140,70,.8)'; c.lineWidth = 1.6;
     for (let i = 0; i < 6; i++) { const sx = (i * 23 + 7) % W; c.beginPath(); c.moveTo(sx, by + 2); c.quadraticCurveTo(sx + Math.sin(this.t * 1.5 + i) * 5, by - 9, sx + Math.sin(this.t * 1.2 + i) * 4, by - 16); c.stroke(); }
     // 수심 눈금

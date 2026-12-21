@@ -3,9 +3,9 @@ import { Location } from '../data/world';
 import { SPECIES, Species, isClosed } from '../data/species';
 
 export interface Weather {
-  kind: 'clear' | 'cloudy' | 'overcast' | 'rain' | 'fog';
+  kind: 'clear' | 'cloudy' | 'overcast' | 'rain' | 'fog' | 'snow';
   label: string; wind: number; windDir: number; windLabel: string;
-  wave: number; cloud: number; fog: number; rain: number; airTemp: number; warn: boolean;
+  wave: number; cloud: number; fog: number; rain: number; snow?: number; airTemp: number; warn: boolean;
 }
 
 export const SEA_TEMP: Record<string, number[]> = {
@@ -75,8 +75,11 @@ export function weatherFor(date: Date, loc: Location): Weather {
   const fog = kind === 'fog' ? 0.75 + r() * .25 : kind === 'rain' ? .35 : kind === 'overcast' ? .15 : .03;
   const rain = kind === 'rain' ? .5 + r() * .5 : 0;
   const airTemp = Math.round((SEA_TEMP[loc.sea][m] + (summer ? 4 : winter ? -6 : 0) + (r() - .5) * 4) * 10) / 10;
-  const label = { clear: '맑음', cloudy: '구름 조금', overcast: '흐림', rain: '비', fog: '해무(안개)' }[kind];
-  return { kind, label, wind, windDir: dirIdx * 45, windLabel: DIRS[dirIdx], wave, cloud, fog, rain, airTemp, warn: wind >= 12 };
+  /* 겨울에 기온이 영하 근처인 날 비 예보는 눈이 된다 */
+  let snow = 0, rain2 = rain, fog2 = fog, cloud2 = cloud;
+  if (kind === 'rain' && winter && airTemp <= 1.5) { kind = 'snow'; snow = .5 + (rain - .5) * .9; rain2 = 0; fog2 = .3; cloud2 = .9; }
+  const label = { clear: '맑음', cloudy: '구름 조금', overcast: '흐림', rain: '비', fog: '해무(안개)', snow: '눈' }[kind];
+  return { kind, label, wind, windDir: dirIdx * 45, windLabel: DIRS[dirIdx], wave, cloud: cloud2, fog: fog2, rain: rain2, snow, airTemp, warn: wind >= 12 };
 }
 
 export function surfaceTemp(date: Date, loc: Location): number {
@@ -185,7 +188,7 @@ export function speciesActivity(env: Env, s: Species): number {
   const tf = s.time[{ dawn: 0, day: 1, dusk: 2, night: 3 }[p]];
   let w = 1;
   const wk = env.weather.kind;
-  if (wk === 'overcast' || wk === 'rain') w *= s.murky > 0 ? 1.15 : 0.9;
+  if (wk === 'overcast' || wk === 'rain' || wk === 'snow') w *= s.murky > 0 ? 1.15 : 0.9;
   if (wk === 'clear' && p === 'day') w *= s.murky < 0 ? 1.05 : 0.92;
   w *= seaFactor(env.weather);
   // 물때: 적당한 조류가 최고, 물돌이 때 입질 상승

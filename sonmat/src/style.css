@@ -551,3 +551,11 @@ body.fight2 #tBar{top:auto!important;bottom:calc(var(--sb,0px) + 170px)!importan
 .kdesc.rb{opacity:.85;font-size:11px;margin-top:2px}
 
 .skins{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.skins .chip{flex:none;min-height:40px;padding:0 14px}.chip.on{border-color:var(--org);background:rgba(255,106,43,.18)}
+
+/* v83: 가로 화면 파이팅 — 게이지가 대·손을 가리지 않게 위쪽 가운데로 올린다 */
+@media (orientation:landscape) and (max-height:520px){
+  body.simple.fighting #tBar{top:calc(var(--st,0px) + 32px)!important;bottom:auto!important;width:min(42vw,380px)!important}
+}
+/* v83: 출항 시트 — 가로 화면에서는 캐릭터·배 선택을 나란히 두어 출항 버튼에 가리지 않게 */
+.skinrow{display:block}
+@media (orientation:landscape) and (max-height:520px){ .skinrow{display:grid;grid-template-columns:1fr 1fr;gap:0 14px} .skinrow .skins{flex-wrap:wrap} }

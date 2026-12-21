@@ -434,6 +434,22 @@ export function makeGulls(n = 4) {
 }
 
 // 비
+
+/* 눈: 천천히 흔들리며 내리는 점 입자 */
+export function makeSnow(count = 3200) {
+  const p = new Float32Array(count * 3), ph = new Float32Array(count);
+  for (let i = 0; i < count; i++) { p.set([(Math.random() - .5) * 36, Math.random() * 20, (Math.random() - .5) * 36], i * 3); ph[i] = Math.random() * 6.28; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('ph', new THREE.BufferAttribute(ph, 1));
+  const U = { uT: { value: 0 }, uOp: { value: 0 }, uPx: { value: 1 } };
+  const m = new THREE.ShaderMaterial({
+    uniforms: U, transparent: true, depthWrite: false,
+    vertexShader: `uniform float uT; uniform float uPx; attribute float ph; void main(){ vec3 p = position; p.y = mod(p.y - uT * 1.6, 20.0) - 4.0; p.x += sin(uT * 0.7 + ph) * 0.6 + uT * 0.0; p.z += cos(uT * 0.5 + ph * 1.3) * 0.5; vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(uPx * (2.4 + fract(ph) * 2.2) * 12.0 / max(1.0, -mv.z), 1.5, 9.0); }`,
+    fragmentShader: `uniform float uOp; void main(){ vec2 c = gl_PointCoord - .5; float d = length(c); float a = smoothstep(.5, .15, d); gl_FragColor = vec4(1.0, 1.0, 1.0, a * .85 * uOp); }`,
+  });
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 4;
+  return { mesh: pts, U };
+}
+
 export function makeRain(count = 2600) {
   const p = new Float32Array(count * 6);
   for (let i = 0; i < count; i++) { const x = (Math.random() - .5) * 40, y = Math.random() * 22, z = (Math.random() - .5) * 40; p.set([x, y, z, x + .04, y - .45, z], i * 6); }

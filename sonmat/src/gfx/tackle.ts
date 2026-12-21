@@ -47,6 +47,10 @@ const R_U = new THREE.Vector3(-.768, .640, 0).normalize(), R_E2 = new THREE.Vect
 const R_Q: THREE.Quaternion = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(-R_E3.x, -R_E3.y, -R_E3.z, 0, R_U.x, R_U.y, R_U.z, 0, -R_E2.x, -R_E2.y, -R_E2.z, 0, 0, 0, 0, 1));
 // v77: 비틀기 제거 — 릴이 대 바로 아래에 매달린다
 const R_QI = R_Q.clone().invert();
+/* 손 자세: 손 로컬 x(손가락 늘어선 방향)=쥔 축, y=손등 쪽, z=손가락 반대 방향 */
+const HQ_R = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
+const HQ_L = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, -1, 0)));
+const HP_L = new THREE.Vector3(0, -.063, -.0135);
 const ROD_ROLL = .9; const RLN = 26; // 대 위 줄 점 수
 const SEAT_SHIFT = .36; // 대를 뒤로 밀어 대 모델의 릴 시트가 손 위치에 오게
 const SPOOL = new THREE.Vector3(0, .83, -.36), SEAT_Y = .5, KNOB_HUB = new THREE.Vector3(-.235, .35, -.37); // 대 모델 내장 릴 (대 로컬)
@@ -82,7 +86,7 @@ export class Tackle {
   net = new THREE.Group(); board = new THREE.Group();
   // 찌 (구멍찌: 주황 머리 + 흰 몸통 + 안테나) / 전자찌 발광 / 찌→미끼 목줄
   float = new THREE.Group(); floatGlow!: THREE.Sprite; floatLeader!: THREE.Line;
-  tipWorld = new THREE.Vector3(); bendLocal = new THREE.Vector3(); bendAmt = 0; side = 0;
+  thr: THREE.SkinnedMesh | null = null; thrGrp: number[][] = []; thrP: THREE.Vector3[] = []; tipWorld = new THREE.Vector3(); bendLocal = new THREE.Vector3(); bendAmt = 0; side = 0;
   crank = 0; reelKind = 'bait';
   rodMat: THREE.MeshPhysicalMaterial = new THREE.MeshPhysicalMaterial({ color: '#20262e', roughness: .32, metalness: .25, clearcoat: 1, clearcoatRoughness: .12 }); tipMat = S('#ff6a2b', .4, 0, { emissive: '#000' });
   vib = 0; pitch = .55; yaw = 0;
@@ -286,6 +290,11 @@ export class Tackle {
       });
       const g = new THREE.Group(); g.add(root); g.quaternion.copy(R_Q); this.rodRoot.add(g);
       this.glbRod = { g, bones, restQ, restDir, restY, tmp: new THREE.Quaternion() };
+      /* v83: 원본 모델의 줄(Object_7)은 가이드 링을 하나씩 통과해 대 끝까지 간다 → 숨겨 두고, 그 경로를 대가 휘는 대로 따라 게임 줄을 그린다 */
+      let thr: THREE.SkinnedMesh | null = null; root.traverse((o: any) => { if (o.name === 'Object_7' && o.isSkinnedMesh) thr = o; });
+      if (thr) { const t = thr as THREE.SkinnedMesh; t.updateMatrixWorld(true); t.skeleton.update(); const v = new THREE.Vector3(); const n = t.geometry.attributes.position.count; const L: { i: number; h: number }[] = [];
+        for (let i = 0; i < n; i++) { t.getVertexPosition(i, v); v.applyMatrix4(t.matrixWorld); L.push({ i, h: v.dot(R_U) }); }
+        L.sort((a, b) => a.h - b.h); const grp: number[][] = []; for (let k = 0; k < L.length; k += 3) grp.push(L.slice(k, k + 3).map(x => x.i)); this.thr = t; this.thrGrp = grp; }
       for (const m of this.segs) m.visible = false; for (const m of this.guides) m.visible = false; this.gripG.visible = false;
     }).catch(() => { /* 실패하면 그림 로드 그대로 */ });
     GLB.loadAsync('./models/reel.glb').then(gl => {
@@ -295,6 +304,13 @@ export class Tackle {
       const out = new THREE.Group(); out.add(w); this.glbReel = out;
       if (this.reelKind === 'spin') this.buildReel('spin');
     }).catch(() => { });
+  }
+  /* 원본 줄의 각 단면(3점)을 지금 뼈대 자세로 변형해 대 좌표로 가져온다 */
+  thrPath() {
+    const t = this.thr; if (!t || !this.thrGrp.length) { this.thrP = []; return; }
+    t.skeleton.update(); const M = new THREE.Matrix4().copy(this.rodRoot.matrixWorld).invert().multiply(t.matrixWorld); const v = new THREE.Vector3();
+    if (this.thrP.length !== this.thrGrp.length) this.thrP = this.thrGrp.map(() => new THREE.Vector3());
+    this.thrGrp.forEach((gr, k) => { const a = this.thrP[k].set(0, 0, 0); for (const i of gr) { t.getVertexPosition(i, v); a.add(v.applyMatrix4(M)); } a.multiplyScalar(1 / gr.length); });
   }
   // 휜 곡선(pts)에 맞춰 낚싯대 뼈대를 굽힌다
   poseGlbRod() {
@@ -369,9 +385,11 @@ export class Tackle {
     }
     if (this.glbRod) {
       this.poseGlbRod(); this.glbRod.g.updateMatrixWorld(true);
+      this.thrPath();
       const bt = this.glbRod.bones[this.glbRod.bones.length - 1]; bt.getWorldPosition(this.tipWorld);
       const dir = new THREE.Vector3(0, 1, 0).applyQuaternion(bt.getWorldQuaternion(new THREE.Quaternion())); dir.copy(this.pts[this.N]).sub(this.pts[this.N - 1]).normalize(); // 끝 방향
       this.tipWorld.addScaledVector(this.rodRoot.localToWorld(dir.clone()).sub(this.rodRoot.localToWorld(new THREE.Vector3())), .02);
+      if (this.thrP.length) this.rodRoot.localToWorld(this.tipWorld.copy(this.thrP[this.thrP.length - 1])); /* 줄이 대 끝 가이드에서 나간다 */
     } else
     this.rodRoot.localToWorld(this.tipWorld.copy(this.pts[this.N]));
     // 릴 핸들 회전
@@ -387,16 +405,16 @@ export class Tackle {
     if (this.glbRod) {
       this.reel.visible = false; // 대 모델에 릴이 붙어 있으므로 따로 붙이던 릴(떠 보이던 스풀)은 숨긴다
       if (this.handR.parent !== this.rodRoot) this.rodRoot.add(this.handR); if (this.handL.parent !== this.rodRoot) this.rodRoot.add(this.handL);
-      this.handR.position.set(.012, SEAT_Y + .02, .035); this.handR.rotation.set(-Math.PI / 2 + .2, 0, -Math.PI / 2 - .2); // 줄기 사이로 대를 감싸 쥔다
+      this.handR.position.set(0, SEAT_Y + .02, .04); this.handR.quaternion.copy(HQ_R); /* 오른손: 손가락이 대를 옆에서 감싸 쥔다(엄지는 대 끝 쪽) */
       const F = this.reelFix!; F.crankP.rotation.x = -this.crank; // 대 모델의 실제 릴 손잡이가 감는 속도대로 돈다
       const knob = F.knob.clone().sub(F.hub).applyAxisAngle(new THREE.Vector3(1, 0, 0), -this.crank).add(F.hub);
       this.handL.scale.setScalar(.85); this.handR.scale.setScalar(.9);
-      this.handL.position.copy(knob).add(new THREE.Vector3(-.035, 0, 0)); this.handL.rotation.set(-this.crank * .15 + .3, .9, 1.4); // 왼손 손가락이 손잡이 노브를 쥐고 따라 돈다
+      this.handL.position.copy(knob).add(HP_L); this.handL.quaternion.copy(HQ_L); /* 왼손: 노브 아래에서 손가락을 위로 감아 쥐고, 노브를 따라 돈다 */
       // 원줄: 스풀 앞 → 가이드(대 아래쪽) → 대 끝
-      const arr = (this.rodLineGeo.attributes.instanceStart as any).data.array as Float32Array; const P: THREE.Vector3[] = [this.reelFix!.spool.clone()];
+      const arr = (this.rodLineGeo.attributes.instanceStart as any).data.array as Float32Array; let P: THREE.Vector3[] = [this.reelFix!.spool.clone()];
       const tipL = this.rodRoot.worldToLocal(this.tipWorld.clone());
-      for (let i = 0; i <= this.N; i++) { const q = this.pts[i]; if (q.y < this.reelFix!.spool.y + .2) continue; P.push(q.clone().add(new THREE.Vector3(0, 0, -.022 * (1 - i / this.N) - .004))); }
-      P.push(tipL);
+      if (this.thrP.length) P = this.thrP.map(q => q.clone()); /* 원본 줄 경로: 릴 → 가이드 링들 → 대 끝 */
+      else { for (let i = 0; i <= this.N; i++) { const q = this.pts[i]; if (q.y < this.reelFix!.spool.y + .2) continue; P.push(q.clone().add(new THREE.Vector3(0, 0, -.022 * (1 - i / this.N) - .004))); } P.push(tipL); }
       const pts: THREE.Vector3[] = []; for (let k = 0; k < RLN; k++) { const f = k / (RLN - 1) * (P.length - 1); const i0 = Math.floor(f), i1 = Math.min(P.length - 1, i0 + 1); pts.push(P[i0].clone().lerp(P[i1], f - i0)); }
       for (let k = 0; k < RLN - 1; k++) arr.set([pts[k].x, pts[k].y, pts[k].z, pts[k + 1].x, pts[k + 1].y, pts[k + 1].z], k * 6);
       (this.rodLineGeo.attributes.instanceStart as any).data.needsUpdate = true; this.rodLine.visible = true;
