@@ -103,7 +103,7 @@ export class Hud {
   }
   bindPads() {
     const rod = $('rodPad');
-    rod.addEventListener('pointerdown', e => { e.preventDefault(); rod.setPointerCapture(e.pointerId); const s = this.ctl.sim(); this.rodHeld = true; this.rodStartY = e.clientY; this.rodStartX = e.clientX; this.rodStart = s ? s.rodTarget : .35; this.rodLastY = e.clientY; this.rodLastX = e.clientX; this.rodLastT = performance.now(); this.rodT0 = this.rodLastT; this.rodVel = 0; });
+    rod.addEventListener('pointerdown', e => { e.preventDefault(); rod.setPointerCapture(e.pointerId); const s = this.ctl.sim(); this.rodHeld = true; (this.rodKnob as HTMLElement).style.transition = 'none'; this.rodStartY = e.clientY; this.rodStartX = e.clientX; this.rodStart = s ? s.rodTarget : .35; this.rodLastY = e.clientY; this.rodLastX = e.clientX; this.rodLastT = performance.now(); this.rodT0 = this.rodLastT; this.rodVel = 0; });
     rod.addEventListener('pointermove', e => {
       if (!this.rodHeld) return; const s = this.ctl.sim(); if (!s) return;
       const now = performance.now(); const dtm = Math.max(1, now - this.rodLastT);
@@ -119,7 +119,7 @@ export class Hud {
       if (this.rodVel > 420 && now - this.rodGestT > 320 && ['biting', 'fishing'].includes(s.phase)) { this.rodGestT = now; this.rodGesture(s); this.rodVel = 0; }
     });
     const up = () => {
-      (this.rodKnob as HTMLElement).style.transform = '';
+      (this.rodKnob as HTMLElement).style.transition = 'transform .22s cubic-bezier(.2,.9,.3,1.2)'; (this.rodKnob as HTMLElement).style.transform = '';
       if (!this.rodHeld) return; this.rodHeld = false; const s = this.ctl.sim(); if (!s) return; s.rodSide = 0;
       if (!['fight', 'surface', 'snag'].includes(s.phase)) s.rodTarget = .35;
     };

@@ -346,7 +346,7 @@ export class Tackle {
     this.rodRoot.position.set(.13, this.glbRod ? (portrait ? -.22 : -.3) : -.42, this.glbRod ? -.5 : -.36); // v77: 대 모델의 릴·손이 화면 아래쪽 가운데에 보이게
     this.rodRoot.rotation.set(-(Math.PI / 2 - this.pitch) + this.tpTilt, this.yaw, -.08); /* 3인칭: 대 뒷부분이 몸 뒤로 삐져나오지 않게 앞으로 눕힌다 */
     // 로드 좌우 눕히기: 대가 거의 서 있어서 Y축 회전은 제자리에서 돌기만 하므로, 앞쪽 축(Z) 기준으로 옆으로 기울인다
-    if (Math.abs(this.side) > .001) { this.rodRoot.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -this.side * .7)); this.rodRoot.position.x += this.side * .14; }
+    if (Math.abs(this.side) > .001) { this.rodRoot.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -this.side * 1.0)); this.rodRoot.position.x += this.side * .2; }
     if (this.glbRod) { this.rodRoot.position.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(this.rodRoot.quaternion), -SEAT_SHIFT); this.rodRoot.rotateY(+((window as any).__ROLL ?? ROD_ROLL)); } // 대를 제 축으로 굴려 릴이 오른손 왼쪽 아래로 보이게
     this.rodRoot.updateMatrixWorld(true);
     let dir = new THREE.Vector3(0, 0, -1);

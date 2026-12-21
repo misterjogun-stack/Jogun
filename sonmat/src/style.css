@@ -568,4 +568,5 @@ body.fight2 #tBar{top:auto!important;bottom:calc(var(--sb,0px) + 170px)!importan
 @media (orientation:portrait){
   body.simple.reeling #rodPad,body.simple.fighting #rodPad{display:flex;position:absolute;right:calc(var(--sr,0px) + 12px);bottom:calc(var(--sb,0px) + 196px)!important;transform:none!important;z-index:7}
   body.simple #rodPad span{display:none}
+  body.simple.reeling .tut,body.simple.fighting .tut{bottom:calc(var(--sb,0px) + 408px)!important}
 }
