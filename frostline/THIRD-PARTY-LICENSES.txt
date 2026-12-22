@@ -1,0 +1,106 @@
+프로스트라인 FROSTLINE  (c) 2026 JOGUN. All rights reserved.
+
+아래 자료는 각자의 라이선스를 따르며 위 저작권 표시의 대상이 아닙니다.
+
+== CC0 1.0 Universal ==
+무지개송어-분홍띠-Mint  https://mint.gg/free-3d-models/rainbow-trout
+무지개송어-HF  https://huggingface.co/datasets/codepawl/world-fish-glb
+브라운송어-HF  https://huggingface.co/datasets/codepawl/world-fish-glb
+북극곤들매기-HF  https://huggingface.co/datasets/codepawl/world-fish-glb
+그레일링-HF  https://huggingface.co/datasets/codepawl/world-fish-glb
+타이멘-HF  https://huggingface.co/datasets/codepawl/world-fish-glb
+홍연어-HF  https://huggingface.co/datasets/codepawl/world-fish-glb
+유럽퍼치-HF  https://huggingface.co/datasets/codepawl/world-fish-glb
+블루길-HF  https://huggingface.co/datasets/codepawl/world-fish-glb
+대서양연어-Mint  https://mint.gg/free-3d-models/atlantic-salmon
+큰입배스-Mint  https://mint.gg/free-3d-models/largemouth-bass
+북부파이크-Mint  https://mint.gg/free-3d-models/northern-pike
+스피닝릴-Mint  https://mint.gg/free-3d-models/fishing-reel
+루어-크랭크베이트-Mint  https://mint.gg/free-3d-models/fishing-lure
+바늘빼기-파란플라이어-Mint  https://mint.gg/free-3d-models/combination-pliers
+바늘빼기-포셉헤모스탯-Mint  https://mint.gg/free-3d-models/surgical-clamp-hemostat
+눈덮인-가문비나무  https://mint.gg/free-3d-models/snow-covered-spruce-tree
+노르웨이-가문비나무  https://mint.gg/free-3d-models/norway-spruce-tree
+상록수-침엽수  https://mint.gg/free-3d-models/evergreen-tree
+눈덮인-산봉우리  https://mint.gg/free-3d-models/snowy-mountain-peak
+화강암-절벽바위  https://mint.gg/free-3d-models/granite-cliff-rock
+이끼-바위  https://mint.gg/free-3d-models/mossy-boulder
+나무-부두-선착장  https://mint.gg/free-3d-models/wooden-dock-pier
+나무-정원다리-데크  https://mint.gg/free-3d-models/wooden-garden-bridge
+빙산-얼음덩어리  https://mint.gg/free-3d-models/iceberg-model
+얼어붙은-소나무가지  https://mint.gg/free-3d-models/frozen-pine-branch
+통나무-오두막  https://mint.gg/free-3d-models/wooden-log-cabin
+산장-샬레  https://mint.gg/free-3d-models/mountain-chalet
+호숫가-보트하우스  https://mint.gg/free-3d-models/lakeside-boathouse
+역사-통나무오두막  https://mint.gg/free-3d-models/historic-timber-log-cabin
+황동-허리케인랜턴  https://mint.gg/free-3d-models/brass-hurricane-lantern
+금속-캠핑랜턴  https://mint.gg/free-3d-models/metal-camping-lantern
+철제-랜턴  https://mint.gg/free-3d-models/iron-lantern
+빨간패딩네이비비니남자-정적  https://mint.gg/free-3d-models/man-in-winter-jacket
+아이보리롱패딩여자-정적  https://mint.gg/free-3d-models/woman-in-puffer-jacket
+겨울코트남자-정적  https://mint.gg/free-3d-models/man-in-winter-coat
+겨울코트여자-정적  https://mint.gg/free-3d-models/woman-in-winter-coat
+낚시꾼-노란방수복비니-정적  https://mint.gg/free-3d-models/fisherman-character
+낚시의자-캠핑의자  https://mint.gg/free-3d-models/folding-camping-chair
+태클박스-로우폴리  https://3dassets.dev/assets/harbor-and-tackle-cantilever-tackle-chest-084b2415
+검은수납케이스-태클케이스대용  https://mint.gg/free-3d-models/plastic-storage-bin
+양동이-파란플라스틱  https://mint.gg/free-3d-models/blue-plastic-bucket
+미끼통-기포기  https://3dassets.dev/assets/harbor-and-tackle-live-bait-pail-8eb7c005
+겨울부츠  https://mint.gg/free-3d-models/winter-boots
+장화-노란고무한짝  https://mint.gg/free-3d-models/yellow-rubber-rain-boot
+비니-니트울  https://mint.gg/free-3d-models/knit-wool-beanie
+낚시모자-버킷햇  https://mint.gg/free-3d-models/fishermans-bucket-hat
+모자-네이비캡  https://mint.gg/free-3d-models/baseball-cap
+겨울장갑  https://mint.gg/free-3d-models/winter-gloves
+장갑-검은반장갑  https://mint.gg/free-3d-models/lifting-gloves
+장갑-가죽  https://mint.gg/free-3d-models/leather-work-gloves
+바늘빼기대용-롱노즈플라이어  https://mint.gg/free-3d-models/needle-nose-pliers
+바늘빼기대용-핀셋  https://mint.gg/free-3d-models/medical-tweezers
+눈파티클-원형1  https://kenney.nl/assets/particle-pack
+물보라파티클-연기형  https://opengameart.org/content/particle-pack-80-sprites
+
+== three ==
+The MIT License
+
+Copyright © 2010-2026 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+== fflate ==
+MIT License
+
+Copyright (c) 2026 Arjun Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
