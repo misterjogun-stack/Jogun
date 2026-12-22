@@ -193,7 +193,7 @@ export const SPECIES: Species[] = [
   },
   {
     id: 'nongeo', name: '농어', alias: '농에', sci: 'Lateolabrax japonicus',
-    desc: '여름 갯바위 포말 속의 사냥꾼. 걸리면 수면 위로 솟구쳐 머리를 흔드는 "바늘털이"로 유명하다. ※ 지금 화면의 모델은 임시로 대서양연어를 쓰고 있어 실제 농어와 모양이 다르다.',
+    desc: '여름 갯바위 포말 속의 사냥꾼. 걸리면 수면 위로 솟구쳐 머리를 흔드는 "바늘털이"로 유명하다.',
     tip: '여밭이나 물살이 부딪히는 곳으로 미노우를 캐스팅해 감아 오세요. 점프할 때는 로드를 낮춰 줄을 늦추지 말아야 바늘이 빠지지 않습니다.',
     body: 'fusiform', pattern: 0, col: ['#3a4a55', '#9aa8b2', '#eef1f3', '#5a6670'], metal: .6, rough: .25,
     len: [30, 105, 55], a: 0.0095, b: 3.03, lenLabel: '전장', legal: 30,
@@ -435,7 +435,7 @@ SPECIES.push(
 // ── 보스 (보스 도전 전용 · 일반 낚시에는 나오지 않음 · 이기면 항상 놓아준다) ──
 const _hb = SPECIES.find(x => x.id === 'humpback')!, _mu = SPECIES.find(x => x.id === 'muneo')!;
 export const BOSS_SPECIES: Species[] = [
-  { ..._hb, rough: .5, id: 'bluewhale', name: '흰수염고래', alias: '대왕고래', sci: 'Balaenoptera musculus', desc: '지구에서 가장 큰 동물. 길이 30m에 가까운 푸른 회색 거인으로, 멸종위기종이다. ※ 지금 화면의 모델은 임시로 긴수염고래를 쓰고 있다.', tip: '힘으로는 절대 못 이깁니다. 깊이 잠수할 때는 손을 떼고, 숨 쉬러 올라올 때 감으세요.', col: ['#3c5a74', '#6f8aa2', '#b9c8d4', '#2c4256'], len: [2000, 2800, 2400], rarity: 5 } as Species,
+  { ..._hb, rough: .5, id: 'bluewhale', name: '흰수염고래', alias: '대왕고래', sci: 'Balaenoptera musculus', desc: '지구에서 가장 큰 동물. 길이 30m에 가까운 푸른 회색 거인으로, 멸종위기종이다.', tip: '힘으로는 절대 못 이깁니다. 깊이 잠수할 때는 손을 떼고, 숨 쉬러 올라올 때 감으세요.', col: ['#3c5a74', '#6f8aa2', '#b9c8d4', '#2c4256'], len: [2000, 2800, 2400], rarity: 5 } as Species,
   { ..._mu, id: 'kraken', name: '크라켄', alias: '전설의 바다 괴물', sci: 'Legend', desc: '북쪽 바다 전설 속의 거대한 문어 괴물. 배를 통째로 끌어당긴다는 이야기가 전해진다. (상상의 생물)', tip: '촉수로 확 잡아당길 때 손을 떼야 줄이 버텨요. 먹물을 뿜으면 잠깐 기다리세요.', col: ['#5a1020', '#8c2a3c', '#d88a8a', '#2a0610'], len: [1200, 1800, 1500], rarity: 5 } as Species,
 ];
 export const SP: Record<string, Species> = Object.fromEntries([...SPECIES, ...BOSS_SPECIES].map(s => [s.id, s]));

@@ -2,7 +2,7 @@ import { CHARS, SKINS } from '../gfx/world3d';
 // 3D 모델이 실제 종이 아니라 근연·외형 대체인 어종 — 도감에서 실제 종처럼 보이지 않게 표기
 const MODEL_STANDIN: Record<string, string> = { ureok: '볼락', ojing: '훔볼트오징어', hanchi: '훔볼트오징어', nongeo: '대서양연어', samchi: '고등어', busiri: '잿방어', yeolgi: '볼락', gopsang: '별상어', heunbsang: '흉상어속 다른 종', dolphin: '큰돌고래', hongeo: '노랑가오리류', bluewhale: '긴수염고래', kkachisang: '흑기흉상어', cheongeo: '대서양청어', sseobaengi: '노르웨이볼락', ssugimi: '스톤피시', myeongtae: '대서양대구', okdom: '레드스내퍼', noraemi: '임연수어 — 같은 쥐노래미과' };
 // 메뉴 화면 — 타이틀 · 포인트 · 채비 · 상점 · 도감 · 기록 · 미션 · 설정 · 결과
-import { CREDITS } from '../data/credits';
+import { CCBY_GROUPS, CC0_THANKS, CC_BY_LICENSE_URL } from '../data/credits';
 import { SPECIES, SP, Species, isClosed, legalLimit, BOSSES } from '../data/species';
 import { LOCATIONS, LOC, RODS, REELS, LINES, LEADERS, RIGS, BAITS, HOOKS, NETS, COOLERS, LIGHTS, SINKERS, SINKER_PRICE, MISSIONS, ALL_ITEMS, CAT_LABEL, Location, Item, Rig } from '../data/world';
 import { SaveData, level, save as persist } from '../core/save';
@@ -163,8 +163,14 @@ export class Menus {
       <div class="credit" style="justify-content:center"><span>만든 사람 <b>조군</b></span><a href="https://instagram.com/soowan_jg" target="_blank" rel="noopener">@soowan_jg</a></div></div>`;
   }
   r_credits() {
-    const rows = CREDITS.length ? CREDITS.map(c => `<div class="card"><b>${c.name}</b><br><small class="muted">${c.author} · ${c.license}</small>${c.url ? `<br><small class="muted" style="word-break:break-all">${c.url}</small>` : ''}</div>`).join('') : '<p class="muted">표기가 필요한 모델이 들어오면 여기에 원작자가 적혀요.</p>';
-    return `<div class="wrap">${this.head('크레딧', 'more')}<p class="muted">3D 모델을 만들어 주신 분들께 감사드려요.</p>${rows}</div>`;
+    const a = (u: string, t: string) => `<a href="${u}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin:6px 6px 0 0;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:inherit;text-decoration:none;font-size:13px">${t}</a>`;
+    const by = CCBY_GROUPS.map(g => `<div class="card"><b>${g.works.join(' · ')}</b><br><small class="muted">만든 사람 ${g.author} · ${g.license}</small><div>${g.links.slice(0, 3).map((u, n) => a(u, g.links.length > 1 ? `원작 ${n + 1}` : '원작 보기')).join('')}${a(CC_BY_LICENSE_URL, '라이선스')}</div></div>`).join('');
+    const c0 = `<div class="card"><b>자유롭게 쓸 수 있게 공개된 모델 (CC0)</b><br><small class="muted">${CC0_THANKS.map(t => `${t.who} — ${t.what}`).join('<br>')}</small><div>${CC0_THANKS.filter(t => t.url).map(t => a(t.url!, t.who.split(' ')[0])).join('')}</div></div>`;
+    const snd = `<div class="card"><b>효과음</b><br><small class="muted">던지기·입질·릴·파도 소리는 이 게임을 위해 직접 만들었어요.</small></div>`;
+    return `<div class="wrap">${this.head('크레딧', 'more')}<p class="muted">3D 모델과 동작을 만들어 주신 분들께 감사드려요.</p>
+      <h3 style="font-size:14px;margin:14px 0 6px">원작자 표기 (CC BY 4.0)</h3>
+      <p class="muted" style="font-size:12px;margin:0 0 6px">아래 작품은 게임에 맞게 크기·색·움직임을 손봐서 사용했어요.</p>${by}
+      <h3 style="font-size:14px;margin:18px 0 6px">감사 표기</h3>${c0}${snd}</div>`;
   }
   tankOn = false;
   r_tank() {

@@ -66,6 +66,7 @@ export class Tackle {
   reel = new THREE.Group(); handle = new THREE.Group(); spool!: THREE.Mesh;
   handL!: THREE.Group; handR!: THREE.Group; bend = [0, 0]; /* 손목 꺾임 각도(도) 디버그 */
   line: Line2; lineGeo: LineGeometry; lineMat: LineMaterial; NL = 40; rodLine!: Line2; rodLineGeo!: LineGeometry;
+  reelFix_tip: THREE.Vector3 | null = null;
   reelFix: { crankP: THREE.Group; hub: THREE.Vector3; knob: THREE.Vector3; spool: THREE.Vector3 } | null = null;
   // v77: 대 모델에 붙은 릴이 실물보다 2배 이상 커서 → 대 발 위치 기준으로 줄이고, 손잡이는 따로 돌 수 있게 분리
   fixGlbReel() {
@@ -80,6 +81,17 @@ export class Tackle {
     const hp = pts(handle).sort((a, b) => a.x - b.x); const knob = avg(hp.slice(0, 16)), hub = avg(hp.slice(-16));
     const tp = pts(find(/^Object002$/)); const spool = tp.length ? avg(tp) : new THREE.Vector3(0, SEAT_Y + .12, -.2); spool.y += .03;
     const crankP = new THREE.Group(); crankP.position.copy(hub); this.rodRoot.add(crankP); crankP.updateMatrixWorld(true); if (handle) crankP.attach(handle); crankP.userData.dynamic = true;
+    { const arm = body[0]; if (arm) crankP.attach(arm); } // v90: 팔(T자 부분)이 고정돼 있던 것을 손잡이와 같이 돌게 한다
+    // v90: 모델의 손잡이는 얇은 판 모양이라 잡는 둥근 손잡이(코르크 노브)가 없어서, 자유단에 직접 달아 같이 돌게 한다
+    { // 회전축(crankP의 x축)에서 가장 먼 꼭짓점들의 평균 = 팔 끝. 거기에 둥근 손잡이를 단다
+      const invC = new THREE.Matrix4().copy(crankP.matrixWorld).invert(); const vv = new THREE.Vector3(); const far: { r: number; p: THREE.Vector3 }[] = [];
+      crankP.traverse(m => { const g = (m as any).geometry; if (!(m as any).isMesh || !g) return; m.updateWorldMatrix(true, false); const pa = g.attributes.position; for (let i = 0; i < pa.count; i++) { vv.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld).applyMatrix4(invC); far.push({ r: Math.hypot(vv.y, vv.z), p: vv.clone() }); } });
+      far.sort((a, b) => b.r - a.r); const tip = far.slice(0, 24).reduce((q, o) => q.add(o.p), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, Math.min(24, far.length)));
+      this.reelFix_tip = tip.clone(); const grip = new THREE.Group(); grip.position.copy(tip);
+      const cork = new THREE.Mesh(new THREE.CapsuleGeometry(.0092, .014, 6, 14), S('#ffffff', .75, 0, { map: corkTex() })); cork.rotation.z = Math.PI / 2; grip.add(cork);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(.011, .011, .003, 18), S('#c9a24a', .35, .85)); cap.rotation.z = Math.PI / 2; cap.position.x = -.0135; grip.add(cap);
+      const cap2 = cap.clone(); cap2.position.x = .0135; grip.add(cap2);
+      grip.userData.dynamic = true; crankP.add(grip); }
     this.reelFix = { crankP, hub, knob, spool };
   }
   rig = new THREE.Group(); sinker!: THREE.Mesh; lure!: THREE.Mesh; baitMesh!: THREE.Mesh; lureMat: THREE.MeshStandardMaterial;
