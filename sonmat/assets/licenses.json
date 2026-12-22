@@ -1506,6 +1506,28 @@
    "action": "신규 추가(2026-12-21)",
    "author": "vinish.dev",
    "credit": "\"Fishing Lure Set\" by vinish.dev, CC BY 4.0"
+  },
+  {
+   "action": "신규",
+   "attribution": false,
+   "file": "hand_l.glb",
+   "license": "MIT (© 2019 Amazon)",
+   "name": "1인칭 손",
+   "source": "https://github.com/immersive-web/webxr-input-profiles",
+   "game_file": "hand_l.glb",
+   "id": "hand_l",
+   "sales_build": true
+  },
+  {
+   "action": "신규",
+   "attribution": false,
+   "file": "hand_r.glb",
+   "license": "MIT (© 2019 Amazon)",
+   "name": "1인칭 손",
+   "source": "https://github.com/immersive-web/webxr-input-profiles",
+   "game_file": "hand_r.glb",
+   "id": "hand_r",
+   "sales_build": true
   }
  ],
  "excluded": [

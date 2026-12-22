@@ -24,6 +24,7 @@ export const CC0_THANKS: { who: string; what: string; url?: string }[] = [
   { who: 'CodePawl', what: '청어·쏨뱅이·참복', url: 'https://huggingface.co/datasets/codepawl/world-fish-glb' },
   { who: 'Mint', what: '상어·다랑어·오징어·고래·배·소품', url: 'https://mint.gg/free-3d-models' },
   { who: 'Innerscene Corp', what: '밍크고래' },
+  { who: 'Amazon · WebXR Input Profiles', what: '1인칭 손 모델 (MIT License © 2019 Amazon)', url: '/models/hand_LICENSE.txt' },
   { who: 'Quaternius', what: '캐스팅 동작', url: 'https://quaternius.itch.io/universal-animation-library-2' },
 ];
 export const CC_BY_LICENSE_URL = 'https://creativecommons.org/licenses/by/4.0/';

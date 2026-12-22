@@ -5,7 +5,7 @@ const dir = new URL('../public/models/', import.meta.url);
 const KO = { gomchi: '곰치', hwangsaechi: '황새치', hongeo: '홍어(가오리)', gaebokchi: '개복치', baeksang: '백상아리', squidboat: '오징어잡이 배', cheongsaechi: '청새치', rod: '낚싯대', reel: '스피닝릴', lifevestman: '구명조끼 입은 사람', girl: '여자 캐릭터' };
 // 확인 끝난 CC0 목록(assets/licenses.json)은 메타데이터가 없어도 '확인됨'으로 센다
 import { existsSync } from 'node:fs';
-const lj = new URL('../assets/licenses.json', import.meta.url); const confirmed = new Set(existsSync(lj) ? JSON.parse(readFileSync(lj, 'utf8')).models.filter(m => m.id && m.sales_build && /CC0/i.test(m.license)).map(m => m.id) : []);
+const lj = new URL('../assets/licenses.json', import.meta.url); const confirmed = new Set(existsSync(lj) ? JSON.parse(readFileSync(lj, 'utf8')).models.filter(m => m.id && m.sales_build && /CC0|MIT/i.test(m.license)).map(m => m.id) : []);
 const rows = [];
 const LJ = existsSync(lj) ? JSON.parse(readFileSync(lj, 'utf8')).models : [];
 for (const m of LJ) if (m.attribution && /CC[- ]BY/i.test(m.license)) rows.push({ id: m.id, name: m.name, author: m.author || '', license: m.license, url: m.source });
