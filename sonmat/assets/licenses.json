@@ -332,11 +332,11 @@
    "game_file": "gapo.glb",
    "name": "갑오징어",
    "file": "11-갑오징어-cuttlefish.glb (업로드 032번 zip)",
-   "license": "CC0 1.0 (추정)",
-   "source": "Mint 생성 형식(pygltflib) — 원본 페이지 주소가 파일에 없음",
+   "license": "CC0 1.0",
+   "source": "https://mint.gg/free-3d-models/cuttlefish",
    "attribution": false,
-   "sales_build": false,
-   "action": "2026-12-21 신규 적용. 원본 페이지에서 CC0 재확인 전까지 판매용 빌드 제외",
+   "sales_build": true,
+   "action": "2026-12-22 확인: 공개 목록(github.com/mintdotgg/free-3d-models)의 삼각형 수 19726개가 일치",
    "species_match": "정확(갑오징어류)"
   },
   {
@@ -344,11 +344,11 @@
    "game_file": "gosangeo.glb",
    "name": "고래상어",
    "file": "18-고래상어-whale-shark.glb (업로드 039번 zip)",
-   "license": "CC0 1.0 (추정)",
-   "source": "Mint 생성 형식(pygltflib) — 원본 페이지 주소가 파일에 없음",
+   "license": "CC0 1.0",
+   "source": "https://mint.gg/free-3d-models/whale-shark",
    "attribution": false,
-   "sales_build": false,
-   "action": "2026-12-21 신규 적용. 원본 페이지에서 CC0 재확인 전까지 판매용 빌드 제외",
+   "sales_build": true,
+   "action": "2026-12-22 확인: 공개 목록(github.com/mintdotgg/free-3d-models)의 삼각형 수 19622개가 일치",
    "species_match": "정확"
   },
   {

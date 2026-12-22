@@ -4,6 +4,8 @@
 html,body{margin:0;height:100%;background:#071521;color:var(--ink);font-family:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #app{position:fixed;inset:0}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* v91: 아이폰 홈 화면 앱은 화면 높이가 상태바만큼 짧게 잡혀 아래에 검은 띠가 생긴다 — 100vh로 끝까지 채운다 */
+@media (display-mode:standalone) and (orientation:portrait){html,body{height:100vh}#app{bottom:auto;height:100vh}}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -303,7 +305,6 @@ body.simple #rodPad{display:none}
 body.simple.reeling #rodPad{display:flex;position:absolute;right:calc(var(--sr) + 14px);bottom:calc(var(--sb) + 112px);z-index:6;flex-direction:column;align-items:center;gap:4px;animation:rvin .3s}
 body.simple #rodPad #rodTrack{width:112px;height:120px;border-radius:44px}
 body.simple #rodPad #rodKnob{left:32px}
-body.simple #rodPad #rodTrack::after{content:'';position:absolute;top:50%;left:14px;right:14px;height:4px;margin-top:-2px;border-radius:2px;background:rgba(255,255,255,.18)}
 body.simple #rodPad span{font-size:12px;font-weight:800;text-shadow:0 1px 4px #000}
 #reveal .tap{font-size:14px;font-weight:800;opacity:.9;animation:pls .8s infinite alternate}
 
@@ -562,8 +563,7 @@ body.fight2 #tBar{top:auto!important;bottom:calc(var(--sb,0px) + 170px)!importan
 
 /* 로드 조이스틱: 둥근 원형, 손잡이는 가운데 기준으로 전방향 */
 #rodTrack,body.simple #rodPad #rodTrack{width:120px!important;height:120px!important;border-radius:50%!important}
-#rodTrack::before,body.simple #rodPad #rodTrack::before{content:'';position:absolute;left:50%;top:14px;bottom:14px;width:4px;margin-left:-2px;border-radius:2px;background:rgba(255,255,255,.18)}
-#rodTrack::after,body.simple #rodPad #rodTrack::after{content:'';position:absolute;top:50%;left:14px;right:14px;height:4px;margin-top:-2px;border-radius:2px;background:rgba(255,255,255,.18)}
+#rodTrack::before,body.simple #rodPad #rodTrack::before{content:'';position:absolute;inset:0;width:100%;height:100%;margin:0;border-radius:50%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cg stroke='white' stroke-width='4' stroke-linecap='round' fill='none' opacity='.2'%3E%3Cpath d='M60 14V106M14 60H106M27.5 27.5L92.5 92.5M92.5 27.5L27.5 92.5'/%3E%3C/g%3E%3C/svg%3E") center/100% 100% no-repeat}
 #rodKnob,body.simple #rodPad #rodKnob{left:50%!important;top:50%!important;bottom:auto!important;margin:-24px 0 0 -24px}
 @media (orientation:portrait){
   body.simple.reeling #rodPad,body.simple.fighting #rodPad{display:flex;position:absolute;right:calc(var(--sr,0px) + 12px);bottom:calc(var(--sb,0px) + 196px)!important;transform:none!important;z-index:7}
@@ -577,3 +577,7 @@ body.fight2 #tBar{top:auto!important;bottom:calc(var(--sb,0px) + 170px)!importan
 @media (orientation:portrait){ body.simple.reeling .tut,body.simple.fighting .tut{bottom:calc(var(--sb,0px) + 288px + 120px*var(--pad-s,1))!important} }
 /* v89 가로 화면: 낚싯대 조이스틱을 오른쪽 끝으로 (릴 패드는 왼쪽) — left/right 가 같이 걸려 가운데로 늘어나던 문제 */
 @media (orientation:landscape){ body.simple.reeling #rodPad,body.simple.fighting #rodPad{left:auto!important;right:calc(var(--sr,0px) + 14px)} }
+/* v91: 손·릴을 가리지 않게 — 로드 조이스틱을 작게, 낮게, 안 만질 때는 흐리게 */
+#rodTrack,body.simple #rodPad #rodTrack{width:calc(104px*var(--pad-s,1))!important;height:calc(104px*var(--pad-s,1))!important;opacity:calc(var(--pad-a,1)*.55)}
+#rodPad:active #rodTrack{opacity:var(--pad-a,1)!important}
+@media (orientation:portrait){ body.simple.reeling #rodPad,body.simple.fighting #rodPad{bottom:calc(var(--sb,0px) + 150px)!important;right:calc(var(--sr,0px) + 8px)} }

@@ -284,7 +284,7 @@ export class World {
     for (let i = 0; i < 4; i++) { O.uLampP.value[i].copy(lw[i]); O.uLampC.value[i].setRGB(.85 * on, 1 * on, .9 * on).multiplyScalar(uw ? 1.6 : 1.1); }
   }
   resize() {
-    const w = window.innerWidth, h = window.innerHeight;
+    const el = this.renderer.domElement, w = el.clientWidth || window.innerWidth, h = el.clientHeight || window.innerHeight; /* v91: 화면에 실제로 그려지는 크기 기준 */
     this.renderer.setSize(w, h, false);
     if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); }
     if (this.grade) { const sz = this.renderer.getDrawingBufferSize(new THREE.Vector2()); (this.grade.uniforms.uRes.value as THREE.Vector2).copy(sz); }
@@ -362,9 +362,11 @@ export class World {
       const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.head.getWorldQuaternion(new THREE.Quaternion())); const flat = new THREE.Vector3(fwd.x, 0, fwd.z).normalize();
       const wide = this.camMode === 'wide';
       const zk = 1 / this.zoom; const want = hp.clone().addScaledVector(flat, (wide ? -9 : -2.6) * zk).add(new THREE.Vector3(0, (wide ? 5.5 : .9) * zk, 0)).addScaledVector(new THREE.Vector3(-flat.z, 0, flat.x), (wide ? 3 : .55) * zk);
+      const right = new THREE.Vector3(-flat.z, 0, flat.x);
+      if (!wide) want.copy(hp).addScaledVector(flat, -2.4 * Math.cos(.9) * zk).addScaledVector(right, 2.4 * Math.sin(.9) * zk).add(new THREE.Vector3(0, .9 * zk, 0)); /* v91: 3인칭은 오른쪽 옆에서 — 손과 릴이 몸에 가리지 않게 */
       this.camPos.lerp(want, this.camPos.lengthSq() < 1 ? 1 : Math.min(1, dt * 6));
       this.camera.position.copy(this.camPos);
-      this.camera.lookAt(hp.clone().addScaledVector(fwd, wide ? 14 : 9).add(new THREE.Vector3(0, wide ? -2 : -.6, 0)));
+      this.camera.lookAt(hp.clone().addScaledVector(fwd, wide ? 14 : 1).add(new THREE.Vector3(0, wide ? -2 : -.7, 0)));
     } else {
       this.titleT += dt * .05;
       const a = this.titleT + 2.4; const r = 23;

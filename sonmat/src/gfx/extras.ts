@@ -17,12 +17,13 @@ export function loadX(name: string): Promise<Loaded | null> {
 export type Axis = 'x' | 'y' | 'z' | 'max';
 export interface Placed { g: THREE.Group; inner: THREE.Object3D; clips: THREE.AnimationClip[]; mixer?: THREE.AnimationMixer; }
 /* name 모델을 axis 방향 길이가 size가 되도록 키워 바닥(y=0)·가운데 정렬로 돌려준다 */
-export async function putX(name: string, size: number, axis: Axis = 'max', opt: { shadow?: boolean; tint?: string } = {}): Promise<Placed | null> {
+export async function putX(name: string, size: number, axis: Axis = 'max', opt: { shadow?: boolean; tint?: string; only?: (o: THREE.Object3D) => boolean } = {}): Promise<Placed | null> {
   const L = await loadX(name); if (!L) return null;
   const inner = SkeletonUtils.clone(L.scene) as THREE.Group;
+  if (opt.only) { const drop: THREE.Object3D[] = []; inner.traverse((o: any) => { if (o.isMesh && !opt.only!(o)) drop.push(o); }); for (const o of drop) o.removeFromParent(); }
   inner.traverse((o: any) => {
     if (o.isMesh) {
-      o.castShadow = !!opt.shadow; o.receiveShadow = false; o.frustumCulled = false;
+      o.castShadow = !!opt.shadow; o.receiveShadow = false; o.frustumCulled = true; /* v91: 화면 밖 모델은 그리지 않음(아이폰 부담 절감) */
       const m = o.material; if (m && 'metalness' in m) { m.metalness = Math.min(m.metalness, .3); m.envMapIntensity = .7; }
     }
   });

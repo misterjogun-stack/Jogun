@@ -8,7 +8,7 @@ interface Agent { sp: Species; x: number; d: number; vx: number; size: number; d
 export class Underwater {
   c: HTMLCanvasElement; x: CanvasRenderingContext2D; W = 150; H = 130; hookLbl: { d: number; x: number; y: number } | null = null; zoom = 1; zc = { x: 75, y: 65 }; dpr = 2;
   agents: Agent[] = []; spawnT = 0; t = 0; bubbles: { x: number; y: number; r: number; v: number }[] = [];
-  drawT = 0; lastCnt = 0; swing = 0;
+  drawT = 0; lastCnt = 0; swing = 0; dayF = 1; botD = 10;
   /* 해저 장식 스프라이트(CC0 3D 모델을 작은 그림으로 구운 것) */
   spr: Record<string, HTMLImageElement> = {};
   // 밑밥: 수면에서 퍼지며 천천히 가라앉는 크릴 알갱이 + 번지는 구름
@@ -90,6 +90,7 @@ export class Underwater {
     const hd = this.hookDepth(sim); const hx = this.hxOf(sim);
     // 주변 물고기 유지
     this.spawnT -= dt;
+    if (!this.agents.length) for (let i = 0; i < 3; i++) { this.spawn(sim, env); const a = this.agents[i]; if (a) { a.x = 25 + i * 45 + Math.random() * 20; a.fade = 1; } } // 처음부터 화면 안에 그림자가 보이게
     const amb = this.agents.filter(a => a.role === 'amb').length;
     if (this.spawnT <= 0 && amb < 5) { this.spawnT = .9 + Math.random() * 1.5; this.spawn(sim, env); }
     // 다가오는 물고기 / 입질 / 파이팅
@@ -142,7 +143,7 @@ export class Underwater {
     this.drawT -= dt; if (this.drawT > 0) return; this.drawT = 1 / 30;
     const c = this.x, W = this.W, H = this.H; c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     const h = env.hour % 24; const day = h > 6 && h < 18.5 ? Math.min(1, Math.min(h - 6, 18.5 - h) / 1.2) : 0;
-    const lamp = sim.lampOn && day < .5 ? 1 - day : 0;
+    const lamp = sim.lampOn && day < .5 ? 1 - day : 0; this.dayF = day; this.botD = this.maxD(sim);
     // 물
     const g = c.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, day > .3 ? '#2f8fc4' : '#0d2c4d'); g.addColorStop(.55, day > .3 ? '#0f4f7d' : '#06182e'); g.addColorStop(1, '#041021');
@@ -243,8 +244,8 @@ export class Underwater {
     const s = a.sp; const L = a.size; const x = a.x, y = this.y(a.d, sim); const dir = a.dir; const sw = Math.sin(a.t * (a.role === 'hook' ? 16 : 6)) * .25;
     const hooked = sim.phase === 'fight' || sim.phase === 'surface';
     const shadow = sim.phase !== 'landing' && sim.phase !== 'landed'; // v79: 잡아서 정체 카드가 나올 때까지 어종은 실루엣만(색·이름 비공개)
-    c.save(); c.globalAlpha = a.fade * (shadow ? (a.role === 'amb' ? .5 : sim.phase === 'biting' ? .85 : .7) : 1); c.translate(x, y); c.scale(dir, 1);
-    const [back0, side0, belly0, fin0] = s.col; const SH = '#061a30';
+    c.save(); c.globalAlpha = a.fade * (shadow ? (a.role === 'amb' ? .62 : sim.phase === 'biting' ? .85 : .7) : 1); c.translate(x, y); c.scale(dir, 1);
+    const [back0, side0, belly0, fin0] = s.col; /* 어두운 물(밤·깊은 곳)에선 검은 그림자가 안 보여서 밝은 청회색 실루엣 + 테두리로 그린다 */ const dk = this.dayF <= .35 || a.d / this.botD > .45; const SH = dk ? '#4d7ba8' : '#061a30';
     const back = shadow ? SH : back0, side = shadow ? SH : side0, belly = shadow ? SH : belly0, fin = shadow ? SH : fin0;
     if (['octopus', 'squid', 'cuttle'].includes(s.body)) {
       c.fillStyle = side; c.beginPath(); c.ellipse(-L * .15, 0, L * .32, L * .2, 0, 0, Math.PI * 2); c.fill();
@@ -255,6 +256,7 @@ export class Underwater {
       c.fillStyle = fin; c.beginPath(); c.moveTo(-rx * .85, 0); c.lineTo(-rx * 1.3, -ry * .9 + sw * ry); c.lineTo(-rx * 1.3, ry * .9 + sw * ry); c.fill();
       if (shadow) c.fillStyle = SH; else { const gr = c.createLinearGradient(0, -ry, 0, ry); gr.addColorStop(0, back); gr.addColorStop(.5, side); gr.addColorStop(1, belly); c.fillStyle = gr; }
       c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); c.fill();
+      if (shadow && dk) { c.strokeStyle = 'rgba(190,225,255,.7)'; c.lineWidth = .8; c.stroke(); }
       c.fillStyle = fin; c.beginPath(); c.moveTo(-rx * .3, -ry * .9); c.lineTo(rx * .1, -ry * 1.45); c.lineTo(rx * .3, -ry * .85); c.fill();
       if (!shadow) { c.fillStyle = '#fff'; c.beginPath(); c.arc(rx * .62, -ry * .2, Math.max(1.3, L * .06), 0, Math.PI * 2); c.fill();
         c.fillStyle = '#111'; c.beginPath(); c.arc(rx * .64, -ry * .2, Math.max(.8, L * .035), 0, Math.PI * 2); c.fill(); }
