@@ -155,6 +155,7 @@ class Game implements GameAPI {
   applySettings() {
     const st = this.save.settings; this.applySimSettings(this.sim); sfx.setMix(st.volume, st.sfxVol ?? 1, st.ambVol ?? 1, !!st.muted); this.world.shake = st.shake;
     document.body.classList.toggle('lefty', st.lefty);
+    document.documentElement.style.setProperty('--pad-s', String(st.padScale ?? 1)); document.documentElement.style.setProperty('--pad-a', String(st.padAlpha ?? 1));
     const q = this.qualityLevel(); if (q !== this.world.quality) { this.world.quality = q; this.world.buildOcean(); this.world.applyQuality(); if (this.world.loc) this.world.setLocation(this.world.loc, 3); }
     this.applyPR();
   }
@@ -1180,7 +1181,7 @@ class Game implements GameAPI {
     if (run) this.updateNPC(dt);
     this.updatePlayer(dt); this.updateRipples(dt); this.updateChum(dt);
     // 초보: 드랙·로드 각도 자동
-    if (s.easy) { s.drag = Math.max(1, Math.round(Math.min(s.gear.line.str, s.gear.leader.str, s.gear.reel.drag) * .38 * 2) / 2); if (s.phase === 'fight' || s.phase === 'surface') s.rodTarget = .72; }
+    if (s.easy) { s.drag = Math.max(1, Math.round(Math.min(s.gear.line.str, s.gear.leader.str, s.gear.reel.drag) * .38 * 2) / 2); if ((s.phase === 'fight' || s.phase === 'surface') && !this.hud.rodHeld) s.rodTarget = s.fish[0] && s.fish[0].jumpT > 0 && !s.boss ? .3 : .72; /* v89: 조이스틱을 잡고 있으면 내 입력 우선. 손을 뗀 동안엔 보조가 로드를 올려 두고, 고기가 점프하면 알아서 숙여 바늘털이를 피해 줌 */ }
     if (run && !tr.ending && tr.hour >= tr.endHour && !['fight', 'surface', 'landed', 'biting'].includes(s.phase) && !this.land) {
       tr.ending = true; sfx.horn(3); sfx.voice('v_end', 2.4); this.hud.toast('오늘 낚시는 여기까지! 철수합니다~ 채비 올려 주세요.', 'cap', 4500);
       if (['fishing', 'dropping'].includes(s.phase)) s.reup(); else if (s.phase === 'ready' || s.phase === 'moving') this.finishTrip();

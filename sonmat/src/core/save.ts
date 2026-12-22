@@ -4,7 +4,7 @@ export interface CatchRec {
 }
 export interface DexEntry { count: number; bestLen: number; bestW: number; bestDate: string; bestLoc: string; first: string; }
 export interface Settings {
-  boatSkin?: string; charSkin?: string; quality: 'auto' | 'low' | 'mid' | 'high'; mode: 'easy' | 'pro'; view: 'fp' | 'tp' | 'wide'; shake: number; volume: number; sfxVol?: number; ambVol?: number; muted?: boolean; golden?: boolean; vibrate: boolean; timeSpeed: number; assist: boolean; lefty: boolean; reelSpeed: number; sinkSpeed: number; stopAt: 'bottom' | 'mid'; relax: boolean; fightCam: boolean;
+  boatSkin?: string; charSkin?: string; quality: 'auto' | 'low' | 'mid' | 'high'; mode: 'easy' | 'pro'; view: 'fp' | 'tp' | 'wide'; shake: number; volume: number; sfxVol?: number; ambVol?: number; muted?: boolean; golden?: boolean; vibrate: boolean; timeSpeed: number; assist: boolean; lefty: boolean; reelSpeed: number; sinkSpeed: number; stopAt: 'bottom' | 'mid'; relax: boolean; fightCam: boolean; padScale?: number; padAlpha?: number;
 }
 export interface Equip {
   rod: string; reel: string; line: string; leader: string; rig: string; bait: string; hook: string; sinker: number; net: string; cooler: string; light: string;
@@ -27,7 +27,7 @@ export const DEFAULT: SaveData = {
   equip: { rod: 'r_multi', reel: 'l_bait_s', line: 'pe15', leader: 'cb5', rig: 'downshot', bait: 'grub', hook: 'h2', sinker: 20, net: 'n_s', cooler: 'c25', light: 'none' },
   unlocked: ['pier_in', 'pier_tip', 'harbor', 'west', 'jjukku'],
   catches: [], dex: {}, missions: {}, counters: {},
-  settings: { quality: 'auto', mode: 'easy', view: 'fp', shake: 1, volume: .8, sfxVol: 1, ambVol: 1, muted: false, vibrate: true, timeSpeed: 30, assist: true, lefty: false, reelSpeed: 1, sinkSpeed: 1, stopAt: 'bottom', relax: false, fightCam: true },
+  settings: { quality: 'auto', mode: 'easy', view: 'fp', shake: 1, volume: .8, sfxVol: 1, ambVol: 1, muted: false, vibrate: true, timeSpeed: 30, assist: true, lefty: false, reelSpeed: 1, sinkSpeed: 1, stopAt: 'bottom', relax: false, fightCam: true, padScale: 1, padAlpha: 1 },
   tutorial: false,
   stats: { trips: 0, fish: 0, kg: 0, released: 0, lost: 0 },
 };

@@ -73,6 +73,8 @@ export class Hud {
   }
   rodStartX = 0;
   // 위·아래·좌우 어느 쪽으로 툭 쳐도: 입질이면 챔질, 아니면 고패질
+  /** 조이스틱 가동 반경(대 로컬 px): 트랙 폭의 1/3 — 설정에서 크기를 바꿔도 같은 비율 */
+  padR() { const w = ($('rodTrack') as HTMLElement).offsetWidth; return w > 0 ? w / 3 : 40; }
   rodGesture(s: FishingSim) {
     if (s.phase === 'biting' || (s.phase === 'fishing' && s.approach)) this.ctl.hookset();
     else if (s.phase === 'fishing') { s.rodTarget = Math.min(1, s.rodTarget + .4); s.action(); this.toast('고패질', 'info', 700); }
@@ -110,7 +112,7 @@ export class Hud {
       const dxm = e.clientX - this.rodLastX; const dym = e.clientY - this.rodLastY; const sp = Math.hypot(dxm, dym) / dtm * 1000;
       this.rodVel = this.rodVel * .5 + sp * .5; this.rodLastX = e.clientX; this.rodLastY = e.clientY; this.rodLastT = now;
       // 원형 조이스틱: 가운데 기준으로 가로·세로·사선 어디든 자유롭게. 위=로드 세우기, 아래=숙이기, 좌우=대를 옆으로 눕히기(사이드 프레셔)
-      const tr = $('rodTrack').getBoundingClientRect(); const R = 40; let dx = e.clientX - (tr.left + tr.width / 2), dy = e.clientY - (tr.top + tr.height / 2); const m = Math.hypot(dx, dy); if (m > R) { dx *= R / m; dy *= R / m; }
+      const trEl = $('rodTrack'); const tr = trEl.getBoundingClientRect(); const R = this.padR(); const k = trEl.offsetWidth ? tr.width / trEl.offsetWidth : 1; let dx = (e.clientX - (tr.left + tr.width / 2)) / k, dy = (e.clientY - (tr.top + tr.height / 2)) / k; const m = Math.hypot(dx, dy); if (m > R) { dx *= R / m; dy *= R / m; }
       const upv = -dy / R; const nt = Math.max(0, Math.min(1, upv >= 0 ? .35 + upv * .65 : .35 + upv * .35));
       if (nt - s.rodTarget > .12 && ['fishing', 'dropping'].includes(s.phase)) s.action();
       s.rodTarget = nt; s.rodSide = dx / R;
@@ -306,7 +308,7 @@ export class Hud {
       this.reelRing.style.borderColor = p > 86 ? '#ff4040' : p > 65 ? '#ffc23a' : this.reelHeld ? '#36d1c4' : '';
       this.reelRing.classList.toggle('shk', sim.phase === 'fight' && (p > 80 || lead?.behavior === 'run'));
     }
-    if (!this.rodHeld) { const lf = sim.rodLift; this.rodKnob.style.transform = `translate(0px,${((lf >= .35 ? -(lf - .35) / .65 : (.35 - lf) / .35) * 40).toFixed(1)}px)`; } // 손 뗀 동안엔 대 각도를 따라 세로로만
+    if (!this.rodHeld) { const lf = sim.rodLift; this.rodKnob.style.transform = `translate(0px,${((lf >= .35 ? -(lf - .35) / .65 : (.35 - lf) / .35) * this.padR()).toFixed(1)}px)`; } // 손 뗀 동안엔 대 각도를 따라 세로로만
     this.uiT -= dt; if (this.uiT > 0) return; this.uiT = 1 / 12;
     { const inf = this.ctl.info(); const lv = 'Lv.' + inf.lv; const pl = document.querySelector('#pLv b')!; if (pl.textContent !== lv) pl.textContent = lv;
       const pc = document.querySelector('#pCatch b')!; const t = inf.best || '첫 고기 노리는 중'; if (pc.textContent !== t) pc.textContent = t; }

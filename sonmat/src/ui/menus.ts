@@ -631,6 +631,10 @@ export class Menus {
       <div class="card"><h3 style="font-size:15px">진동</h3>${seg('vibrate', [[true, '켜기'], [false, '끄기']])}<p class="muted">입질·챔질·릴 감기·고기 잡힘을 진동으로 알려요 (안드로이드, 아이폰 Safari 17.4 이상).</p></div>
       <div class="card"><h3 style="font-size:15px">시간 흐름</h3>${seg('timeSpeed', [[15, '느리게'], [30, '보통'], [60, '빠르게']])}<p class="muted">보통: 실제 2분 = 게임 1시간</p></div>
       <div class="card"><h3 style="font-size:15px">입질 도우미</h3>${seg('assist', [[true, '켜기'], [false, '끄기 (실전)']])}<p class="muted">켜면 입질·챔질 타이밍을 글자로도 알려 줘요. 끄면 초릿대·소리·장력만으로 읽어야 해요.</p></div>
+      <div class="card"><h3 style="font-size:15px">🕹 낚싯대 조이스틱</h3>
+        <div class="muted" style="margin-top:4px">크기</div>${seg('padScale', [[0.8, '작게'], [1, '보통'], [1.25, '크게'], [1.5, '아주 크게']])}
+        <div class="muted" style="margin-top:8px">진하기 (낮을수록 투명)</div>${seg('padAlpha', [[0.45, '연하게'], [0.7, '보통'], [1, '진하게']])}
+        <p class="muted">손가락에 맞게 바꿔 보세요. 바꾸면 바로 화면에 적용돼요.</p></div>
       <div class="card"><h3 style="font-size:15px">조작 위치</h3>${seg('lefty', [[false, '오른손 릴'], [true, '왼손 릴']])}</div>
       <div class="card"><h3 style="font-size:15px">만든 사람</h3><p class="muted">바다 손맛은 미용실 원장 조군이 만들었어요. 불편한 점이나 바라는 점을 인스타 DM으로 보내 주세요.</p><button class="btn" data-go="feedback">💬 건의·개선 보내기</button></div>
       <div class="card"><h3 style="font-size:15px">기록 백업</h3><p class="muted">6자리 코드로 다른 폰에서도 이어서 할 수 있어요.</p><button class="btn" data-go="backup">💾 기록 백업·불러오기</button></div>

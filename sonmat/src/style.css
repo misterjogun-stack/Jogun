@@ -570,3 +570,10 @@ body.fight2 #tBar{top:auto!important;bottom:calc(var(--sb,0px) + 170px)!importan
   body.simple #rodPad span{display:none}
   body.simple.reeling .tut,body.simple.fighting .tut{bottom:calc(var(--sb,0px) + 408px)!important}
 }
+
+/* v89 조이스틱 크기·투명도 (설정) */
+#rodTrack,body.simple #rodPad #rodTrack{width:calc(120px*var(--pad-s,1))!important;height:calc(120px*var(--pad-s,1))!important;opacity:var(--pad-a,1)}
+#rodKnob,body.simple #rodPad #rodKnob{width:calc(48px*var(--pad-s,1));height:calc(48px*var(--pad-s,1));margin:calc(-24px*var(--pad-s,1)) 0 0 calc(-24px*var(--pad-s,1))}
+@media (orientation:portrait){ body.simple.reeling .tut,body.simple.fighting .tut{bottom:calc(var(--sb,0px) + 288px + 120px*var(--pad-s,1))!important} }
+/* v89 가로 화면: 낚싯대 조이스틱을 오른쪽 끝으로 (릴 패드는 왼쪽) — left/right 가 같이 걸려 가운데로 늘어나던 문제 */
+@media (orientation:landscape){ body.simple.reeling #rodPad,body.simple.fighting #rodPad{left:auto!important;right:calc(var(--sr,0px) + 14px)} }
