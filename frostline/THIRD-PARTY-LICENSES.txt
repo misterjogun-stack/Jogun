@@ -3,6 +3,7 @@
 아래 자료는 각자의 라이선스를 따르며 위 저작권 표시의 대상이 아닙니다.
 
 3D 모델과 파티클 일부: CC0 1.0 Universal
+효과음: ElevenLabs로 제작
 
 == three ==
 The MIT License
