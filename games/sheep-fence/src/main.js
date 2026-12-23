@@ -1,4 +1,5 @@
-// 양몰이 울타리 — 3D (three.js). 모델은 tools/build_models.py(Blender)가 만든 assets/models.glb.
+// 양몰이 울타리 — 3D (three.js). 동물·배경·소품은 assets/glb(라이선스 모델, tools/import_models.mjs),
+// 플레이어가 그리는 울타리와 버섯은 tools/build_models.py(Blender)가 만든 assets/models.glb.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -7,6 +8,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import MODELS from '../assets/models.glb';
+import { loadGLBs, staticParts, rigTemplate, Rig } from './glb.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -122,7 +124,9 @@ const DET = [
    diffuseColor.rgb*=mix(.84,1.05,cl);
    if(uSpot>.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.011,.012),spots(vOP));`,
 ];
-function inject(mat, { sway = 0, ground = false, detail = 0, snow = true } = {}) {
+// opk: scale for the raw positions the detail noise reads (models made in other units); grade: [saturation, r, g, b]
+// pulls models from different makers into one palette; moss: greenery on the faces that look up
+function inject(mat, { sway = 0, ground = false, detail = 0, snow = true, opk = 1, grade = null, moss = 0 } = {}) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = U.uTime;
     sh.uniforms.uSway = { value: sway };
@@ -131,7 +135,7 @@ function inject(mat, { sway = 0, ground = false, detail = 0, snow = true } = {})
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uSway; varying vec3 vWP; varying vec3 vOP;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vOP=position;
+        vOP=position*${opk.toFixed(4)};
         #ifdef USE_INSTANCING
           vec3 ip=instanceMatrix[3].xyz;
         #else
@@ -149,7 +153,12 @@ function inject(mat, { sway = 0, ground = false, detail = 0, snow = true } = {})
     let fs = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vOP;\n' + NOISE_GLSL + COAST_GLSL + (detail === 6 ? SPOT_GLSL : ''))
       .replace('#include <opaque_fragment>', 'outgoingLight*=1.-cloud(vWP.xz)*.22;\n#include <opaque_fragment>');
+    if (grade) fs = fs.replace('#include <color_fragment>', `#include <color_fragment>
+      diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,${grade[0].toFixed(3)})*vec3(${grade.slice(1).map((v) => v.toFixed(3)).join(',')});`);
     if (detail) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n' + DET[detail]);
+    if (moss) fs = fs.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      float mUp=dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.36,.14)*(.75+.5*vnoise(vWP.xz*.4)),smoothstep(.35,.75,mUp)*${moss.toFixed(2)});`);
     // snowy days: a white blanket on everything that faces the sky (not on the animals)
     if (snow && (ground || [1, 2, 4, 5].includes(detail))) fs = fs.replace('#include <common>', '#include <common>\nuniform float uSnow;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -169,7 +178,7 @@ function inject(mat, { sway = 0, ground = false, detail = 0, snow = true } = {})
       diffuseColor.rgb=mix(diffuseColor.rgb,sand,smoothstep(${(COAST_R0 - 0.5).toFixed(2)},${(COAST_R0 + 0.5).toFixed(2)},cr));`);
     sh.fragmentShader = fs;
   };
-  mat.customProgramCacheKey = () => 'g' + sway + (ground ? 'G' : '') + (snow ? '' : 'n') + detail + mat.type;
+  mat.customProgramCacheKey = () => 'g' + sway + (ground ? 'G' : '') + (snow ? '' : 'n') + detail + mat.type + ':' + opk.toFixed(4) + (grade ? grade.join(',') : '') + 'm' + moss;
   return mat;
 }
 const OUTLINE = false; // ink outlines belonged to the cartoon look
@@ -349,153 +358,28 @@ sea.renderOrder = 1;
 scene.add(sea);
 WATER_MATS.push(sea.material);
 
-/* ------------------------------------------------------------ distant karst islands */
-function vnoise3(x, y, z) { // cheap smooth-ish noise for shaping rocks on the CPU
-  return Math.sin(x * 1.7 + Math.sin(z * 1.3)) * Math.cos(z * 1.9 + Math.sin(y * 2.1)) * 0.5 + Math.sin(y * 3.1 + x * 0.7) * 0.25 + Math.sin((x + z) * 4.3) * 0.12;
-}
-function karstGeometry(seed) {
-  const g = new THREE.SphereGeometry(1, 40, 26);
-  const p = g.attributes.position, col = [];
-  const rock = new THREE.Color('#8f8b7c'), rockD = new THREE.Color('#5e5d55'), green = new THREE.Color('#3f6e30'), greenD = new THREE.Color('#284d22');
-  const c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const n = vnoise3(x * 2 + seed, y * 2.5, z * 2 - seed);
-    // steep tower: pinch the base in a little, round the top, flatten under the water line
-    const yy = y < 0 ? y * 0.05 : y;
-    const bulge = 1 + n * 0.22 + Math.sin(y * 9 + seed) * 0.04 - Math.pow(Math.max(0, y), 6) * 0.25;
-    x *= bulge * (y > 0.75 ? 1 - (y - 0.75) * 0.6 : 1); z *= bulge * (y > 0.75 ? 1 - (y - 0.75) * 0.6 : 1);
-    p.setXYZ(i, x, yy, z);
-    const top = y > 0.38 + n * 0.3 || (y > 0.1 && Math.sin(y * 11 + seed + n * 4) > 0.55);
-    c.copy(top ? green : rock).lerp(top ? greenD : rockD, Math.min(1, Math.max(0, 0.5 + n)));
-    col.push(c.r, c.g, c.b);
-  }
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
-}
-{
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
-  const geos = [0, 1, 2, 3].map((k) => karstGeometry(k * 2.7 + 1));
+/* ------------------------------------------------------------ distant islets and the beach palms (placed once the models are in) */
+function addIslets() {
   let ks = 77;
   const kr = () => ((ks = (ks * 16807) % 2147483647) / 2147483647);
+  const L = {}, j = [0];
   const place = (n, r0, r1, h0, h1, w0, w1) => {
-    for (let i = 0; i < n; i++) {
-      const a = i / n * TAU + kr() * 0.5, r = r0 + kr() * (r1 - r0);
-      const m = new THREE.Mesh(geos[i % 4], mat);
+    for (let i = 0; i < n; i++, j[0]++) {
+      const a = i / n * TAU + kr() * 0.5, r = r0 + kr() * (r1 - r0), k = 'islet_' + (j[0] % 3);
       const h = h0 + kr() * (h1 - h0), w = w0 + kr() * (w1 - w0);
-      m.scale.set(w, h, w * (0.7 + kr() * 0.5));
-      m.position.set(Math.cos(a) * r, SEA_Y - 0.3, Math.sin(a) * r);
-      m.rotation.y = kr() * TAU;
-      scene.add(m);
+      const b = new THREE.Box3(); for (const p of parts(k)) b.union(p.geo.boundingBox);
+      const fw = Math.max(b.max.x - b.min.x, b.max.z - b.min.z), sw = 2 * w / fw; // footprint 2w across, as tall as asked
+      (L[k] = L[k] || []).push(new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * r, SEA_Y - h * 0.12, Math.sin(a) * r),
+        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), kr() * TAU), new THREE.Vector3(sw, h, sw * (0.7 + kr() * 0.5))));
     }
   };
   place(16, 100, 160, 20, 42, 11, 24); // the far ring of towers
   place(9, 62, 95, 7, 16, 5, 10); // closer islets
+  for (const k in L) placeInstanced(k, L[k], { cast: false });
 }
-
-/* ------------------------------------------------------------ palms on the beach */
-function palmGeometry(seed) {
-  let ps = seed * 9301 + 49297;
-  const pr = () => ((ps = (ps * 16807) % 2147483647) / 2147483647);
-  const pos = [], col = [], idx = [];
-  const push = (x, y, z, c) => { pos.push(x, y, z); col.push(c.r, c.g, c.b); return pos.length / 3 - 1; };
-  const H = 3.4 + pr() * 1.4, lean = 0.5 + pr() * 0.6, la = pr() * TAU;
-  const spine = (t) => new THREE.Vector3(Math.cos(la) * lean * t * t, H * t, Math.sin(la) * lean * t * t);
-  const bark = new THREE.Color('#8a6f52'), barkD = new THREE.Color('#5e4a36'), c = new THREE.Color();
-  const RS = 9, TS = 14;
-  for (let i = 0; i <= TS; i++) {
-    const t = i / TS, o = spine(t), rad = 0.16 * (1 - t * 0.45) + (i === 0 ? 0.06 : 0);
-    for (let j = 0; j <= RS; j++) {
-      const a = j / RS * TAU;
-      c.copy(bark).lerp(barkD, (i % 2) * 0.5 + 0.2 * Math.sin(a * 3));
-      push(o.x + Math.cos(a) * rad, o.y, o.z + Math.sin(a) * rad, c);
-    }
-  }
-  for (let i = 0; i < TS; i++) for (let j = 0; j < RS; j++) {
-    const a = i * (RS + 1) + j, b = a + RS + 1;
-    idx.push(a, b, a + 1, a + 1, b, b + 1);
-  }
-  const top = spine(1);
-  const leaf = new THREE.Color('#3f7a2c'), leafL = new THREE.Color('#7ea83c'), leafD = new THREE.Color('#2a5520');
-  const NF = 10;
-  for (let f = 0; f < NF; f++) {
-    const fa = f / NF * TAU + pr() * 0.4, len = 1.9 + pr() * 0.8, droop = 0.9 + pr() * 0.7, up = 0.5 + pr() * 0.5;
-    const dx = Math.cos(fa), dz = Math.sin(fa), sx = -dz, sz = dx;
-    const SEG = 9, base = pos.length / 3;
-    for (let k = 0; k <= SEG; k++) {
-      const t = k / SEG, w = Math.sin(Math.PI * Math.min(1, t * 1.15)) * 0.42 * (1 - t * 0.3);
-      const along = t * len, y = top.y + up * t - droop * t * t * 1.4;
-      const cx = top.x + dx * along, cz = top.z + dz * along;
-      c.copy(leaf).lerp(t < 0.5 ? leafD : leafL, Math.abs(t - 0.5) * 1.2);
-      // a folded frond: the midrib sits higher than the two edges
-      push(cx + sx * w, y - w * 0.35, cz + sz * w, c);
-      push(cx, y + 0.04, cz, c);
-      push(cx - sx * w, y - w * 0.35, cz - sz * w, c);
-    }
-    for (let k = 0; k < SEG; k++) {
-      const a = base + k * 3;
-      idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-function fernGeometry(seed) {
-  let ps = seed * 7919 + 17;
-  const pr = () => ((ps = (ps * 16807) % 2147483647) / 2147483647);
-  const pos = [], col = [], idx = [], c = new THREE.Color();
-  const leaf = new THREE.Color('#35702a'), leafL = new THREE.Color('#78a43a'), leafD = new THREE.Color('#1f4a1a');
-  const NF = 9;
-  for (let f = 0; f < NF; f++) {
-    const fa = f / NF * TAU + pr() * 0.5, len = 0.55 + pr() * 0.35, up = 0.35 + pr() * 0.3;
-    const dx = Math.cos(fa), dz = Math.sin(fa), sx = -dz, sz = dx, SEG = 7, base = pos.length / 3;
-    for (let k = 0; k <= SEG; k++) {
-      const t = k / SEG, w = Math.sin(Math.PI * Math.min(1, t * 1.1)) * 0.13;
-      const y = up * Math.sin(t * 2.2) * (1 - t * 0.55), cx = dx * len * t, cz = dz * len * t;
-      c.copy(leafD).lerp(t > 0.6 ? leafL : leaf, Math.min(1, t * 1.6));
-      for (const [ox, oy] of [[w, -w * 0.4], [0, 0.02], [-w, -w * 0.4]]) { pos.push(cx + sx * ox, y + oy, cz + sz * ox); col.push(c.r, c.g, c.b); }
-    }
-    for (let k = 0; k < SEG; k++) { const a = base + k * 3; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-const PALM_MAT = inject(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide }), { sway: 0.006, detail: 4 });
-const PALM_GEOS = [1, 2, 3].map(palmGeometry);
-const FERN_GEOS = [4, 5].map(fernGeometry);
-const FERN_MAT = inject(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, side: THREE.DoubleSide }), { sway: 0.12, detail: 4 });
-function addFerns(list) {
-  FERN_GEOS.forEach((geo, v) => {
-    const mine = list.filter((_, i) => i % 2 === v);
-    if (!mine.length) return;
-    const im = new THREE.InstancedMesh(geo, FERN_MAT, mine.length);
-    mine.forEach((m, i) => im.setMatrixAt(i, m));
-    im.castShadow = true; im.receiveShadow = true;
-    im.computeBoundingSphere();
-    scene.add(im);
-  });
-}
-function addPalms(list) {
-  for (let v = 0; v < 3; v++) {
-    const mine = list.filter((_, i) => i % 3 === v);
-    if (!mine.length) continue;
-    const im = new THREE.InstancedMesh(PALM_GEOS[v], PALM_MAT, mine.length);
-    mine.forEach((m, i) => im.setMatrixAt(i, m));
-    im.castShadow = true; im.receiveShadow = true;
-    im.computeBoundingSphere();
-    scene.add(im);
-  }
-}
-{ // a ring of palms along the dry beach
+function addFerns(list) { placeInstanced('fern', list, { sway: 0.12 }); }
+function addPalms(list) { placeInstanced('palm', list, { sway: 0.006 }); }
+function beachPalms() { // a ring of palms along the dry beach
   let qs = 5;
   const qr = () => ((qs = (qs * 16807) % 2147483647) / 2147483647);
   const list = [];
@@ -603,21 +487,70 @@ scene.add(carpet);
 const gltf = await new Promise((res, rej) =>
   new GLTFLoader().parse(MODELS.buffer.slice(MODELS.byteOffset, MODELS.byteOffset + MODELS.byteLength), '', res, rej));
 gltf.scene.updateMatrixWorld(true);
+const GLB = await loadGLBs('assets/glb/', (n, t) => { const el = $('splashMsg'); if (el) el.textContent = `목장을 준비하는 중… ${Math.round(n / t * 100)}%`; });
 const MAT_CACHE = new Map();
+// every model, ours or licensed, is drawn with the same shading; a material may carry userData.cfg:
+// { color, detail, rough, metal, sway, grade, moss, opk, emissive, ei, side, snow }
 function toon(mat, sway = 0) { // name kept from the toon days; these are PBR now
   const key = mat.uuid + ':' + sway;
   if (MAT_CACHE.has(key)) return MAT_CACHE.get(key);
-  const base = mat.name.replace(/_(flowers|Sheep).*$/, '');
+  const base = mat.name.replace(/_(flowers|Sheep).*$/, ''), cfg = mat.userData.cfg || {};
   const m = new THREE.MeshStandardMaterial({
-    name: mat.name, color: mat.color, vertexColors: !!mat.vertexColors,
-    emissive: mat.emissive, emissiveIntensity: mat.emissiveIntensity ?? 1, side: mat.side,
-    roughness: ROUGH[mat.name] ?? ROUGH[base] ?? 0.92, metalness: 0,
+    name: mat.name, color: cfg.color ? new THREE.Color(cfg.color) : mat.color, vertexColors: !!mat.vertexColors,
+    emissive: cfg.emissive ? new THREE.Color(cfg.emissive) : mat.emissive, emissiveIntensity: cfg.ei ?? mat.emissiveIntensity ?? 1, side: cfg.side ?? mat.side,
+    map: mat.map || null, alphaTest: mat.map && mat.transparent ? Math.max(0.5, mat.alphaTest || 0) : mat.alphaTest || 0, // cut-out leaves, never sorted glass
+    roughness: cfg.rough ?? ROUGH[mat.name] ?? ROUGH[base] ?? 0.92, metalness: cfg.metal ?? 0,
   });
-  inject(m, { sway, detail: DETAIL[mat.name] || DETAIL[base] || 0 });
+  inject(m, { sway: cfg.sway ?? sway, detail: cfg.detail ?? (DETAIL[mat.name] || DETAIL[base] || 0), grade: cfg.grade || null, moss: cfg.moss || 0, opk: cfg.opk || 1, snow: cfg.snow ?? true });
   MAT_CACHE.set(key, m);
   return m;
 }
+/* licensed models (assets/glb): sizes matched to the models they replace, colours pulled into the game's palette.
+   name: [file, fit, { material name: cfg }] — one entry per thing the world places */
+const WOOD = { wood: { color: '#a97a4d', detail: 1 }, woodDark: { color: '#7a5436', detail: 1 }, stone: { color: '#8f8a80', detail: 2 } };
+const LEAF = (g = [0.92, 0.95, 1, 0.86]) => ({ detail: 4, rough: 0.72, grade: g });
+const ROCKC = { color: '#a29e92', detail: 2, rough: 0.95 };
+const STATIC = {
+  barn: ['barn', { fit: 'x', size: 2.6 }, { DarkRed: { detail: 5, color: '#a3322a' }, LightRed: { detail: 5, color: '#bf4234' }, White: { detail: 5, color: '#eee6d6' }, RoofBlack: { detail: 1, color: '#55504b' } }],
+  hay: ['hay', { fit: 'h', size: 0.75 }, { Hay: { color: '#dcb860', detail: 1 } }],
+  fence: ['fence', { fit: 'x', size: 1, sy: 1.8 }, WOOD],
+  gate: ['gate', { fit: 'x', size: 1, sy: 1.8 }, WOOD],
+  tree_round: ['tree_round', { fit: 'h', size: 2.6 }, { Bark_NormalTree: { detail: 1 }, Leaves_NormalTree: LEAF() }],
+  pine: ['pine', { fit: 'h', size: 3.3 }, { Bark_NormalTree: { detail: 1 }, Leaves_Pine: LEAF() }],
+  apple_tree: ['apple_tree', { fit: 'h', size: 2.6 }, { AppleTree_mat: { rough: 0.75, grade: [0.95, 1, 1, 0.92] } }],
+  palm: ['palm', { fit: 'h', size: 4.4 }, { Atlas: { rough: 0.8, grade: [0.9, 0.95, 1, 0.88] } }],
+  bush: ['bush', { fit: 'w', size: 1.05 }, { Texture_Leaves: LEAF() }],
+  hedge: ['hedge', { fit: 'x', size: 0.98 }, { Texture_Leaves: LEAF() }],
+  rock_0: ['rock_0', { fit: 'w', size: 0.95, sink: 0.08 }, { Stone: ROCKC }],
+  rock_1: ['rock_1', { fit: 'w', size: 0.85, sink: 0.08 }, { Stone: ROCKC }],
+  rock_2: ['rock_2', { fit: 'w', size: 1.05, sink: 0.1 }, { Rock_Grey: ROCKC }],
+  islet_0: ['islet_0', { fit: 'h', size: 1 }, { Atlas: { detail: 2, grade: [0.15, 1.05, 1.05, 1], moss: 0.85, snow: true } }],
+  islet_1: ['islet_1', { fit: 'h', size: 1 }, { Atlas: { detail: 2, grade: [0.15, 1.05, 1.05, 1], moss: 0.85 } }],
+  islet_2: ['islet_2', { fit: 'h', size: 1 }, { Atlas: { detail: 2, grade: [0.15, 1.05, 1.05, 1], moss: 0.85 } }],
+  fern: ['fern', { fit: 'w', size: 1.25 }, { Leaves: { ...LEAF(), side: THREE.DoubleSide } }],
+  flowers_pink: ['flower_bush', { fit: 'h', size: 0.42 }, { Leaves_NormalTree: LEAF(), Flowers: { rough: 0.6 } }],
+  flowers_yellow: ['flower_bush', { fit: 'h', size: 0.4 }, { Leaves_NormalTree: LEAF(), Flowers: { rough: 0.6, grade: [0, 2.3, 1.9, 0.55] } }],
+  flowers_white: ['flower_bush', { fit: 'h', size: 0.38 }, { Leaves_NormalTree: LEAF(), Flowers: { rough: 0.6, grade: [0, 2.05, 2.05, 1.95] } }],
+  grass_lime: ['grass', { fit: 'w', size: 0.62, sy: 2.4 }, { grass: { color: '#79b844', detail: 4, rough: 0.8 } }],
+  lily: ['lily', { fit: 'w', size: 0.46 }, { leafsGreen: { color: '#58a03e' }, leafsDark: { color: '#3f8030' }, colorRed: { color: '#f49ab4' } }],
+  bone: ['bone', { fit: 'x', size: 1.2 }, { Beige: { color: '#f2e9d6', rough: 0.6 } }],
+  cowbell: ['cowbell', { fit: 'h', size: 0.9 }, { phong1SG: { color: '#e0ae3e', metal: 0.65, rough: 0.32 } }],
+  scarecrow: ['scarecrow', { fit: 'h', size: 1.85 }, { Scarecrow_mat1: { rough: 0.9 } }],
+  acc_hat: ['hat', { fit: 'x', size: 1 }, { 'mexican hat': { color: '#e6c56c', detail: 1, rough: 0.95 }, 'Material.001': { color: '#e8463c' } }],
+  acc_bow: ['bow', { fit: 'x', size: 1 }, { F44336: { color: '#ff5f9e', rough: 0.5 } }],
+  acc_shades: ['shades', { fit: 'x', size: 1 }, { Plastic_Main: { color: '#151318', rough: 0.2, metal: 0.4 }, Lens: { color: '#1d2430', rough: 0.08, metal: 0.3 } }],
+  acc_crown: ['crown', { fit: 'x', size: 1 }, { Gold: { color: '#ffc93c', rough: 0.25, metal: 0.75 }, Red: { color: '#d8342c', rough: 0.6 } }],
+};
+const NEWPARTS = {};
+for (const [name, [file, fit, mats]] of Object.entries(STATIC)) {
+  NEWPARTS[name] = staticParts(GLB[file], fit).map((p) => {
+    const mat = p.mat.clone(); // each entry gets its own copy: the same file can be dressed differently
+    mat.userData.cfg = mats[p.mat.name] || {};
+    return { ...p, mat };
+  });
+}
 function parts(name) {
+  if (NEWPARTS[name]) return NEWPARTS[name];
   const root = gltf.scene.getObjectByName(name);
   const inv = root.matrixWorld.clone().invert();
   const out = [];
@@ -658,6 +591,9 @@ function cloneModel(name, scale = 1, outline = 0.02) {
 }
 const M4 = (x, z, s = 1, ry = srand() * TAU, sy = s, y = 0) =>
   new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(s, sy, s));
+// one fence piece from a to b, stretched to fit
+const fenceM = (ax, az, bx, bz) => new THREE.Matrix4().compose(new THREE.Vector3((ax + bx) / 2, 0, (az + bz) / 2),
+  new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.atan2(bz - az, bx - ax)), new THREE.Vector3(Math.hypot(bx - ax, bz - az) + 0.02, 1, 1));
 const railM = (ax, az, bx, bz, y, s = 1) => {
   const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz);
   return new THREE.Matrix4().compose(new THREE.Vector3((ax + bx) / 2, y, (az + bz) / 2),
@@ -692,20 +628,20 @@ function scatter() {
   for (let i = 0; i < NP; i++) {
     const a0 = i / NP * TAU, a1 = (i + 1) / NP * TAU;
     const x0 = Math.cos(a0) * FR, z0 = Math.sin(a0) * FR, x1 = Math.cos(a1) * FR, z1 = Math.sin(a1) * FR;
-    add('fence_post', M4(x0, z0, 1.15, srnd(-0.2, 0.2) - a0, 1.2));
-    add('fence_rail', railM(x0, z0, x1, z1, 0.27));
-    add('fence_rail', railM(x0, z0, x1, z1, 0.55));
+    add('fence', fenceM(x0, z0, x1, z1));
   }
   // the sheep's yard: three walls and a wide gate facing the field
   const yard = (x0, z0, x1, z1, n) => {
-    for (let i = 0; i <= n; i++) add('fence_post', M4(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, 1.15, srnd(-0.2, 0.2), 1.2));
     for (let i = 0; i < n; i++) {
       const ax = x0 + (x1 - x0) * i / n, az = z0 + (z1 - z0) * i / n, bx = x0 + (x1 - x0) * (i + 1) / n, bz = z0 + (z1 - z0) * (i + 1) / n;
-      add('fence_rail', railM(ax, az, bx, bz, 0.27)); add('fence_rail', railM(ax, az, bx, bz, 0.55));
+      add('fence', fenceM(ax, az, bx, bz));
     }
   };
   for (const [x0, z0, x1, z1, n] of YARD_WALLS) yard(x0, z0, x1, z1, n);
-  for (const sx of [-1, 1]) add('fence_post', M4(sx * HOME.gate, HOME.front, 1.7, 0, 1.25));
+  for (const sx of [-1, 1]) { // tall gate posts, and the gate swung open against the front wall
+    add('fence_post', M4(sx * HOME.gate, HOME.front, 1.7, 0, 1.25));
+    add('gate', fenceM(sx * (HOME.gate + 0.05), HOME.front + 0.12, sx * (HOME.gate + 1.45), HOME.front + 0.12));
+  }
   // barn + hay
   add('barn', M4(BARN.x, BARN.z, 1.5, 0));
   for (const [dx, dz, ry] of [[3.4, 1.2, 0.3], [4.3, 0.4, 1.2], [3.8, 0.8, 0.6], [-3.2, 1.6, -0.2]]) add('hay', M4(BARN.x + dx, BARN.z + dz, 1.1, ry, 1.1, dx === 3.8 ? 0.62 : 0));
@@ -714,7 +650,8 @@ function scatter() {
     const a = i / 52 * TAU + srnd(-0.05, 0.05), r = srnd(WORLD_R + 2.6, WORLD_R + 6.6);
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (nearBarn(x, z, 1.2)) continue;
-    add(r > WORLD_R + 4.4 && srand() < 0.65 ? 'palm' : 'tree_round', M4(x, z, srnd(1.1, 1.7)));
+    const q = srand();
+    add(r > WORLD_R + 4.4 && q < 0.65 ? 'palm' : q < 0.82 ? 'pine' : 'tree_round', M4(x, z, srnd(1.1, 1.7)));
   }
   for (let i = 0; i < 44; i++) {
     const a = srand() * TAU, r = srnd(WORLD_R + 1.5, WORLD_R + 4), x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -731,13 +668,15 @@ function scatter() {
   }
   const SWAY = { grass_lime: 0.12, flowers_yellow: 0.35, flowers_pink: 0.35, flowers_white: 0.35 };
   const OL = { tree_round: 0.022, tree_pine: 0.02, bush: 0.022, rock_0: 0.02, rock_1: 0.02, rock_2: 0.02, hay: 0.02, fence_post: 0.014, mushroom: 0.012 };
-  addPalms((L.palm || []).map((m) => m.scale(new THREE.Vector3(0.62, 0.62, 0.62))));
+  addPalms((L.palm || []).map((m) => m.scale(new THREE.Vector3(0.7, 0.7, 0.7))));
   delete L.palm;
   addFerns(L.fern || []);
   delete L.fern;
   for (const k in L) placeInstanced(k, L[k], { sway: SWAY[k] || 0, cast: !k.startsWith('flowers') && k !== 'grass_lime', outline: OL[k] || 0 });
 }
 scatter();
+addIslets();
+beachPalms();
 { // straw floor inside the yard, so home reads at a glance
   const g = new THREE.PlaneGeometry(HOME.hw * 2 - 0.2, HOME.front - HOME.back - 0.2).rotateX(-Math.PI / 2);
   const m = new THREE.Mesh(g, inject(new THREE.MeshStandardMaterial({ color: '#d9be7a', roughness: 1 }), { detail: 1, snow: false }));
@@ -754,7 +693,6 @@ const layoutFor = (d) => LAYOUTS[(d - 1) % LAYOUTS.length];
 const layGroup = new THREE.Group();
 scene.add(layGroup);
 const SHORE = inject(new THREE.MeshStandardMaterial({ color: '#cdb98c', roughness: 1 }), { detail: 2 });
-const LILY = inject(new THREE.MeshStandardMaterial({ color: '#4f8f35', roughness: 0.6 }), { detail: 4 });
 let layDay = -1;
 function buildLayout(d) {
   if (layDay === d) return;
@@ -777,7 +715,8 @@ function buildLayout(d) {
   };
   const solid = (k, x, z, r, sc, extra = true, tight = false) => {
     if (!ok(x, z, r * sc, tight)) return false;
-    add(k, M4(x, z, sc, rr() * TAU));
+    const ry = rr() * TAU; // a hedge stays in its line
+    add(k, M4(x, z, sc, k === 'hedge' ? (ry - Math.PI) * 0.02 : ry));
     colliders.push({ x, z, r: r * sc, lay: true });
     if (extra && rr() < 0.5) add('grass_lime', M4(x + rn(-0.8, 0.8), z + rn(-0.8, 0.8), rn(0.9, 1.3), rr() * TAU));
     return true;
@@ -791,10 +730,7 @@ function buildLayout(d) {
     shore.position.set(x, 0.03, z); shore.receiveShadow = true; layGroup.add(shore);
     const w = new THREE.Mesh(new THREE.CircleGeometry(r, 44).rotateX(-Math.PI / 2), waterMaterial({ x, z, r }));
     w.position.set(x, 0.045, z); w.renderOrder = 1; layGroup.add(w);
-    for (let i = 0; i < 4; i++) {
-      const a = rr() * TAU, q = rr() * r * 0.7, pad = new THREE.Mesh(new THREE.CircleGeometry(rn(0.14, 0.24), 12, 0.4, TAU - 0.5).rotateX(-Math.PI / 2), LILY);
-      pad.position.set(x + Math.cos(a) * q, 0.055, z + Math.sin(a) * q); pad.rotation.y = rr() * TAU; layGroup.add(pad);
-    }
+    for (let i = 0; i < 4; i++) { const a = rr() * TAU, q = rr() * r * 0.7; add('lily', M4(x + Math.cos(a) * q, z + Math.sin(a) * q, rn(0.7, 1.1), rr() * TAU, rn(0.7, 1.1), 0.05)); }
     for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + rn(-0.2, 0.2); add(i % 3 ? 'grass_lime' : 'flowers_white', M4(x + Math.cos(a) * (r + 0.45), z + Math.sin(a) * (r + 0.45), rn(1, 1.5), rr() * TAU)); }
     colliders.push({ x, z, r: r + 0.08, lay: true });
   };
@@ -804,7 +740,7 @@ function buildLayout(d) {
   if (kind === 'ponds') { for (let i = 0; i < 2; i++) { const p = spotL(3, WORLD_R - 3.5, 2.1); if (p) pond(p[0], p[1], rn(1.5, 1.9)); } some(rock, 2 + hard); some(tree, 1, 6, WORLD_R - 3); }
   if (kind === 'hedge') { // a long hedge across the field with two gaps to drive the flock through
     const z0 = rn(0.8, 3.2), g1 = rn(-7.5, -2.5), g2 = rn(2.5, 7.5), gw = 1.5 - Math.min(0.4, hard * 0.15);
-    for (let x = -11.5; x <= 11.5; x += 0.9) if (Math.abs(x - g1) > gw && Math.abs(x - g2) > gw) bush(x, z0 + Math.sin(x * 0.35) * 0.6, rn(1, 1.15), true);
+    for (let x = -11.5; x <= 11.5; x += 0.9) if (Math.abs(x - g1) > gw && Math.abs(x - g2) > gw) solid('hedge', x, z0 + Math.sin(x * 0.35) * 0.6, 0.5, rn(1, 1.15), false, true);
     some(rock, 2 + hard);
   }
   if (kind === 'rocks') { // two rocky ridges forming a valley that opens toward the yard
@@ -815,7 +751,7 @@ function buildLayout(d) {
     some(bush, 2 + hard);
   }
   if (kind === 'orchard') {
-    for (const x of [-6.5, -2.2, 2.2, 6.5]) for (const z of [0.5, 4.2, 7.9]) if (rr() > 0.22) tree(x + rn(-0.6, 0.6), z + rn(-0.6, 0.6));
+    for (const x of [-6.5, -2.2, 2.2, 6.5]) for (const z of [0.5, 4.2, 7.9]) if (rr() > 0.22) solid('apple_tree', x + rn(-0.6, 0.6), z + rn(-0.6, 0.6), 0.34, rn(1.05, 1.25));
     some((x, z) => solid('hay', x, z, 0.48, 1.1), 1 + hard, 4);
   }
   for (let c = 0; c < 22; c++) { // flowers and tufts, wherever they fit
@@ -831,120 +767,94 @@ function buildLayout(d) {
 }
 buildLayout(1);
 
+/* ------------------------------------------------------------ animals: licensed rigged models (assets/glb), sized to the old ones */
+// rig templates are measured once; every animal in the world is its own animated copy
+const TPL = {};
+function tpl(key, file, o) { return TPL[key] || (TPL[key] = rigTemplate(GLB[file], o)); }
+const QUAD = { clips: { idle: 'Idle', walk: 'Walk', run: 'Gallop', eat: 'Eating' }, walkV: 0.9, runV: 2.6 };
+const DOG_TPL = {
+  husky: () => tpl('husky', 'husky', { ...QUAD, fit: 'h', size: 0.8, eye: 0.76 }),
+  fox: () => tpl('fox', 'fox', { ...QUAD, fit: 'h', size: 0.72, eye: 0.74 }),
+  wolfdog: () => tpl('wolfdog', 'wolf', { ...QUAD, fit: 'h', size: 0.82, eye: 0.74 }),
+  shiba: () => tpl('shiba', 'shiba', { ...QUAD, fit: 'h', size: 0.74, eye: 0.72 }),
+  // the corgi has no running clip: its walk, played faster
+  corgi: () => tpl('corgi', 'corgi', { fit: 'h', size: 0.64, clips: { idle: 'idle', walk: 'walk' }, walkV: 0.8, runV: 2.4, runFromWalk: 1.8, eye: 0.5 }),
+};
+// every model's materials, redrawn with the game's shading; a breed may repaint some of them
+function rigMats(paint = {}, detailK = 1, base = {}) {
+  const cache = new Map();
+  return (m) => {
+    if (cache.has(m)) return cache.get(m);
+    const c = m.clone();
+    c.userData.cfg = { ...(base[m.name] || {}), ...(paint[m.name] || {}) };
+    if (c.userData.cfg.detail === 6 || c.userData.cfg.detail === 3) c.userData.cfg.opk = detailK;
+    const t = toon(c, 0);
+    cache.set(m, t);
+    return t;
+  };
+}
+const EYES = { rough: 0.2 }, COAT = (color) => ({ color, detail: 6, rough: 0.9 });
+
 /* ------------------------------------------------------------ dog */
 const DOG_S = 1.85;
-const dog = cloneModel('Dog', DOG_S, 0.016);
-const D = {};
-for (const n of ['dog_head', 'dog_tail', 'dog_legFL', 'dog_legFR', 'dog_legBL', 'dog_legBR']) D[n] = dog.getObjectByName(n);
+const dog = new THREE.Group();
+scene.add(dog);
 const P = { x: 0, z: 2, vx: 0, vz: 0, ang: Math.PI, step: 0, bark: 0, cd: 0, ax: 0, az: 0, dash: 0, dcd: 0, ddx: 0, ddz: 1 };
 
 /* ------------------------------------------------------------ dog breeds */
-// every breed reuses the collie's model: its black/white fur is repainted, and some get a new build
+// three breeds are their own models (shiba, husky, corgi); the other four repaint a close cousin:
+// collie and dalmatian the husky, golden the fox, chocolate lab the wolf
 const BREEDS = [
-  { id: 'collie', name: '보더 콜리', dark: '#2a2629', light: '#fbf6ee', band: '#e8463c', bark: 1, s: 1, leg: 1, fur: 0.024 },
-  { id: 'golden', name: '골든 리트리버', dark: '#c4873c', light: '#e6c07c', band: '#2f7fd6', bark: 0.9, s: 1.1, leg: 1, fur: 0.03 },
-  { id: 'shiba', name: '시바견', dark: '#c96a28', light: '#f3e1c3', band: '#2f9e57', bark: 1.1, s: 0.94, leg: 0.95, fur: 0.018 },
-  { id: 'husky', name: '허스키', dark: '#4f5866', light: '#f4f3f0', band: '#7a4cc2', bark: 0.85, s: 1.08, leg: 1.04, eye: '#3d9cff', fur: 0.028 },
-  { id: 'corgi', name: '웰시 코기', dark: '#d4843a', light: '#fbf6ee', band: '#f2b632', bark: 1.2, s: 1, leg: 0.58, fur: 0.02 },
-  { id: 'dalmatian', name: '달마시안', dark: '#f6f3ec', light: '#f6f3ec', spot: '#1c1a1c', band: '#e8463c', bark: 0.95, s: 1.04, leg: 1.12, fur: 0.009 },
-  { id: 'lab', name: '초코 래브라도', dark: '#5a3620', light: '#6e4529', band: '#f2efe6', bark: 0.82, s: 1.12, leg: 1, fur: 0.011 },
+  { id: 'collie', name: '보더 콜리', model: 'husky', paint: { Material: COAT('#25211f'), 'Material.001': COAT('#f7f2ea'), 'Material.002': EYES }, band: '#e8463c', bark: 1, s: 1 },
+  { id: 'golden', name: '골든 리트리버', model: 'fox', paint: { Main: COAT('#d49a4a'), Main_Light: COAT('#efd29a'), Grey: COAT('#c8893c'), Black: EYES }, band: '#2f7fd6', bark: 0.9, s: 1.12 },
+  { id: 'shiba', name: '시바견', model: 'shiba', paint: { Main: COAT('#cf7a35'), Main_Light: COAT('#f6e6cc'), Eyes_Pupil: EYES }, band: '#2f9e57', bark: 1.1, s: 1 },
+  { id: 'husky', name: '허스키', model: 'husky', paint: { Material: COAT('#5d6673'), 'Material.001': COAT('#f4f3f0'), 'Material.002': { color: '#3d9cff', rough: 0.2 } }, band: '#7a4cc2', bark: 0.85, s: 1.04 },
+  { id: 'corgi', name: '웰시 코기', model: 'corgi', paint: { material: { detail: 6, rough: 0.85 } }, band: '#f2b632', bark: 1.2, s: 1 },
+  { id: 'dalmatian', name: '달마시안', model: 'husky', spot: true, paint: { Material: COAT('#f5f2ec'), 'Material.001': COAT('#f5f2ec'), 'Material.002': EYES }, band: '#e8463c', bark: 0.95, s: 1.04 },
+  { id: 'lab', name: '초코 래브라도', model: 'wolfdog', paint: { Main: COAT('#5b3a25'), Main_Light: COAT('#6c4630'), Eyes_Black: EYES }, band: '#f2efe6', bark: 0.82, s: 1.05 },
 ];
 let breed = BREEDS[0];
 try { breed = BREEDS.find((b) => b.id === localStorage.getItem('sheep-fence-dog')) || BREEDS[0]; } catch (e) { /* storage unavailable */ }
-// fur: the body is drawn again in thin shells pushed out along the normals; noise decides where a hair
-// still exists at each height, so tufts thin out toward their tips and the silhouette goes soft
-const FUR_N = 10;
-const FUR_LEN = { value: 0.04 };
-const FUR_CNT = { value: FUR_N }, FUR_SHELLS = new Set();
-function setFurLayers(n) { FUR_CNT.value = n; for (const sh of FUR_SHELLS) sh.count = n; }
-const FUR_GLSL = /* glsl */`
-float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
-float vn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
-             mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
-const FUR_MATS = new Map();
-function furMat(k) { // k scales the length: short on the face so eyes and nose stay clear
-  if (FUR_MATS.has(k)) return FUR_MATS.get(k);
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uFurLen = FUR_LEN;
-    sh.uniforms.uFurN = FUR_CNT;
-    sh.uniforms.uSpot = DOG_SPOT;
-    sh.uniforms.uTime = U.uTime;
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uFurLen; uniform float uFurN; uniform float uTime; varying float vLayer; varying vec3 vFP;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vLayer=float(gl_InstanceID+1)/uFurN;
-        vFP=position;
-        float fl=uFurLen*${k.toFixed(2)};
-        transformed+=normalize(objectNormal)*vLayer*fl;
-        transformed.y-=vLayer*vLayer*fl*.45;
-        transformed.x+=sin(uTime*2.3+position.y*30.)*vLayer*vLayer*fl*.12;`);
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vLayer; varying vec3 vFP;\n' + FUR_GLSL + SPOT_GLSL)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        float st=vn3(vFP*95.)*.55+vn3(vFP*34.)*.45;
-        if(st<.28+vLayer*.6)discard;
-        diffuseColor.rgb*=mix(.7,1.1,vLayer);
-        if(uSpot>.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.011,.012),spots(vFP));`);
-  };
-  m.customProgramCacheKey = () => 'fur' + k;
-  FUR_MATS.set(k, m);
-  return m;
+const BREED_MATS = new Map();
+function breedMats(b) {
+  if (!BREED_MATS.has(b.id)) BREED_MATS.set(b.id, rigMats(b.paint, DOG_TPL[b.model]().geoK));
+  return BREED_MATS.get(b.id);
 }
-const BAND_MAT = inject(new THREE.MeshStandardMaterial({ color: breed.band, roughness: 0.75 }));
-const EYE_MAT = inject(new THREE.MeshStandardMaterial({ color: '#18141a', roughness: 0.25 }));
-function paintDog(root, b, band = BAND_MAT, eye = EYE_MAT) {
-  const dark = new THREE.Color(b.dark), light = new THREE.Color(b.light);
-  root.traverse((m) => {
-    if (!m.isMesh) return;
-    const nm = m.userData.matName || (m.userData.matName = m.material.name);
-    if (nm === 'bandana') { m.material = band; return; }
-    if (nm === 'eye') { m.material = eye; return; }
-    if (nm !== 'dogfur') return;
-    if (!m.userData.orig) { m.geometry = m.geometry.clone(); m.userData.orig = m.geometry.attributes.color.array.slice(); }
-    const o = m.userData.orig, col = m.geometry.attributes.color, n = col.itemSize;
-    for (let i = 0; i < col.count; i++) {
-      const isLight = o[i * n] + o[i * n + 1] + o[i * n + 2] > 1.5;
-      let c = isLight ? light : dark;
-      col.setXYZ(i, c.r, c.g, c.b);
-    }
-    col.needsUpdate = true;
-    if (!m.userData.shell) {
-      let part = m; while (part.parent && !/^dog_/.test(part.name)) part = part.parent;
-      const sh = new THREE.InstancedMesh(m.geometry, furMat(part.name === 'dog_head' ? 0.35 : part.name === 'dog_tail' ? 1.5 : 1), FUR_N);
-      sh.frustumCulled = false; sh.castShadow = false; sh.receiveShadow = true;
-      sh.count = FUR_CNT.value; FUR_SHELLS.add(sh);
-      m.userData.shell = sh;
-      m.add(sh);
-    } else m.userData.shell.geometry = m.geometry;
-  });
-  for (const k of ['dog_legFL', 'dog_legFR', 'dog_legBL', 'dog_legBR']) root.getObjectByName(k).scale.y = b.leg;
+function makeDogRig(b, pup = false) {
+  const T = DOG_TPL[b.model]();
+  const r = new Rig(T, breedMats(b));
+  r.b = b;
+  return r;
 }
+// spots for the dalmatian follow the dog's own coat, whichever dog is drawn
+const FUR_N = 0;
+function setFurLayers() { /* the shell fur went with the old models */ }
 let dogS = DOG_S * breed.s, dogLift = 0;
+let dogRig = null;
 function setBreed(b) {
   breed = b;
-  BAND_MAT.color.set(b.band);
-  EYE_MAT.color.set(b.eye || '#18141a');
-  paintDog(dog, b);
-  FUR_LEN.value = b.fur;
+  if (dogRig) { dog.remove(dogRig.obj); dogRig.dispose(); }
+  dogRig = makeDogRig(b);
+  dog.add(dogRig.obj);
   DOG_SPOT.value = b.spot ? 1 : 0;
   dogS = DOG_S * b.s;
-  dogLift = (b.leg - 1) * 0.255; // shorter legs bring the body down, longer ones lift it
   try { localStorage.setItem('sheep-fence-dog', b.id); } catch (e) { /* storage unavailable */ }
   for (const p of PUPS) paintPup(p, b);
+  setAcc(accId);
 }
 
 /* ------------------------------------------------------------ puppies: little ones of the same breed trot after the dog */
 const PUP_N = 1, PUPS = [];
 function paintPup(p, b) {
-  paintDog(p.o, b);
-  p.o.traverse((m) => { if (m.isMesh && m.userData.matName === 'bandana') m.visible = false; });
+  if (p.rig) { p.o.remove(p.rig.obj); p.rig.dispose(); }
+  p.rig = makeDogRig(b, true);
+  p.o.add(p.rig.obj);
 }
 for (let i = 0; i < PUP_N; i++) {
-  const o = cloneModel('Dog', 1, 0);
+  const o = new THREE.Group();
+  scene.add(o);
   PUPS.push({ o, i, x: P.x + (i - 1) * 0.6, z: P.z + 1 + i * 0.5, vx: 0, vz: 0, ang: Math.PI, step: Math.random() * 6, hop: 0, hv: 0, y: 0,
-    k: [0.62, 0.55, 0.58][i], wa: i * 2.1, legs: ['FL', 'FR', 'BL', 'BR'].map((n) => o.getObjectByName('dog_leg' + n)), head: o.getObjectByName('dog_head'), tail: o.getObjectByName('dog_tail') });
+    k: [0.62, 0.55, 0.58][i], wa: i * 2.1, rig: null });
 }
 function placePups() {
   pawPath.length = 0;
@@ -995,15 +905,13 @@ function updPups(dt, ds) {
     else if (play) p.ang = angLerp(p.ang, Math.atan2(P.x - p.x, P.z - p.z), Math.min(1, dt * 3));
     p.step += s * dt * 5.2;
     p.hv -= 22 * dt; p.y = Math.max(0, p.y + p.hv * dt); if (p.y === 0) p.hv = 0;
-    const sc = dogS * p.k, g = p.step;
-    p.o.position.set(p.x, p.y + Math.abs(Math.sin(g)) * 0.06 * run + dogLift * sc, p.z);
+    const sc = dogS * p.k;
+    p.o.position.set(p.x, p.y, p.z);
     p.o.rotation.y = p.ang;
     p.o.scale.setScalar(sc);
-    p.legs[0].rotation.x = Math.sin(g) * 1.0 * run; p.legs[1].rotation.x = Math.sin(g + 0.5) * 1.0 * run;
-    p.legs[2].rotation.x = Math.sin(g + Math.PI) * 1.0 * run; p.legs[3].rotation.x = Math.sin(g + Math.PI + 0.5) * 1.0 * run;
-    p.tail.rotation.y = Math.sin(now * 17 + p.i) * 0.6;
-    p.head.rotation.x = Math.sin(now * 2.2 + p.i * 1.7) * 0.12 - (p.y > 0 ? 0.3 : 0);
-    p.head.rotation.y = play ? Math.sin(now * 1.4 + p.i) * 0.35 : 0;
+    p.rig.update(dt, s, sc, { rate: 1.2 }); // little legs step quicker
+    p.rig.look(Math.sin(now * 2.2 + p.i * 1.7) * 0.12 - (p.y > 0 ? 0.3 : 0), play ? Math.sin(now * 1.4 + p.i) * 0.35 : 0);
+    p.rig.wag(Math.sin(now * 17 + p.i) * 0.6);
   }
 }
 function pupsYip() {
@@ -1021,15 +929,10 @@ function pupsYip() {
 
 /* ------------------------------------------------------------ puppy mission: it chases a butterfly off and waits to be fetched */
 const FLY = new THREE.Group();
-{
-  const wm = new THREE.MeshStandardMaterial({ color: '#ffcf3a', emissive: '#7a5200', emissiveIntensity: 0.35, roughness: 0.6, side: THREE.DoubleSide });
-  const wg = new THREE.CircleGeometry(0.11, 12).translate(0.1, 0, 0).rotateX(-Math.PI / 2);
-  const L = new THREE.Mesh(wg, wm), R = new THREE.Mesh(wg, wm);
-  R.scale.x = -1;
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.1, 3, 6).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a2629' }));
-  FLY.add(L, R, body); FLY.userData = { L, R }; FLY.visible = false;
-  scene.add(FLY);
-}
+const flyRig = new Rig(tpl('butterfly', 'butterfly', { fit: 'w', size: 0.34, clips: { fly: 'Fly' } }), rigMats({}, 1, { Wing_Monarch: { side: THREE.DoubleSide, emissive: '#5a3000', ei: 0.25 } }));
+FLY.add(flyRig.obj); FLY.visible = false;
+flyRig.obj.traverse((m) => { if (m.isMesh) m.castShadow = false; });
+scene.add(FLY);
 const pupJob = { mode: 'follow', cd: 30, fx: 0, fz: 0, tx: 0, tz: 0, t: 0, whine: 0, flyT: 0 };
 function pupMission(dt) {
   const p = PUPS[0], J = pupJob;
@@ -1071,8 +974,7 @@ function pupMission(dt) {
   if (FLY.visible) {
     FLY.position.set(J.fx, 0.75 + Math.sin(J.t * 5) * 0.18 + (J.flyT > 0 ? (1.5 - J.flyT) * 1.4 : 0), J.fz);
     FLY.rotation.y = J.t * 2;
-    const f = Math.sin(J.t * 28) * 1.1;
-    FLY.userData.L.rotation.z = f; FLY.userData.R.rotation.z = -f;
+    flyRig.update(dt, 0, 1, { fly: true, rate: 1.1 });
   }
 }
 function resetPupJob() { pupJob.mode = 'follow'; pupJob.cd = rnd(22, 34); pupJob.flyT = 0; FLY.visible = false; }
@@ -1085,40 +987,25 @@ const ACC = [
   { id: 'shades', name: '선글라스', need: 10 },
   { id: 'crown', name: '왕관', need: 16 },
 ];
-function accMesh(id) {
-  const g = new THREE.Group(), M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, ...o });
-  if (id === 'hat') {
-    const straw = M('#e8c46a', { roughness: 0.95 });
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.21, 0.018, 28), straw);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.11, 0.09, 24), straw); top.position.y = 0.05;
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.025, 24), M('#e8463c')); band.position.y = 0.02;
-    g.add(brim, top, band); g.position.set(0, 0.215, 0.02); g.rotation.x = -0.12;
-  } else if (id === 'bow') {
-    const pink = M('#ff6fa8', { roughness: 0.5 });
-    const lw = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.1, 14).rotateZ(Math.PI / 2), pink); lw.position.x = -0.05;
-    const rw = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.1, 14).rotateZ(-Math.PI / 2), pink); rw.position.x = 0.05;
-    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), pink);
-    g.add(lw, rw, knot); g.position.set(0.1, 0.2, 0.06); g.rotation.set(0.2, 0.3, -0.45);
-  } else if (id === 'shades') {
-    const dark = M('#151318', { roughness: 0.15, metalness: 0.4 });
-    for (const sx of [-1, 1]) {
-      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.012, 20).rotateX(Math.PI / 2), dark); l.position.set(sx * 0.07, 0, 0); g.add(l);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.008, 0.13), dark); arm.position.set(sx * 0.118, 0.005, -0.06); g.add(arm);
-    }
-    const br = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.01, 0.01), dark); g.add(br);
-    g.position.set(0, 0.103, 0.205);
-  } else if (id === 'crown') {
-    const gold = M('#ffc93c', { roughness: 0.25, metalness: 0.75 });
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.08, 0.05, 20, 1, true), gold); g.add(ring);
-    for (let i = 0; i < 5; i++) {
-      const a = i / 5 * Math.PI * 2, sp = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.055, 8), gold);
-      sp.position.set(Math.sin(a) * 0.078, 0.05, Math.cos(a) * 0.078); g.add(sp);
-      const gem = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), M(['#e8463c', '#2f7fd6', '#2f9e57'][i % 3], { roughness: 0.2 }));
-      gem.position.set(Math.sin(a) * 0.084, 0.005, Math.cos(a) * 0.084); g.add(gem);
-    }
-    g.position.set(0, 0.22, 0.02); g.rotation.x = -0.1;
-  }
-  g.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+// things to wear are licensed models too, sized to the head they sit on and carried by its bone
+const ACC_FIT = { // width as a share of the head's width; where: on top, at the side, or over the eyes
+  hat: { w: 1.45, at: 'top', y: -0.12, z: -0.18, tilt: -0.12 },
+  bow: { w: 0.62, at: 'side', y: -0.06, z: -0.12, tilt: 0.2 },
+  shades: { w: 1.04, at: 'eyes', tilt: 0 },
+  crown: { w: 0.56, at: 'top', y: -0.06, z: -0.12, tilt: -0.1 },
+};
+function accMesh(id, T) {
+  const g = new THREE.Group(), f = ACC_FIT[id];
+  if (!f) return g;
+  const inner = new THREE.Group();
+  for (const p of parts('acc_' + id)) { const m = new THREE.Mesh(p.geo, toon(p.mat, 0)); m.castShadow = true; inner.add(m); }
+  g.add(inner);
+  const hb = T.headBox, w = hb.max.x - hb.min.x, h = hb.max.y - hb.min.y, l = hb.max.z - hb.min.z, cx = (hb.min.x + hb.max.x) / 2;
+  inner.scale.setScalar(Math.min(w, h * 0.85) * f.w); // wide-eared heads don't get a cartwheel of a hat
+  if (f.at === 'top') g.position.set(cx, hb.max.y + f.y * h, hb.max.z - l * 0.5 + f.z * l);
+  else if (f.at === 'side') { g.position.set(cx + w * 0.34, hb.max.y + f.y * h, hb.max.z - l * 0.5 + f.z * l); g.rotation.set(0.2, 0.3, -0.45); }
+  else { g.position.set(cx, T.eyeY - h * 0.06, T.eyeZ - l * 0.04); inner.rotation.y = Math.PI; } // glasses: lenses at the eyes, arms back over the ears
+  g.rotation.x += f.tilt;
   return g;
 }
 const ACC_ICON = {
@@ -1153,10 +1040,10 @@ let accId = 'none';
 try { accId = localStorage.getItem('sheep-fence-acc') || 'none'; } catch (e) { /* storage unavailable */ }
 function setAcc(id) {
   accId = id;
-  for (const o of [dog, ...PUPS.map((q) => q.o)]) {
-    const h = o.getObjectByName('dog_head');
-    if (h.userData.acc) { h.remove(h.userData.acc); h.userData.acc = null; }
-    if (id !== 'none') { h.userData.acc = accMesh(id); h.add(h.userData.acc); }
+  for (const r of [dogRig, ...PUPS.map((q) => q.rig)]) {
+    if (!r) continue;
+    if (r.acc) { r.acc.parent.remove(r.acc); r.acc = null; }
+    if (id !== 'none') r.acc = r.wear(accMesh(id, r.T));
   }
   try { localStorage.setItem('sheep-fence-acc', id); } catch (e) { /* storage unavailable */ }
 }
@@ -1290,29 +1177,24 @@ function freeSpot(minD, minR = 0, maxR = WORLD_R - 1.2) {
   }
   return [WORLD_R - 2, 0];
 }
-const GOLD_MATS = new Map();
-function goldify(obj) {
-  obj.traverse((c) => {
-    if (!c.isMesh || !c.material.name || !c.material.name.startsWith('wool_')) return;
-    let m = GOLD_MATS.get(c.material.uuid);
-    if (!m) {
-      m = c.material.clone();
-      m.color = new THREE.Color('#ffd34d'); m.emissive = new THREE.Color('#7a5200'); m.emissiveIntensity = 0.45;
-      inject(m);
-      GOLD_MATS.set(c.material.uuid, m);
-    }
-    c.material = m;
-  });
-}
+// one sheep model for all four: the black one is tinted dark, the golden one gilded and glowing
+const SHEEP_T = tpl('sheep', 'sheep', { fit: 'h', size: 0.72, clips: { idle: 'Idle', walk: 'Walk', run: 'Run', eat: 'Idle_Eating' }, walkV: 0.7, runV: 1.8 });
+const WOOL = { detail: 3, rough: 0.95 };
+const SHEEP_MATS = {
+  white: rigMats({ AtlasMaterial: WOOL }, SHEEP_T.geoK),
+  black: rigMats({ AtlasMaterial: { ...WOOL, grade: [0.35, 0.3, 0.28, 0.3] } }, SHEEP_T.geoK),
+  gold: rigMats({ AtlasMaterial: { ...WOOL, grade: [0, 1.55, 1.2, 0.42], emissive: '#7a5200', ei: 0.45, rough: 0.55 } }, SHEEP_T.geoK),
+};
+const WOLF_T = tpl('wolf', 'wolf', { ...QUAD, fit: 'h', size: 0.92, walkV: 0.9, runV: 2.2 });
+const WOLF_MATS = rigMats({ Main: { color: '#77787c', detail: 3 }, Main_Light: { color: '#c9c6bf', detail: 3 }, Eyes_Black: { color: '#e8b828', emissive: '#6a4a00', ei: 0.6, rough: 0.2 } }, WOLF_T.geoK);
 function spawnSheep(kind, at) {
   const K = KINDS[kind];
   const [x, z] = at || freeSpot(6, WORLD_R - 1.6, WORLD_R - 0.8);
-  const obj = cloneModel(K.model, K.s, kind === 'lamb' ? 0.026 : 0.017);
-  if (kind === 'gold') goldify(obj);
-  const pre = K.model;
+  const rig = new Rig(SHEEP_T, SHEEP_MATS[kind] || SHEEP_MATS.white), obj = new THREE.Group();
+  obj.add(rig.obj); scene.add(obj);
   const s = { kind, x, z, vx: 0, vz: 0, ang: Math.random() * TAU, t: Math.random() * 10, born: 0, y: 0, mode: at ? 'graze' : 'walk', mt: rnd(1, 3),
     wa: Math.atan2(-z, -x), step: 0, hd: 0, panic: 0, hop: 0, grabbed: null, lost: false, gone: false, home: false, side: Math.random() < 0.5 ? -1 : 1, ttl: kind === 'gold' ? 25 : 0,
-    obj, head: obj.getObjectByName(pre + '_head'), legs: ['FL', 'FR', 'BL', 'BR'].map((n) => obj.getObjectByName(pre + '_leg' + n)) };
+    obj, rig };
   obj.scale.setScalar(0.01);
   sheep.push(s);
   return s;
@@ -1336,9 +1218,9 @@ function spawnWolf() {
   let a = Math.atan2(P.z, P.x) + Math.PI + rnd(-1, 1);
   if (Math.sin(a) < -0.5) a = -a; // never behind the yard's wings
   const x = Math.cos(a) * (WORLD_R - 0.6), z = Math.sin(a) * (WORLD_R - 0.6);
-  const obj = cloneModel('Wolf', 1.7, 0.016);
-  const w = { x, z, vx: 0, vz: 0, ang: a + Math.PI, t: 0, born: 0, state: 'hunt', st: 0, step: 0, prey: null, wa: rnd(0, TAU), gone: false, obj,
-    head: obj.getObjectByName('wolf_head'), tail: obj.getObjectByName('wolf_tail'), legs: ['FL', 'FR', 'BL', 'BR'].map((n) => obj.getObjectByName('wolf_leg' + n)) };
+  const rig = new Rig(WOLF_T, WOLF_MATS), obj = new THREE.Group();
+  obj.add(rig.obj); scene.add(obj);
+  const w = { x, z, vx: 0, vz: 0, ang: a + Math.PI, t: 0, born: 0, state: 'hunt', st: 0, step: 0, prey: null, wa: rnd(0, TAU), gone: false, obj, rig };
   obj.scale.setScalar(0.01);
   wolves.push(w);
   howl();
@@ -1574,25 +1456,10 @@ const ITEM_MAT = { bone: new THREE.MeshStandardMaterial({ color: '#f6efe0', roug
   sack: new THREE.MeshStandardMaterial({ color: '#e7d2a2', roughness: 0.95 }), glow: new THREE.MeshBasicMaterial({ color: '#ffe46b', transparent: true, opacity: 0.5, depthWrite: false }) };
 function itemMesh(kind) {
   const g = new THREE.Group(), add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-  if (kind === 'bone') {
-    add(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 12).rotateZ(Math.PI / 2), ITEM_MAT.bone);
-    for (const x of [-0.27, 0.27]) for (const z of [-0.07, 0.07]) add(new THREE.SphereGeometry(0.1, 12, 8), ITEM_MAT.bone, x, 0, z);
-  } else if (kind === 'bell') {
-    const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector2(0.04 + 0.2 * Math.pow(t, 1.6) + (t > 0.9 ? (t - 0.9) * 0.6 : 0), 0.32 - t * 0.32)); }
-    add(new THREE.LatheGeometry(pts, 20), ITEM_MAT.gold);
-    add(new THREE.SphereGeometry(0.06, 10, 8), ITEM_MAT.gold, 0, -0.02, 0);
-    add(new THREE.TorusGeometry(0.05, 0.018, 8, 16), ITEM_MAT.red, 0, 0.36, 0);
-  } else { // scarecrow
-    add(new THREE.CylinderGeometry(0.05, 0.06, 1.5, 8), ITEM_MAT.wood, 0, 0.75, 0);
-    add(new THREE.CylinderGeometry(0.04, 0.04, 1.1, 8).rotateZ(Math.PI / 2), ITEM_MAT.wood, 0, 1.12, 0);
-    add(new THREE.BoxGeometry(0.62, 0.42, 0.22), ITEM_MAT.shirt, 0, 1.0, 0);
-    for (const x of [-0.58, 0.58]) add(new THREE.ConeGeometry(0.07, 0.18, 8).rotateZ(x > 0 ? -Math.PI / 2 : Math.PI / 2), ITEM_MAT.straw, x, 1.12, 0);
-    add(new THREE.SphereGeometry(0.2, 14, 10), ITEM_MAT.sack, 0, 1.46, 0);
-    add(new THREE.CylinderGeometry(0.3, 0.3, 0.025, 20), ITEM_MAT.straw, 0, 1.6, 0);
-    add(new THREE.ConeGeometry(0.17, 0.2, 16), ITEM_MAT.straw, 0, 1.72, 0);
+  for (const p of parts(kind === 'bell' ? 'cowbell' : kind)) { // licensed models: bone, cowbell, scarecrow
+    const m = add(p.geo, toon(p.mat, 0));
+    if (kind === 'bone') { m.rotation.x = -0.35; m.position.y = 0.12; }
   }
-  const big = kind === 'bell' ? 2.3 : kind === 'bone' ? 1.7 : 1;
-  for (const c of g.children) { c.position.multiplyScalar(big); c.scale.setScalar(big); }
   const glow = new THREE.Mesh(new THREE.CircleGeometry(kind === 'scarecrow' ? 0.55 : 0.75, 24).rotateX(-Math.PI / 2), ITEM_MAT.glow);
   glow.userData.glow = true; g.add(glow);
   scene.add(g);
@@ -1811,20 +1678,16 @@ function updDog(dt) {
   P.cd = Math.max(0, P.cd - dt);
   // pose
   const run = Math.min(1, s / 4), g = P.step, b = P.bark;
-  dog.position.set(P.x, Math.abs(Math.sin(g)) * 0.09 * run + dogLift * dogS, P.z);
+  dog.position.set(P.x, 0, P.z);
   dog.rotation.y = P.ang;
-  dog.rotation.x = Math.sin(g * 2) * 0.04 * run;
+  dog.rotation.x = 0;
   dog.scale.set(dogS * (1 + b * 0.06), dogS * (1 - b * 0.08), dogS * (1 + b * 0.04));
-  D.dog_legFL.rotation.x = Math.sin(g) * 0.95 * run;
-  D.dog_legFR.rotation.x = Math.sin(g + 0.5) * 0.95 * run;
-  D.dog_legBL.rotation.x = Math.sin(g + Math.PI) * 0.95 * run;
-  D.dog_legBR.rotation.x = Math.sin(g + Math.PI + 0.5) * 0.95 * run;
-  D.dog_tail.rotation.y = Math.sin(now * (run > 0.2 ? 10 : 15)) * (0.55 - run * 0.25);
-  D.dog_tail.rotation.x = -0.25 * run;
-  D.dog_head.rotation.x = -0.45 * Math.sin(Math.min(1, b * 1.4) * Math.PI) + Math.sin(g * 2) * 0.06 * run + (state === 'title' ? Math.sin(now * 1.3) * 0.05 : 0);
-  D.dog_head.rotation.y = state === 'play' ? 0 : Math.sin(now * 0.8) * 0.3;
-  if (state === 'play' && s > 0.3 && s < 2.6) { D.dog_head.rotation.x += 0.3; dog.scale.y *= 0.92; } // creeping low, like a real herding dog
-  if (P.dash > 0) { dog.scale.z *= 1.12; dog.scale.y *= 0.9; D.dog_head.rotation.x += 0.35; dog.rotation.x = 0.12; }
+  dogRig.update(dt, P.dash > 0 ? Math.max(s, 9) : s, dogS);
+  let nod = -0.45 * Math.sin(Math.min(1, b * 1.4) * Math.PI) + (state === 'title' ? Math.sin(now * 1.3) * 0.05 : 0); // a bark lifts the nose
+  if (state === 'play' && s > 0.3 && s < 2.6) { nod += 0.3; dog.scale.y *= 0.92; } // creeping low, like a real herding dog
+  if (P.dash > 0) { dog.scale.z *= 1.12; dog.scale.y *= 0.9; nod += 0.35; }
+  dogRig.look(nod, state === 'play' ? 0 : Math.sin(now * 0.8) * 0.3);
+  dogRig.wag(Math.sin(now * (run > 0.2 ? 10 : 15)) * (0.55 - run * 0.25));
   // dust
   if (run > 0.5 && Math.random() < dt * 16) puff(P.x - Math.sin(P.ang) * 0.4 + rnd(-0.15, 0.15), 0.08, P.z - Math.cos(P.ang) * 0.4 + rnd(-0.15, 0.15), rnd(-0.2, 0.2), rnd(0.2, 0.5), rnd(-0.2, 0.2), rnd(0.4, 0.7), WX.snow ? C_SNOW : C_DUST, rnd(0.18, 0.28), 0, 1.4);
   return s;
@@ -1841,8 +1704,8 @@ function updSheep(s, dt) {
     s.vx = s.vz = 0;
     s.ang = angLerp(s.ang, w.ang + Math.sin(s.t * 9) * 0.35, Math.min(1, dt * 8));
     s.step += dt * 16;
-    s.legs.forEach((l, i) => { l.rotation.x = Math.sin(s.step + i * 1.7) * 0.9; });
-    s.head.rotation.x = -0.35;
+    s.rig.update(dt, 2.6 * K.s, K.s, { rate: 1.4 }); // legs kicking
+    s.rig.look(-0.35, 0);
     s.obj.position.set(s.x, Math.abs(Math.sin(s.t * 11)) * 0.05, s.z);
     s.obj.rotation.y = s.ang;
     s.obj.rotation.z = Math.sin(s.t * 13) * 0.12;
@@ -1937,13 +1800,10 @@ function updSheep(s, dt) {
   const v = Math.hypot(s.vx, s.vz);
   if (v > 0.12) s.ang = angLerp(s.ang, Math.atan2(s.vx, s.vz), Math.min(1, dt * 8));
   s.step += v * dt * 8 / K.s;
-  const run = Math.min(1, v / 1.4), sw = Math.sin(s.step);
-  s.legs[0].rotation.x = sw * 0.7 * run; s.legs[3].rotation.x = sw * 0.7 * run;
-  s.legs[1].rotation.x = -sw * 0.7 * run; s.legs[2].rotation.x = -sw * 0.7 * run;
-  const hdT = s.mode === 'graze' && v < 0.3 ? 0.75 + Math.sin(s.t * 7) * 0.07 : -0.12 * run;
-  s.hd += (hdT - s.hd) * Math.min(1, dt * 5);
-  s.head.rotation.x = s.hd;
-  s.y = Math.abs(Math.sin(s.step)) * 0.07 * run * K.s;
+  const run = Math.min(1, v / 1.4);
+  s.rig.update(dt, v, K.s, { eat: s.mode === 'graze' && v < 0.3 }); // grazing: head down, nibbling
+  s.rig.look(-0.12 * run, 0);
+  s.y = 0;
   if (s.hop > 0) { // happy hops on getting home
     s.hop -= dt;
     s.y += Math.abs(Math.sin(s.hop * 11)) * 0.22 * sc;
@@ -1951,7 +1811,7 @@ function updSheep(s, dt) {
   }
   s.obj.position.set(s.x, s.y, s.z);
   s.obj.rotation.y = s.ang;
-  s.obj.rotation.z = Math.sin(s.step) * 0.04 * run;
+  s.obj.rotation.z = 0;
   if (s.born < 1) s.obj.scale.setScalar(K.s * backOut(s.born));
   else s.obj.scale.set(K.s, K.s * (1 + Math.sin(s.t * 3) * 0.012), K.s);
 }
@@ -2040,15 +1900,12 @@ function updWolf(w, dt) {
   const aim = face !== null ? face : v > 0.15 ? Math.atan2(w.vx, w.vz) : w.ang;
   w.ang = angLerp(w.ang, aim, Math.min(1, dt * 7));
   w.step += v * dt * 3.6 * (w.state === 'drag' ? 1.6 : 1);
-  const run = Math.min(1, v / 3) + (w.state === 'drag' ? 0.4 : 0), sw = Math.sin(w.step);
-  w.legs[0].rotation.x = sw * 0.8 * run; w.legs[3].rotation.x = sw * 0.8 * run;
-  w.legs[1].rotation.x = -sw * 0.8 * run; w.legs[2].rotation.x = -sw * 0.8 * run;
   const scared = w.state === 'flee' || w.state === 'leave';
-  w.tail.rotation.y = Math.sin(w.t * (scared ? 14 : 3)) * (scared ? 0.2 : 0.3);
-  w.tail.rotation.x = scared ? 0.5 : -0.1;
-  w.head.rotation.x = w.state === 'drag' ? 0.4 : w.state === 'hunt' ? 0.22 + Math.sin(w.t * 2) * 0.05 : -0.1;
+  w.rig.update(dt, w.state === 'drag' ? Math.max(v, 1.2) : v, 1.7);
+  w.rig.look(w.state === 'drag' ? 0.4 : w.state === 'hunt' ? 0.22 + Math.sin(w.t * 2) * 0.05 : -0.1, 0);
+  w.rig.wag(Math.sin(w.t * (scared ? 14 : 3)) * (scared ? 0.2 : 0.3));
   w.tumble = Math.max(0, (w.tumble || 0) - dt);
-  w.obj.position.set(w.x, Math.abs(sw) * 0.05 * Math.min(1, run) + Math.sin(w.tumble / 0.7 * Math.PI) * 0.5, w.z);
+  w.obj.position.set(w.x, Math.sin(w.tumble / 0.7 * Math.PI) * 0.5, w.z);
   w.obj.rotation.y = w.ang;
   w.obj.rotation.z = w.tumble > 0 ? Math.sin(w.tumble * 22) * 0.7 * w.tumble : 0;
   w.obj.scale.setScalar(1.7 * (w.born < 1 ? backOut(w.born) : 1));
@@ -2666,6 +2523,8 @@ function resumeGame() {
 }
 pauseBtn.addEventListener('click', () => { pauseGame(); pauseBtn.blur(); });
 $('resume').addEventListener('click', resumeGame);
+$('creditBtn').addEventListener('click', () => { $('creditOv').hidden = false; });
+$('creditClose').addEventListener('click', () => { $('creditOv').hidden = true; });
 $('restartDay').addEventListener('click', () => { $('pauseOv').hidden = true; state = 'play'; score = dayScore0; beginDay(false); });
 $('quitTitle').addEventListener('click', goTitle);
 // a call or switching apps mid-day: hold the day instead of letting the sheep run off
@@ -2739,33 +2598,26 @@ function dogPortraits() {
   ps.environment = scene.environment; ps.environmentIntensity = 0.8;
   ps.add(new THREE.HemisphereLight('#e8f4ff', '#7a8a5a', 0.7));
   const key = new THREE.DirectionalLight('#fff1dc', 3.2); key.position.set(1.4, 2.2, 2.4); ps.add(key);
-  const pd = gltf.scene.getObjectByName('Dog').clone(true);
-  pd.position.set(0, 0, 0); pd.rotation.set(0, 0, 0); pd.scale.setScalar(1);
-  pd.traverse((c) => { if (c.isMesh) c.material = toon(c.material, 0); });
-  pd.getObjectByName('dog_head').rotation.set(0.12, -0.35, 0);
-  ps.add(pd);
   const cam = new THREE.PerspectiveCamera(26, 1, 0.05, 20);
   cam.position.set(0.95, 0.8, 1.75); cam.lookAt(0, 0.4, 0.04);
   const S = 128, cv = renderer.domElement, out = [];
   const tmp = document.createElement('canvas'); tmp.width = tmp.height = S;
   const ctx = tmp.getContext('2d');
-  const band = new THREE.MeshStandardMaterial({ roughness: 0.75 }), eye = new THREE.MeshStandardMaterial({ roughness: 0.25 });
   renderer.setScissorTest(true);
   renderer.setViewport(0, 0, S / PR, S / PR); renderer.setScissor(0, 0, S / PR, S / PR);
   for (const b of BREEDS) {
-    band.color.set(b.band); eye.color.set(b.eye || '#18141a');
-    paintDog(pd, b, band, eye);
-    FUR_LEN.value = b.fur;
+    const r = makeDogRig(b);
+    r.update(0.5, 0, 1); r.look(0.12, -0.35);
+    ps.add(r.obj);
     DOG_SPOT.value = b.spot ? 1 : 0;
-    pd.position.y = (b.leg - 1) * 0.255;
     renderer.render(ps, cam);
+    ps.remove(r.obj); r.dispose();
     ctx.clearRect(0, 0, S, S);
     ctx.drawImage(cv, 0, cv.height - S, S, S, 0, 0, S, S);
     out.push(tmp.toDataURL('image/png'));
   }
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, W, H);
-  FUR_LEN.value = breed.fur;
   DOG_SPOT.value = breed.spot ? 1 : 0;
   return out;
 }
@@ -2797,31 +2649,25 @@ function dogShot(S) { // the player's own dog (breed + what it wears) with its p
     ps.environment = scene.environment; ps.environmentIntensity = 0.85;
     ps.add(new THREE.HemisphereLight('#e8f4ff', '#7a8a5a', 0.75));
     const key = new THREE.DirectionalLight('#fff1dc', 3.2); key.position.set(1.4, 2.2, 2.4); ps.add(key);
-    const mk = () => { const d = gltf.scene.getObjectByName('Dog').clone(true); d.traverse((c) => { if (c.isMesh) c.material = toon(c.material, 0); }); ps.add(d); return d; };
-    const pd = mk(), pup = mk();
-    pd.rotation.set(0, -0.32, 0); pd.getObjectByName('dog_head').rotation.set(0.1, 0.25, 0);
-    pup.scale.setScalar(0.62); pup.position.set(0.42, 0, 0.38); pup.rotation.set(0, -0.75, 0); pup.getObjectByName('dog_head').rotation.set(-0.15, 0.45, 0.12);
     const cam = new THREE.PerspectiveCamera(24, 1, 0.05, 20);
     cam.position.set(0.55, 0.78, 2.6); cam.lookAt(0.1, 0.36, 0.1);
-    shotRig = { ps, pd, pup, cam, band: new THREE.MeshStandardMaterial({ roughness: 0.75 }), eye: new THREE.MeshStandardMaterial({ roughness: 0.25 }), acc: 'x' };
+    shotRig = { ps, cam, key: '' };
   }
   const R = shotRig, b = breed;
-  R.band.color.set(b.band); R.eye.color.set(b.eye || '#18141a');
-  paintDog(R.pd, b, R.band, R.eye); paintDog(R.pup, b, R.band, R.eye);
-  R.pup.traverse((m) => { if (m.isMesh && m.userData.matName === 'bandana') m.visible = false; });
-  R.pd.position.y = (b.leg - 1) * 0.255; R.pup.position.y = (b.leg - 1) * 0.255 * 0.62;
-  if (R.acc !== accId) {
-    for (const o of [R.pd, R.pup]) {
-      const h = o.getObjectByName('dog_head');
-      if (h.userData.acc) h.remove(h.userData.acc);
-      h.userData.acc = accId !== 'none' ? accMesh(accId) : null;
-      if (h.userData.acc) h.add(h.userData.acc);
-    }
-    R.acc = accId;
+  if (R.key !== b.id + accId) { // the player's dog as it is now: breed and what it wears, with its pup
+    for (const r of [R.pd, R.pup]) if (r) { R.ps.remove(r.obj); r.dispose(); }
+    R.pd = makeDogRig(b); R.pup = makeDogRig(b, true);
+    if (accId !== 'none') { R.pd.wear(accMesh(accId, R.pd.T)); R.pup.wear(accMesh(accId, R.pup.T)); }
+    R.pd.obj.rotation.set(0, -0.32, 0);
+    R.pup.obj.scale.setScalar(0.62); R.pup.obj.position.set(0.42, 0, 0.38); R.pup.obj.rotation.set(0, -0.75, 0);
+    R.ps.add(R.pd.obj, R.pup.obj);
+    R.key = b.id + accId;
   }
-  const cv = renderer.domElement, exp = renderer.toneMappingExposure, fc = FUR_CNT.value, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+  R.pd.update(0.5, 0, 1); R.pd.look(0.1, 0.25); R.pd.wag(0.4);
+  R.pup.update(0.5, 0, 1); R.pup.look(-0.15, 0.45);
+  const cv = renderer.domElement, exp = renderer.toneMappingExposure, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
   S = Math.min(S, cv.width, cv.height);
-  setFurLayers(FUR_N); renderer.toneMappingExposure = 1;
+  renderer.toneMappingExposure = 1;
   renderer.setClearColor(0x000000, 0);
   renderer.setScissorTest(true);
   renderer.setViewport(0, 0, S / PR, S / PR); renderer.setScissor(0, 0, S / PR, S / PR);
@@ -2831,7 +2677,7 @@ function dogShot(S) { // the player's own dog (breed + what it wears) with its p
   out.getContext('2d').drawImage(cv, 0, cv.height - S, S, S, 0, 0, S, S);
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, W, H);
-  renderer.toneMappingExposure = exp; setFurLayers(fc); renderer.setClearColor(cc, ca);
+  renderer.toneMappingExposure = exp; renderer.setClearColor(cc, ca);
   return out;
 }
 let shareBlob = null, shareUrl = '', shareJob = 0;

@@ -103,6 +103,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
 a.sub{text-decoration:none;width:max-content}
 #pause{pointer-events:auto;display:flex;align-items:center;gap:4px;min-height:36px;padding:0 12px 0 9px;border:0;border-radius:18px;font:400 15px/1 Jua,sans-serif;color:var(--ink);background:var(--cream);box-shadow:0 0 0 3px #c98b4f,0 4px 0 3px #9c6536;cursor:pointer;touch-action:manipulation}
 #pauseOv{z-index:30}
+#creditOv{z-index:31}
+.credb{display:block;margin:10px auto 0;border:0;background:none;font:400 13px Jua,sans-serif;color:#8a7a52;text-decoration:underline;cursor:pointer}
+.crcard{max-height:86vh;overflow-y:auto}
+.crl{margin:8px 0;padding-left:18px;text-align:left;font-size:11.5px;line-height:1.45;word-break:break-all;user-select:text}
+.crl li{margin-bottom:6px}
 .pcard h2{margin-bottom:4px}
 .pcard #resume{display:block;margin:10px auto 14px}
 .opt{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0;text-align:left}
@@ -248,6 +253,24 @@ a.sub{text-decoration:none;width:max-content}
     <div class="opt"><span>진동</span><div class="seg" id="optVib"></div></div>
     <div class="opt"><span>화질</span><div class="seg" id="optQ"></div></div>
     <div class="prow"><button class="sub" id="restartDay">이 날 처음부터</button><button class="sub" id="quitTitle">처음 화면으로</button></div>
+    <button class="credb" id="creditBtn">크레딧</button>
+  </div>
+</div>
+<div class="ov" id="creditOv" hidden>
+  <div class="card crcard">
+    <h2>크레딧</h2>
+    <p class="small">3D 모델 중 아래 여섯 개는 CC BY 라이선스로 쓰였어요.</p>
+    <ul class="crl">
+      <li>"Monarch Butterfly" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0</li>
+      <li>"Apple tree" by Poly by Google, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), via Poly Pizza (https://poly.pizza/m/cpg6wP8JCyQ)</li>
+      <li>"Cowbell" by Poly by Google (https://poly.pizza/m/6M8gKV365Cz), licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).</li>
+      <li>"Scarecrow" by Poly by Google (https://poly.pizza/m/7qFs_DjjuVp), licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modified: embedded texture downscaled from 2048×2048 to 512×512 to reduce file size (original 4,549,888 B).</li>
+      <li>"Bowtie" by jeremy (https://poly.pizza/m/fQGdyazJ-2m), licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).</li>
+      <li>"Sunglasses" by J-Toastie (https://poly.pizza/m/jfVp7cW8E5), licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).</li>
+    </ul>
+    <p class="small">위 모델은 게임에 맞게 크기·색·텍스처를 바꿔 썼습니다 (modified).</p>
+    <p class="small">그 밖의 모델: Quaternius, Kenney, Gobkit, hat_my_guy (CC0)</p>
+    <button class="sub" id="creditClose">닫기</button>
   </div>
 </div>
 <div class="ov" id="shareOv" hidden>
