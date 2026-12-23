@@ -4,6 +4,7 @@
 
 3D 모델과 파티클 일부: CC0 1.0 Universal
 효과음: ElevenLabs로 제작
+로고 글자: Barlow Condensed (SIL Open Font License 1.1) 윤곽을 바탕으로 제작
 
 == three ==
 The MIT License
