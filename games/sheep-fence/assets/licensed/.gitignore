@@ -1,0 +1,3 @@
+# source models stay out of the public repo (some licences forbid passing the files on by themselves);
+# keep them locally to re-run tools/import_models.mjs
+*.glb

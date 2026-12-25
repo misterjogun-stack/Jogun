@@ -1,6 +1,7 @@
 // Turns the licensed source models (assets/licensed/**) into the light files the game loads (assets/glb/*.glb):
 // one file per distinct source (copies of the same file become one), only the animation clips the game plays,
 // keyframes that only repeat dropped, textures WebP and no bigger than 512px. Run: node tools/import_models.mjs
+// The source files are not in git (see assets/licensed/.gitignore): unpack the two model zips into assets/licensed first.
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { prune, dedup, resample, textureCompress } from '@gltf-transform/functions';
@@ -22,6 +23,12 @@ export const MAP = {
   'environment/19-풀덤불.glb': 'grass', 'environment/20-연못수련.glb': 'lily',
   'props/01_뼈다귀.glb': 'bone', 'props/02_소방울.glb': 'cowbell', 'props/03_허수아비.glb': 'scarecrow', 'props/04_밀짚모자.glb': 'hat',
   'props/05_리본.glb': 'bow', 'props/06_선글라스.glb': 'shades', 'props/07_왕관.glb': 'crown',
+  // pack 2
+  'environment/21-울타리기둥.glb': 'post', 'environment/22-울타리가로대.glb': 'rail', 'environment/23-활엽수2.glb': 'tree_b',
+  'environment/24-활엽수3.glb': 'tree_c', 'environment/25-자작나무.glb': 'birch', 'environment/26-야자수2.glb': 'palm_b',
+  'environment/27-야자수3.glb': 'palm_c', 'environment/28-덤불2.glb': 'bush_b', 'environment/29-큰식물.glb': 'plant_big',
+  'environment/30-꽃그룹.glb': 'flower_group', 'environment/31-꽃덤불들.glb': 'flower_bushes', 'environment/32-풀.glb': 'grass_b',
+  'environment/33-키큰풀.glb': 'tall_grass', 'environment/34-버섯.glb': 'mushroom', 'environment/35-선반버섯.glb': 'shelf_mushroom',
 };
 const CLIPS = new Set(['Idle', 'Walk', 'Gallop', 'Run', 'Idle_Eating', 'Eating', 'Attack', 'Death', 'Fly', 'idle', 'walk', 'attack', 'dead']);
 

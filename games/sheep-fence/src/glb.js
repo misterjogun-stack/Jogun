@@ -7,7 +7,8 @@ import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 export const GLB_NAMES = ['husky', 'fox', 'shiba', 'corgi', 'wolf', 'sheep', 'butterfly',
   'barn', 'hay', 'fence', 'gate', 'tree_round', 'pine', 'apple_tree', 'palm', 'bush', 'hedge', 'rock_0', 'rock_1', 'rock_2',
   'islet_0', 'islet_1', 'islet_2', 'fern', 'flower_bush', 'grass', 'lily',
-  'bone', 'cowbell', 'scarecrow', 'hat', 'bow', 'shades', 'crown'];
+  'bone', 'cowbell', 'scarecrow', 'hat', 'bow', 'shades', 'crown',
+  'post', 'rail', 'tree_b', 'tree_c', 'birch', 'palm_b', 'palm_c', 'bush_b', 'plant_big', 'flower_group', 'flower_bushes', 'grass_b', 'tall_grass', 'mushroom', 'shelf_mushroom'];
 
 export async function loadGLBs(base, onEach) {
   const loader = new GLTFLoader(), out = {};

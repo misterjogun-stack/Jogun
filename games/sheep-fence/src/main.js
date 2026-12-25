@@ -1,5 +1,5 @@
 // 양몰이 울타리 — 3D (three.js). 동물·배경·소품은 assets/glb(라이선스 모델, tools/import_models.mjs),
-// 플레이어가 그리는 울타리와 버섯은 tools/build_models.py(Blender)가 만든 assets/models.glb.
+// 예전 모델(assets/models.glb, tools/build_models.py)은 이제 쓰지 않는 것만 남아 있다: 울타리·버섯도 라이선스 모델로 바뀜.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -7,6 +7,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import MODELS from '../assets/models.glb';
 import { loadGLBs, staticParts, rigTemplate, Rig } from './glb.js';
 
@@ -378,7 +379,11 @@ function addIslets() {
   for (const k in L) placeInstanced(k, L[k], { cast: false });
 }
 function addFerns(list) { placeInstanced('fern', list, { sway: 0.12 }); }
-function addPalms(list) { placeInstanced('palm', list, { sway: 0.006 }); }
+function addPalms(list) { // the three palm kinds, taken in turn
+  const by = [[], [], []];
+  list.forEach((m, i) => by[(i * 7 + (i >> 2)) % 3].push(m));
+  ['palm', 'palm_b', 'palm_c'].forEach((k, i) => { if (by[i].length) placeInstanced(k, by[i], { sway: 0.006 }); });
+}
 function beachPalms() { // a ring of palms along the dry beach
   let qs = 5;
   const qr = () => ((qs = (qs * 16807) % 2147483647) / 2147483647);
@@ -539,9 +544,26 @@ const STATIC = {
   acc_hat: ['hat', { fit: 'x', size: 1 }, { 'mexican hat': { color: '#e6c56c', detail: 1, rough: 0.95 }, 'Material.001': { color: '#e8463c' } }],
   acc_bow: ['bow', { fit: 'x', size: 1 }, { F44336: { color: '#ff5f9e', rough: 0.5 } }],
   acc_shades: ['shades', { fit: 'x', size: 1 }, { Plastic_Main: { color: '#151318', rough: 0.2, metal: 0.4 }, Lens: { color: '#1d2430', rough: 0.08, metal: 0.3 } }],
+  // pack 2: the trail fence's own post and rail (cut from the same fence set), more trees, palms and plants
+  fence_post: ['post', { fit: 'h', size: 0.6 }, WOOD],
+  fence_rail: ['rail', { fit: 'x', size: 1, sink: 0.036 }, WOOD], // centred on its height, like the rail it replaces
+  mushroom: ['mushroom', { fit: 'h', size: 0.2 }, { brownDark: { color: '#b0482c', detail: 1, rough: 0.7 }, brownLight: { color: '#f2dfbb', detail: 1 } }],
+  tree_b: ['tree_b', { fit: 'h', size: 3.1 }, { Bark_NormalTree: { detail: 1 }, Leaves_NormalTree: LEAF([0.9, 0.93, 1, 0.84]) }],
+  tree_c: ['tree_c', { fit: 'h', size: 2.7 }, { Bark_NormalTree: { detail: 1 }, Leaves_NormalTree: LEAF([0.95, 1, 1.02, 0.88]) }],
+  birch: ['birch', { fit: 'h', size: 2.9 }, { White: { color: '#ece8dd', detail: 1 }, Black: { color: '#2b2723' }, DarkGreen: { color: '#4f8c2e', detail: 4, rough: 0.75 }, Green: { color: '#79b03e', detail: 4, rough: 0.75 } }],
+  palm_b: ['palm_b', { fit: 'h', size: 4.4 }, { Atlas: { rough: 0.8, grade: [0.9, 0.95, 1, 0.88] } }],
+  palm_c: ['palm_c', { fit: 'h', size: 5.6 }, { Atlas: { rough: 0.8, grade: [0.9, 0.95, 1, 0.88] } }],
+  bush_b: ['bush_b', { fit: 'w', size: 1 }, { Green: { color: '#5e9933', detail: 4, rough: 0.8 } }],
+  plant_big: ['plant_big', { fit: 'w', size: 1.3 }, { Leaves: { ...LEAF(), side: THREE.DoubleSide } }],
+  flower_group: ['flower_group', { fit: 'h', size: 0.5 }, { Flowers: { rough: 0.6 }, Leaves: LEAF() }],
+  flower_row: ['flower_bushes', { fit: 'h', size: 0.42 }, { Flowers: { rough: 0.6, grade: [0.9, 1, 1, 0.95] } }],
+  grass_tuft: ['grass_b', { fit: 'h', size: 0.42 }, { Grass: { rough: 0.8, grade: [0.9, 0.95, 1, 0.85], side: THREE.DoubleSide } }],
+  grass_tall: ['tall_grass', { fit: 'h', size: 0.72 }, { Grass: { rough: 0.8, grade: [0.9, 0.95, 1, 0.85], side: THREE.DoubleSide } }],
+  shelf_mushroom: ['shelf_mushroom', { fit: 'w', size: 0.55, sink: 0.04 }, { Mushrooms: { rough: 0.8 } }],
   acc_crown: ['crown', { fit: 'x', size: 1 }, { Gold: { color: '#ffc93c', rough: 0.25, metal: 0.75 }, Red: { color: '#d8342c', rough: 0.6 } }],
 };
 const NEWPARTS = {};
+const LOWPLANT = new Set(['flowers_pink', 'flowers_yellow', 'flowers_white', 'flower_group', 'flower_row', 'grass_lime', 'grass_tuft', 'grass_tall', 'mushroom']); // too low to bother the shadow map
 for (const [name, [file, fit, mats]] of Object.entries(STATIC)) {
   NEWPARTS[name] = staticParts(GLB[file], fit).map((p) => {
     const mat = p.mat.clone(); // each entry gets its own copy: the same file can be dressed differently
@@ -651,12 +673,13 @@ function scatter() {
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (nearBarn(x, z, 1.2)) continue;
     const q = srand();
-    add(r > WORLD_R + 4.4 && q < 0.65 ? 'palm' : q < 0.82 ? 'pine' : 'tree_round', M4(x, z, srnd(1.1, 1.7)));
+    const t = srand();
+    add(r > WORLD_R + 4.4 && q < 0.65 ? 'palm' : q < 0.82 ? (t < 0.6 ? 'pine' : 'birch') : ['tree_round', 'tree_b', 'tree_c'][(t * 3) | 0], M4(x, z, srnd(1.1, 1.7)));
   }
   for (let i = 0; i < 44; i++) {
     const a = srand() * TAU, r = srnd(WORLD_R + 1.5, WORLD_R + 4), x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (nearBarn(x, z, 0.5)) continue;
-    add(i % 3 === 1 ? 'bush' : i % 3 ? 'fern' : 'grass_lime', M4(x, z, srnd(1, 1.6)));
+    add(i % 3 === 1 ? ['bush', 'bush_b', 'plant_big'][i % 9 === 1 ? 2 : (i >> 1) % 2] : i % 3 ? 'fern' : i % 2 ? 'grass_tall' : 'grass_lime', M4(x, z, srnd(1, 1.6)));
   }
   for (let i = 0; i < 60; i++) { // ferns under the trees
     const a = srand() * TAU, r = srnd(WORLD_R + 1.6, WORLD_R + 7.5), x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -664,15 +687,15 @@ function scatter() {
   }
   for (let i = 0; i < 70; i++) {
     const a = srand() * TAU, r = srnd(WORLD_R + 0.9, WORLD_R + 6), x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (!nearBarn(x, z, 0)) add(['flowers_yellow', 'flowers_pink', 'flowers_white', 'grass_lime'][i % 4], M4(x, z, srnd(1.2, 1.8)));
+    if (!nearBarn(x, z, 0)) add(['flowers_yellow', 'flowers_pink', 'flowers_white', 'grass_lime', 'flower_group', 'grass_tuft', 'flower_row'][i % 7], M4(x, z, srnd(1.2, 1.8)));
   }
-  const SWAY = { grass_lime: 0.12, flowers_yellow: 0.35, flowers_pink: 0.35, flowers_white: 0.35 };
-  const OL = { tree_round: 0.022, tree_pine: 0.02, bush: 0.022, rock_0: 0.02, rock_1: 0.02, rock_2: 0.02, hay: 0.02, fence_post: 0.014, mushroom: 0.012 };
+  const SWAY = { grass_lime: 0.12, grass_tuft: 0.14, grass_tall: 0.16, flowers_yellow: 0.35, flowers_pink: 0.35, flowers_white: 0.35, flower_group: 0.3, flower_row: 0.25, plant_big: 0.05 };
+  const OL = { tree_round: 0.022, tree_b: 0.022, tree_c: 0.022, birch: 0.02, tree_pine: 0.02, bush: 0.022, bush_b: 0.022, rock_0: 0.02, rock_1: 0.02, rock_2: 0.02, hay: 0.02, fence_post: 0.014, mushroom: 0.012 };
   addPalms((L.palm || []).map((m) => m.scale(new THREE.Vector3(0.7, 0.7, 0.7))));
   delete L.palm;
   addFerns(L.fern || []);
   delete L.fern;
-  for (const k in L) placeInstanced(k, L[k], { sway: SWAY[k] || 0, cast: !k.startsWith('flowers') && k !== 'grass_lime', outline: OL[k] || 0 });
+  for (const k in L) if (L[k]) placeInstanced(k, L[k], { sway: SWAY[k] || 0, cast: !LOWPLANT.has(k), outline: OL[k] || 0 });
 }
 scatter();
 addIslets();
@@ -722,8 +745,8 @@ function buildLayout(d) {
     return true;
   };
   const rock = (x, z, tight = false) => solid('rock_' + ((rr() * 3) | 0), x, z, 0.48, rn(1.1, 1.35), true, tight);
-  const bush = (x, z, sc = 1.1, tight = false) => solid('bush', x, z, 0.5, sc, false, tight);
-  const tree = (x, z) => solid('tree_round', x, z, 0.34, rn(1.15, 1.35));
+  const bush = (x, z, sc = 1.1, tight = false) => solid(rr() < 0.4 ? 'bush_b' : 'bush', x, z, 0.5, sc, false, tight);
+  const tree = (x, z) => solid(['tree_round', 'tree_b', 'tree_c', 'birch'][(rr() * 4) | 0], x, z, 0.34, rn(1.15, 1.35));
   const some = (fn, n, minR = 4, maxR = WORLD_R - 2, r = 0.7) => { for (let i = 0; i < n; i++) { const p = spotL(minR, maxR, r); if (p) fn(p[0], p[1]); } };
   const pond = (x, z, r) => {
     const shore = new THREE.Mesh(new THREE.CircleGeometry(r + 0.38, 44).rotateX(-Math.PI / 2), SHORE);
@@ -757,13 +780,13 @@ function buildLayout(d) {
   for (let c = 0; c < 22; c++) { // flowers and tufts, wherever they fit
     const p = spotL(2, WORLD_R - 0.8, 0.2);
     if (!p) continue;
-    const k = ['flowers_yellow', 'flowers_white', 'flowers_pink', 'grass_lime', 'grass_lime', 'mushroom'][c % 6];
-    const n = k === 'mushroom' ? 1 : 2 + ((rr() * 3) | 0);
+    const k = ['flowers_yellow', 'flowers_white', 'flowers_pink', 'grass_lime', 'grass_tuft', 'mushroom', 'flower_group', 'grass_lime', 'shelf_mushroom'][c % 9];
+    const n = k === 'shelf_mushroom' ? 1 : k === 'mushroom' ? 2 + ((rr() * 3) | 0) : 2 + ((rr() * 3) | 0);
     for (let i = 0; i < n; i++) add(k, M4(p[0] + rn(-0.9, 0.9), p[1] + rn(-0.9, 0.9), rn(1.1, 1.6), rr() * TAU));
   }
-  const SW = { grass_lime: 0.12, flowers_yellow: 0.35, flowers_pink: 0.35, flowers_white: 0.35 };
-  const OLW = { tree_round: 0.022, bush: 0.022, rock_0: 0.02, rock_1: 0.02, rock_2: 0.02, hay: 0.02, mushroom: 0.012 };
-  for (const k in L) placeInstanced(k, L[k], { sway: SW[k] || 0, cast: !k.startsWith('flowers') && k !== 'grass_lime', outline: OLW[k] || 0 }, layGroup);
+  const SW = { grass_lime: 0.12, grass_tuft: 0.14, flowers_yellow: 0.35, flowers_pink: 0.35, flowers_white: 0.35, flower_group: 0.3 };
+  const OLW = { tree_round: 0.022, tree_b: 0.022, tree_c: 0.022, birch: 0.02, bush: 0.022, bush_b: 0.022, rock_0: 0.02, rock_1: 0.02, rock_2: 0.02, hay: 0.02, mushroom: 0.012 };
+  for (const k in L) placeInstanced(k, L[k], { sway: SW[k] || 0, cast: !LOWPLANT.has(k), outline: OLW[k] || 0 }, layGroup);
 }
 buildLayout(1);
 
@@ -1089,7 +1112,8 @@ const C_WOOL = [1, 1, 0.97, 0.95], C_DUST = [0.93, 0.88, 0.74, 0.55], C_HEART = 
 
 /* ------------------------------------------------------------ fence (dynamic instances) */
 const MAXP = 520, MAXR = 1040, MAXD = 70;
-const postPart = parts('fence_post')[0], railPart = parts('fence_rail')[0];
+const onePart = (ps) => ps.length < 2 ? ps[0] : { ...ps[0], geo: mergeGeometries(ps.map((p) => { const g = p.geo.clone(); g.clearGroups(); return g; })) };
+const postPart = onePart(parts('fence_post')), railPart = onePart(parts('fence_rail'));
 function dynIM(part, max, th) {
   const im = new THREE.InstancedMesh(part.geo, toon(part.mat), max);
   im.count = 0; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
